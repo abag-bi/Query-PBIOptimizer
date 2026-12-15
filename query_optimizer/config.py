@@ -34,6 +34,11 @@ class Config:
     ssl_keyfile: str = ""              # HTTPS: private key (PEM) of ssl_certfile
     ssl_http_port: int = -1            # with HTTPS: plain-HTTP side door (redirects to HTTPS, serves /m/ca.crt). -1 = port + 10, 0 = off
 
+    update_check: bool = True          # v8.6: controlla le Release GitHub e propone l'aggiornamento
+    update_repo: str = "abag-bi/Query-PBIOptimizer"
+    update_token: str = ""             # token GitHub di sola lettura (serve se il repository è privato)
+    update_interval_hours: int = 6
+
     peers: list = field(default_factory=list)   # other instances shown as links in the header: [{"name": "..", "url": "http://host:8766"}]
 
     # --- Access control (required if host is not localhost) ---

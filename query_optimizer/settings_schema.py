@@ -2,7 +2,7 @@
 type: bool | int | float | str | choice | list (comma/newline separated) | json | secret.  restart=True: needs a restart to apply."""
 from __future__ import annotations
 
-SECRETS = ("pbi_client_secret", "auth_password", "auth_password_hash", "auth_token", "smtp_password", "slack_webhook_url", "slack_bot_token", "history_sql_password")
+SECRETS = ("pbi_client_secret", "update_token", "auth_password", "auth_password_hash", "auth_token", "smtp_password", "slack_webhook_url", "slack_bot_token", "history_sql_password")
 
 GROUPS: list[dict] = [
     {"id": "conn", "title": "Connessione SQL Server", "fields": [
@@ -173,6 +173,12 @@ GROUPS: list[dict] = [
         {"key": "pbi_rs_database", "label": "Report Server: database del catalogo", "type": "str"},
         {"key": "pbi_slow_report_sec", "label": "Report Server: report lento oltre (s)", "type": "int", "min": 1},
         {"key": "pbi_include_ssas", "label": "Mostra il modello SSAS nella sezione Power BI", "type": "bool"},
+    ]},
+    {"id": "upd", "title": "Aggiornamenti", "fields": [
+        {"key": "update_check", "label": "Cerca nuove versioni su GitHub", "type": "bool", "help": "Quando esce una nuova versione compare un avviso con tre scelte: installa ora, più tardi, salta questa versione."},
+        {"key": "update_repo", "label": "Repository GitHub", "type": "str", "help": "owner/nome, per esempio abag-bi/Query-PBIOptimizer."},
+        {"key": "update_token", "label": "Token GitHub (sola lettura)", "type": "secret", "help": "Serve perché il repository è privato: fine-grained token con permesso Contents: Read-only (e Metadata) su questo solo repository."},
+        {"key": "update_interval_hours", "label": "Controlla ogni (ore)", "type": "int", "min": 1, "max": 168},
     ]},
     {"id": "adv", "title": "Avanzate", "fields": [
         {"key": "maintenance_databases", "label": "Database da controllare (vuoto = tutti)", "type": "list"},

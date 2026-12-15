@@ -739,6 +739,38 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
     # ---- v6.0.1: updates with rollback (administrators only; see updater.py)
     from . import updater as _upd
 
+    from . import selfupdate as _su
+
+    @app.get("/api/update/gh")
+    def gh_status(force: bool = False):
+        return _su.status(cfg, force=False)
+
+    @app.post("/api/update/gh/check")
+    def gh_check():
+        return _su.status(cfg, force=True)
+
+    @app.post("/api/update/gh/install")
+    def gh_install():
+        r = _su.install(cfg)
+        db.audit("dashboard", "selfupdate_install", None, {"to": _su.status(cfg).get("latest"), "ok": r.get("ok")})
+        return r
+
+    @app.post("/api/update/gh/later")
+    async def gh_later(request: Request):
+        try:
+            h = float((await request.json()).get("hours") or 24)
+        except Exception:  # noqa: BLE001
+            h = 24
+        _su.snooze(max(1, min(h, 24 * 14)))
+        return {"ok": True}
+
+    @app.post("/api/update/gh/skip")
+    async def gh_skip(request: Request):
+        v = str((await request.json()).get("version") or "")
+        if v:
+            _su.skip(v)
+        return {"ok": True}
+
     @app.get("/api/update/backups")
     def update_backups():
         return {"version": __version__, "backups": _upd.list_backups(ROOT)}

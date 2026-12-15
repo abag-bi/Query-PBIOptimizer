@@ -148,18 +148,67 @@ def cmd_tray(args: list[str]) -> int:
     def open_path(path: Path):
         return lambda *_: (os.startfile(str(path)) if os.name == "nt" else webbrowser.open(path.as_uri()))   # noqa: B023
 
+    def ask_update(s: dict, manual: bool = False) -> None:
+        """Popup di Windows con tre scelte: Sì = installa ora, No = più tardi (24 h), Annulla = salta questa versione."""
+        from query_optimizer import selfupdate
+        if os.name != "nt":
+            webbrowser.open(s.get("url") or "")
+            return
+        import ctypes
+        txt = (f"È disponibile QOA {s['latest']} (tu hai la {s['current']}).\n\n"
+               + ("Sì = installa ora (QOA si chiude, si aggiorna e riparte da solo)\nNo = ricordamelo tra 24 ore\nAnnulla = salta questa versione"
+                  if s.get("installable") else "Questa copia non può aggiornarsi da sola. Premi Sì per aprire la pagina di download."))
+        r = ctypes.windll.user32.MessageBoxW(0, txt, "QOA - nuova versione", 0x3 | 0x40 | 0x40000)   # YESNOCANCEL | INFO | TOPMOST
+        if r == 6:
+            if s.get("installable"):
+                selfupdate.install(_cfg())
+            else:
+                webbrowser.open(s.get("url") or "")
+        elif r == 7:
+            selfupdate.snooze(24)
+        elif r == 2:
+            selfupdate.skip(s["latest"])
+
+    def update_loop():
+        from query_optimizer import selfupdate
+        time.sleep(30)
+        while not state["stop"]:
+            try:
+                s = selfupdate.status(_cfg())
+                if s["show_popup"] and state.get("asked") != s["latest"]:
+                    state["asked"] = s["latest"]
+                    ask_update(s)
+            except Exception:  # noqa: BLE001
+                pass
+            for _ in range(60):          # ricontrolla ogni 10 minuti (GitHub solo ogni update_interval_hours)
+                if state["stop"]:
+                    return
+                time.sleep(10)
+
+    def check_now(icon, item):
+        from query_optimizer import selfupdate
+        s = selfupdate.status(_cfg(), force=True)
+        if s["available"]:
+            ask_update(s, manual=True)
+        elif os.name == "nt":
+            import ctypes
+            msg = f"Sei aggiornato: versione {s['current']}." if not s.get("error") else f"Non riesco a controllare: {s['error']}"
+            ctypes.windll.user32.MessageBoxW(0, msg, "QOA", 0x40 | 0x40000)
+
     M, I = pystray.Menu, pystray.MenuItem
     menu = M(
         I("Apri dashboard", lambda *_: webbrowser.open(_url()), default=True),
         I("Installa sul telefono (QR)", lambda *_: webbrowser.open(_url() + "/m/setup")),
         I("Avvia con Windows", toggle_startup, checked=lambda _i: _startup(None), enabled=os.name == "nt"),
         M.SEPARATOR,
+        I("Cerca aggiornamenti", check_now),
         I("Cartella dei dati e log", open_path(log)),
         I(f"QOA v{__version__}", None, enabled=False),
         I("Esci", quit_),
     )
     icon = pystray.Icon("QOA", icon_image(), f"QOA v{__version__}", menu)
     threading.Thread(target=watch, daemon=True).start()
+    threading.Thread(target=update_loop, daemon=True).start()
     icon.run()
     return 0
 

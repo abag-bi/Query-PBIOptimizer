@@ -48,6 +48,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\QOA.exe"; Description: "Avvia QOA ora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\QOA.exe"; Flags: nowait skipifnotsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM QOA.exe"; Flags: runhidden; RunOnceId: "StopQOA"

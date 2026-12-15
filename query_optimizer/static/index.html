@@ -170,6 +170,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
       <div class="umrow"><span>Tema <span class="mut" style="font-size:11px">(tasto T)</span></span><button id="themeBtn" onclick="cycleTheme()" title="Scuro / chiaro / automatico">🌙</button></div>
       <button id="pushBtn" role="menuitem" onclick="enablePush()" style="display:none">🔔 Attiva notifiche</button>
       <a role="menuitem" href="/m/setup" target="_blank">📱 Installa sul telefono</a>
+      <button role="menuitem" onclick="closeUm();qoaCheckUpdate()">⟳ Cerca aggiornamenti</button>
       <a id="logout" role="menuitem" href="/logout" style="display:none">Esci</a>
     </div></div>
 </header>
@@ -320,6 +321,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeUm()});
 fetch('/api/me').then(r=>r.json()).then(m=>{const n=(m.user||'').trim();if(n){document.getElementById('umAv').textContent=n.split(/[\\ ._@-]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'QOA';document.getElementById('umWho').textContent=n+' · '+m.role}else document.getElementById('umWho').textContent='Menu'}).catch(()=>{});
 </script>
 <script src="/static/toolswitch.js"></script>
+<script src="/static/updatepop.js"></script>
 <script>
 const $=id=>document.getElementById(id), dlg=$('dlg');
 // close detail panels with a click on the dark backdrop (Esc already works on <dialog>)
@@ -509,7 +511,7 @@ let SET=null,SETG='conn',SETDIRTY={};
 async function openSettings(){
   SET=await get('/api/settings');SETDIRTY={};SETQ='';setDlg.showModal();renderSetNav();renderSet()
 }
-const SETMENU=[['Monitor',['conn','alerts','jobs','inc','history','ssas']],['Accesso e avvisi',['web','users','pwd','usr','notify','slack']],['Integrazioni',['claude','pbi','tel','kill']],['Sistema',['adv','svc']]];
+const SETMENU=[['Monitor',['conn','alerts','jobs','inc','history','ssas']],['Accesso e avvisi',['web','users','pwd','usr','notify','slack']],['Integrazioni',['claude','pbi','tel','kill']],['Sistema',['upd','adv','svc']]];
 const SETEXTRA={pwd:'🔑 Password',usr:'👥 Utenti e ruoli',svc:'🛠 Servizio e info',tel:'📱 App telefono'};
 let SETQ='';
 function setTitle(id){const g=SET.groups.find(x=>x.id===id);return g?g.title:SETEXTRA[id]||id}
