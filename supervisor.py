@@ -45,6 +45,8 @@ delay = 5
 while True:
     started = time.time()
     log.info("starting monitor %s", args)
+    from query_optimizer.frozen import rotate_log
+    rotate_log(LOG.with_name("monitor.out.log"))
     with open(LOG.with_name("monitor.out.log"), "ab") as out:
         p = subprocess.Popen(self_cmd("run", *args), cwd=ROOT, stdout=out, stderr=out,
                              env={**__import__("os").environ, "QOA_SUPERVISED": "1", "QOA_PARENT_PID": str(__import__("os").getpid())})

@@ -381,6 +381,11 @@ class ClaudeAnalyzer:
 
     def _mcp_hint(self, res: dict) -> str:
         e = (res.get("stderr") or "") + " " + (res.get("error") or "")
+        from .frozen import FROZEN
+        if FROZEN and ("ModuleNotFoundError" in e or "No module named" in e):
+            return "Nell'exe manca un modulo: reinstalla QOA con l'ultimo Setup e segnala l'errore (stderr qui sotto)."
+        if FROZEN and "non ha risposto" in e:
+            return "Il server MCP (QOA.exe mcp) parte ma non risponde in tempo: controlla antivirus/EDR su QOA.exe e prova 'QOA.exe doctor'."
         if "ModuleNotFoundError" in e or "No module named" in e:
             return "Manca un modulo Python nell'ambiente che avvia l'MCP: esegui setup.bat nella cartella del monitor (pip install -r requirements.txt)."
         if "mcp" in e.lower() and "import" in e.lower():

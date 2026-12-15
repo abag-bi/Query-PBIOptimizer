@@ -11,6 +11,7 @@
   QOA.exe supervisor       monitor con riavvio automatico (lo usa il servizio Windows)
   QOA.exe open             apre la dashboard nel browser
   QOA.exe startup on|off   avvio automatico della tray al login di Windows
+  QOA.exe multi            più server SQL insieme, da servers.json (una istanza per server)
   QOA.exe version"""
 from __future__ import annotations
 
@@ -110,6 +111,8 @@ def cmd_tray(args: list[str]) -> int:
     flags = 0x08000000 if os.name == "nt" else 0      # CREATE_NO_WINDOW
 
     def spawn():
+        from query_optimizer.frozen import rotate_log
+        rotate_log(log / "monitor.out.log")
         out = open(log / "monitor.out.log", "ab")
         state["proc"] = subprocess.Popen(self_cmd("run", *(["--demo"] if demo else [])), cwd=app_dir(), stdout=out, stderr=out,
                                          creationflags=flags, env={**os.environ, "QOA_SUPERVISED": "1", "QOA_PARENT_PID": str(os.getpid())})
@@ -177,6 +180,7 @@ def cmd_tray(args: list[str]) -> int:
                 s = selfupdate.status(_cfg())
                 if s["show_popup"] and state.get("asked") != s["latest"]:
                     state["asked"] = s["latest"]
+                    selfupdate.mark_prompted(s["latest"])
                     ask_update(s)
             except Exception:  # noqa: BLE001
                 pass
@@ -210,6 +214,98 @@ def cmd_tray(args: list[str]) -> int:
     threading.Thread(target=watch, daemon=True).start()
     threading.Thread(target=update_loop, daemon=True).start()
     icon.run()
+    return 0
+
+
+def cmd_configure(args: list[str]) -> int:
+    """Usato dal Setup: applica le scelte della procedura guidata (file JSON temporaneo, cancellato subito dopo la lettura).
+    Chiavi: server, port, password, phone (bool), pbi_tenant_id, pbi_client_id."""
+    import json
+    from query_optimizer import config_store as cs
+    from query_optimizer.auth import hash_password
+    if not args:
+        print("Uso: QOA.exe configure <file.json>")
+        return 1
+    f = Path(args[0])
+    try:
+        data = json.loads(f.read_text(encoding="utf-8-sig"))
+    finally:
+        try:
+            f.unlink()
+        except OSError:
+            pass
+    log = []
+    upd = {}
+    if str(data.get("server", "")).strip():
+        upd["server"] = str(data["server"]).strip()
+    if str(data.get("port", "")).strip().isdigit():
+        upd["port"] = int(data["port"])
+    for k in ("pbi_tenant_id", "pbi_client_id"):
+        if str(data.get(k, "")).strip():
+            upd[k] = str(data[k]).strip()
+    if upd.get("pbi_client_id"):
+        upd["pbi_enabled"] = True
+    pw = str(data.get("password") or "")
+    if len(pw) >= 8:
+        upd.update(auth_password_hash=hash_password(pw), auth_password="")
+        log.append("password impostata")
+    if data.get("phone"):
+        if len(pw) >= 8 or cs.read_raw(cs.config_path()).get("auth_password_hash"):
+            upd["host"] = "0.0.0.0"
+            log.append("accesso da rete attivo (0.0.0.0)")
+        else:
+            log.append("accesso da rete NON attivato: serve una password di almeno 8 caratteri")
+    try:
+        cs.save(upd)
+        log.append("impostazioni salvate: " + ", ".join(k for k in upd if "password" not in k))
+    except Exception as e:  # noqa: BLE001
+        log.append(f"ERRORE salvataggio: {e}")
+    if data.get("phone"):
+        try:
+            import make_cert
+            make_cert.main([])
+            log.append("certificato HTTPS creato")
+        except Exception as e:  # noqa: BLE001
+            log.append(f"certificato non creato: {e}")
+    d = app_dir() / "data"
+    d.mkdir(exist_ok=True)
+    (d / "setup.log").write_text("\n".join(log) + "\n", encoding="utf-8")
+    print("\n".join(log))
+    return 0
+
+
+def cmd_multi(args: list[str]) -> int:
+    """Più server SQL = più istanze (una per server, ognuna con porta e database propri), da servers.json. Sostituisce launch_all.py."""
+    import json
+    root = app_dir()
+    f = root / (args[0] if args else "servers.json")
+    if not f.exists():
+        print(f"Manca {f.name}: copia servers.example.json in servers.json e indica nome, server e porta di ogni istanza.")
+        return 1
+    spec = json.loads(f.read_text(encoding="utf-8"))
+    base = json.loads((root / "config.json").read_text(encoding="utf-8")) if (root / "config.json").exists() else {}
+    ssl = bool(base.get("ssl_certfile") and base.get("ssl_keyfile"))
+    host = "https://localhost" if ssl else "http://127.0.0.1"
+    servers = spec["servers"]
+    out = root / "data" / "instances"
+    out.mkdir(parents=True, exist_ok=True)
+    procs = []
+    for s in servers:
+        cfg = {**base, **spec.get("common", {}), "server": s["server"], "port": s["port"],
+               "db_path": str(root / "data" / s["name"] / "monitor.sqlite"),
+               "peers": [{"name": o["name"], "url": f"{host}:{o['port']}", **({"token": base["auth_token"]} if base.get("auth_token") else {})} for o in servers if o is not s]}
+        cfg.update({k: v for k, v in s.items() if k not in ("name", "server", "port")})
+        cf = out / f"{s['name']}.json"
+        cf.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        procs.append(subprocess.Popen(self_cmd("supervisor", "--config", str(cf), "--port", str(s["port"])), cwd=root))
+        print(f"{s['name']}: {host}:{s['port']}  ({s['server']})")
+    print("Tutti i server insieme: scheda «Server» di una qualsiasi dashboard. Chiudi questa finestra per fermarli.")
+    try:
+        for p in procs:
+            p.wait()
+    except KeyboardInterrupt:
+        for p in procs:
+            p.terminate()
     return 0
 
 
@@ -253,6 +349,14 @@ def main(argv: list[str]) -> int:
         sys.argv = ["check_connection", *rest]
         import check_connection  # noqa: F401
         return 0
+    if cmd == "update-guard":     # lanciato da QOA.prev.exe durante un aggiornamento automatico
+        from query_optimizer import selfupdate
+        selfupdate.guard(int(rest[0]), rest[1], rest[2], rest[3] if len(rest) > 3 else "")
+        return 0
+    if cmd == "configure":
+        return cmd_configure(rest)
+    if cmd == "multi":
+        return cmd_multi(rest)
     if cmd == "startup":
         if os.name != "nt" or not rest or rest[0] not in ("on", "off"):
             print("Uso: QOA.exe startup on|off   (solo Windows)")

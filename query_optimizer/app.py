@@ -755,6 +755,16 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
         db.audit("dashboard", "selfupdate_install", None, {"to": _su.status(cfg).get("latest"), "ok": r.get("ok")})
         return r
 
+    @app.post("/api/update/gh/ack")
+    def gh_ack():
+        _su.ack_result()
+        return {"ok": True}
+
+    @app.post("/api/update/gh/prompted")
+    async def gh_prompted(request: Request):
+        _su.mark_prompted(str((await request.json()).get("version") or ""))
+        return {"ok": True}
+
     @app.post("/api/update/gh/later")
     async def gh_later(request: Request):
         try:

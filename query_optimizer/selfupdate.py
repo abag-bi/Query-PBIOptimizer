@@ -103,8 +103,99 @@ def status(cfg, force: bool = False) -> dict:
     return {"enabled": enabled, "current": __version__, "latest": lv, "available": available, "notes": latest.get("notes", ""), "url": latest.get("url"),
             "installable": bool(FROZEN and latest.get("asset")), "frozen": FROZEN, "error": st.get("error"), "last_check": st.get("last_check"),
             "skipped": bool(available and st.get("skipped") == lv), "snoozed": bool(st.get("snooze_until", 0) > now),
-            "show_popup": bool(available and st.get("skipped") != lv and st.get("snooze_until", 0) <= now),
-            "phase": _busy["phase"], "install_error": _busy["error"]}
+            "show_popup": bool(available and st.get("skipped") != lv and st.get("snooze_until", 0) <= now
+                               and not (st.get("prompted_version") == lv and now - st.get("prompted_at", 0) < 3600)),
+            "phase": _busy["phase"], "install_error": _busy["error"],
+            "last_result": (st.get("last_result") if st.get("last_result") and not st["last_result"].get("acked") else None)}
+
+
+def guard(setup_pid: int, expected: str, root: str, previous: str, wait_setup: int = 900, wait_start: int = 180) -> dict:
+    """Gira dalla copia QOA.prev.exe dopo aver lanciato il Setup: aspetta la fine del Setup, poi che QOA risponda con la versione
+    nuova. Se non succede rimette la versione precedente, la riavvia e lo scrive nello stato (la dashboard lo mostra)."""
+    import shutil
+    from .frozen import pid_alive
+    rootp = Path(root)
+    os.environ["QOA_CONFIG"] = str(rootp / "config.json")
+    t0 = time.time()
+    while pid_alive(setup_pid) and time.time() - t0 < wait_setup:
+        time.sleep(2)
+    ok, seen = _wait_version(expected, wait_start)
+    res = {"ts": time.time(), "version": expected, "ok": ok, "seen": seen}
+    if not ok:
+        logtxt = ""
+        try:
+            logtxt = (rootp / "data" / "updates" / "setup.log").read_text(encoding="utf-8", errors="replace")[-600:]
+        except OSError:
+            pass
+        restored = False
+        try:
+            prev = rootp / "data" / "updates" / "QOA.prev.exe"
+            if prev.exists() and seen != previous:
+                subprocess.run(["taskkill", "/F", "/IM", "QOA.exe"], capture_output=True) if os.name == "nt" else None
+                time.sleep(2)
+                shutil.copy2(prev, rootp / "QOA.exe")
+                restored = True
+            _restart(rootp)
+        except Exception as e:  # noqa: BLE001
+            logtxt += f"\nripristino non riuscito: {e}"
+        res.update(error=("la nuova versione non è partita" + (f" (risponde la {seen})" if seen else "")), restored=restored, log=logtxt)
+    st = _load_at(rootp)
+    st["last_result"] = res
+    _save_at(rootp, st)
+    return res
+
+
+def _wait_version(expected: str, seconds: int) -> tuple[bool, str]:
+    from .config import load_config
+    from .localurl import base, urlopen
+    seen = ""
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        try:
+            cfg = load_config()
+            seen = json.loads(urlopen(base(cfg) + "/api/health", timeout=3).read()).get("version", "")
+            if seen == expected:
+                return True, seen
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(3)
+    return False, seen
+
+
+def _restart(rootp: Path) -> None:
+    flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0
+    if os.name == "nt" and subprocess.run(["schtasks", "/query", "/tn", "QueryOptimizerMonitor"], capture_output=True).returncode == 0:
+        subprocess.run(["schtasks", "/run", "/tn", "QueryOptimizerMonitor"], capture_output=True)
+    else:
+        subprocess.Popen([str(rootp / "QOA.exe")], cwd=str(rootp), creationflags=flags, close_fds=True)
+
+
+def _load_at(rootp: Path) -> dict:
+    try:
+        return json.loads((rootp / "data" / "update_state.json").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _save_at(rootp: Path, st: dict) -> None:
+    (rootp / "data").mkdir(exist_ok=True)
+    tmp = rootp / "data" / "update_state.tmp"
+    tmp.write_text(json.dumps(st), encoding="utf-8")
+    os.replace(tmp, rootp / "data" / "update_state.json")
+
+
+def ack_result() -> None:
+    st = _load()
+    if st.get("last_result"):
+        st["last_result"]["acked"] = True
+        _save(st)
+
+
+def mark_prompted(version: str) -> None:
+    """Chi mostra il popup (dashboard o icona) lo segna: per un'ora l'altro non lo ripete."""
+    st = _load()
+    st["prompted_version"], st["prompted_at"] = version, time.time()
+    _save(st)
 
 
 def snooze(hours: float) -> None:
@@ -161,11 +252,17 @@ def install(cfg) -> dict:
 
     def work():
         try:
-            setup = download(cfg, latest["asset"], ROOT / "data" / "updates")
+            import shutil
+            upd = ROOT / "data" / "updates"
+            setup = download(cfg, latest["asset"], upd)
             _busy["phase"] = "installing"
+            prev = upd / "QOA.prev.exe"           # copia della versione attuale: il guardiano la rimette se la nuova non parte
+            shutil.copy2(sys.executable, prev)
             flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-            subprocess.Popen([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", f"/DIR={ROOT}"],
-                             creationflags=flags, close_fds=True)
+            p = subprocess.Popen([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", f"/DIR={ROOT}",
+                                  f"/LOG={upd / 'setup.log'}"], creationflags=flags, close_fds=True)
+            subprocess.Popen([str(prev), "update-guard", str(p.pid), str(latest.get("version")), str(ROOT), __version__],
+                             creationflags=flags, close_fds=True, cwd=str(upd))
             time.sleep(60)    # il Setup chiude questo processo prima
             _busy["phase"] = "idle"
         except Exception as e:  # noqa: BLE001

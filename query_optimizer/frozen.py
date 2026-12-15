@@ -60,3 +60,22 @@ def die_with_parent(interval: float = 2.0) -> None:
             if any(not pid_alive(p) for p in pids):
                 os._exit(0)
     threading.Thread(target=watch, daemon=True, name="parent-watch").start()
+
+
+def rotate_log(path, max_bytes: int = 5_000_000, keep: int = 3) -> None:
+    """Rotazione semplice all'avvio: monitor.out.log -> .1 -> .2 ... (il log dello stdout del monitor altrimenti cresce senza limite)."""
+    import os
+    p = Path(path)
+    try:
+        if not p.exists() or p.stat().st_size < max_bytes:
+            return
+        for i in range(keep - 1, 0, -1):
+            src, dst = p.with_name(f"{p.name}.{i}"), p.with_name(f"{p.name}.{i + 1}")
+            if src.exists():
+                os.replace(src, dst)
+        os.replace(p, p.with_name(p.name + ".1"))
+    except OSError:
+        pass
+
+
+CLI = "QOA.exe" if FROZEN else "python manage.py"

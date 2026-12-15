@@ -147,7 +147,7 @@ def register(app: FastAPI, cfg, db, collector, push, pbi=None) -> None:
             {"id": "net", "ok": not loop, "title": "QOA ascolta sulla rete",
              "fix": "Impostazioni → Accesso e rete → Indirizzo di ascolto = 0.0.0.0 (serve prima una password). Riavvia QOA."},
             {"id": "auth", "ok": bool(auth.enabled), "title": "Accesso protetto da password",
-             "fix": "Impostazioni → Password (o `python manage.py password`)."},
+             "fix": "Impostazioni → Password (o `QOA.exe password`)."},
             {"id": "https", "ok": https, "title": "HTTPS attivo",
              "fix": "Nella cartella di QOA: `python make_cert.py <nome-del-server>`, poi riavvia QOA."},
             {"id": "ca", "ok": ca.exists(), "title": "Certificato QOA pronto da installare sul telefono",

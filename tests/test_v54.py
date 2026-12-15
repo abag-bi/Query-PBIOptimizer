@@ -40,7 +40,8 @@ def _seed_metrics(db, now, days=6):
 
 
 def test_dynamic_baseline_knows_the_etl_hour(db):
-    now = time.time()
+    lt = time.localtime()
+    now = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))   # mezzogiorno fisso: il test non dipende dall'ora
     _seed_metrics(db, now)
     assert bl.build_metric_baselines(db, now) > 0
     b = bl.load_metric_baselines(db)
@@ -170,7 +171,8 @@ def test_api_endpoints(cfg):
     col._raise({"kind": "blocking", "severity": "critical", "key": "k1", "message": "m", "details": {"head_session": 77}})
     lst = c.get("/api/incidents").json()
     assert lst
-    iid = lst[0]["id"]
+    # il collector demo può aprire altri incidenti nel frattempo: prendo quello del blocco appena creato
+    iid = next(x["id"] for x in lst if "blocking" in (x.get("kinds") or "") or "blocking" in str(x.get("title", "")).lower())
     d = c.get(f"/api/incidents/{iid}").json()
     assert d["chain"] and any(a["kind"] == "kill" for a in d["actions"])
     r = c.post(f"/api/incidents/{iid}/resolve", json={"outcome": "risolto", "cause": "c", "action": "a"})

@@ -16,7 +16,10 @@ def config_path(path: str | None = None) -> Path:
 
 
 def read_raw(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    """config.json con i segreti già decifrati (v8.7: su Windows sono salvati cifrati, vedi secretbox)."""
+    from .secretbox import decrypt_dict
+    from .settings_schema import SECRETS
+    return decrypt_dict(json.loads(path.read_text(encoding="utf-8")), SECRETS) if path.exists() else {}
 
 
 def coerce(key: str, value):
@@ -99,7 +102,9 @@ def save(updates: dict, path: Path | None = None) -> dict:
     if p.exists():
         shutil.copy2(p, p.with_suffix(".json.bak"))
     tmp = p.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(new, indent=2, ensure_ascii=False), encoding="utf-8")
+    from .secretbox import encrypt_dict
+    from .settings_schema import SECRETS
+    tmp.write_text(json.dumps(encrypt_dict(new, SECRETS), indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, p)
     return new
 

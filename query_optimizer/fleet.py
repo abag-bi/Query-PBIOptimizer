@@ -16,7 +16,8 @@ _cache: dict = {"ts": 0.0, "data": None}
 
 def _get(url: str, token: str, timeout: float):
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"} if token else {})
-    return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    from .localurl import urlopen   # v8.7: istanze locali in HTTPS col certificato QOA
+    return json.loads(urlopen(req, timeout=timeout).read())
 
 
 def fetch_peer(peer: dict, timeout: float = 4.0, getter=_get) -> dict:

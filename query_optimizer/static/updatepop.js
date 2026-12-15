@@ -49,7 +49,14 @@
       if (admin === null) { const me = await j('/api/me'); admin = me.role === 'admin' || !me.auth; }
       if (!admin) return;
       const s = await j('/api/update/gh');
-      if (s.show_popup) show(s);
+      const lr = s.last_result;
+      if (lr) {
+        post('/api/update/gh/ack').catch(() => 0);
+        if (lr.ok) { info('Aggiornamento a ' + esc(lr.version) + ' completato.'); return; }
+        info('<span class="e">Aggiornamento a ' + esc(lr.version) + ' non riuscito: ' + esc(lr.error || '') + '.</span> ' + (lr.restored ? 'Ho rimesso la versione precedente, che è quella in uso.' : '') + ' Dettagli in data\\updates\\setup.log.');
+        return;
+      }
+      if (s.show_popup) { show(s); post('/api/update/gh/prompted', {version: s.latest}).catch(() => 0); }
     } catch (e) { /* offline o non configurato: niente popup */ }
   }
   function info(html) {

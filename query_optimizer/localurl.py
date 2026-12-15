@@ -17,10 +17,12 @@ def browser_url(cfg) -> str:
     return f"http://127.0.0.1:{cfg.port}"
 
 
-def urlopen(url: str, timeout: float = 5):
-    """Loopback only: the certificate is made for the names the phone uses, not for 127.0.0.1, so it is not verified here."""
+def urlopen(url, timeout: float = 5):
+    """Loopback only: the certificate is made for the names the phone uses, not for 127.0.0.1, so it is not verified here.
+    `url` può essere una stringa o una urllib.request.Request."""
     ctx = None
-    if url.startswith(("https://127.0.0.1", "https://localhost")):
+    full = url.full_url if hasattr(url, "full_url") else url
+    if full.startswith(("https://127.0.0.1", "https://localhost")):
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE

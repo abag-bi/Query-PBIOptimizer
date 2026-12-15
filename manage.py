@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from query_optimizer.frozen import FROZEN, app_dir, self_cmd  # noqa: E402
+from query_optimizer.frozen import CLI, FROZEN, app_dir, self_cmd  # noqa: E402
 ROOT = app_dir()
 
 from query_optimizer import __version__  # noqa: E402
@@ -79,7 +79,7 @@ def cmd_show(_=None):
 
 def cmd_set(args):
     if not args or any("=" not in a for a in args):
-        print("Uso: python manage.py set chiave=valore [...]   (chiavi: vedi 'show')")
+        print(f"Uso: {CLI} set chiave=valore [...]   (chiavi: vedi 'show')")
         return 1
     ups = {}
     for a in args:
@@ -172,7 +172,7 @@ def cmd_doctor(_=None):
         import pyodbc
         print("Driver ODBC     :", [d for d in pyodbc.drivers() if "SQL Server" in d] or "nessuno!")
     except ImportError:
-        print("Driver ODBC     : pyodbc non installato (esegui setup.bat)")
+        print("Driver ODBC     : pyodbc non disponibile" + (" (reinstalla QOA)" if FROZEN else " (esegui setup.bat)"))
     print(f"Attività Windows: {_task_info()}")
     port = int(cur["port"])
     try:
@@ -187,9 +187,9 @@ def cmd_doctor(_=None):
         else:
             print("  ✗ NON è questa cartella: sta girando un'ALTRA installazione (probabilmente la vecchia).")
             print("    Chiudila (Pianificazione attività → termina, oppure Gestione attività → pythonw.exe / python.exe),")
-            print("    poi 'python manage.py service install' da questa cartella e ricarica il browser con Ctrl+F5.")
+            print(f"    poi '{CLI} service install' da questa cartella e ricarica il browser con Ctrl+F5.")
     except Exception:  # noqa: BLE001
-        print(f"Porta {port}      : nessun monitor in ascolto (o richiede login diverso). Avvia con start_dashboard.bat o 'service install'.")
+        print(f"Porta {port}      : nessun monitor in ascolto (o richiede login diverso). Avvia " + ("QOA (icona) o 'QOA.exe service install'." if FROZEN else "con start_dashboard.bat o 'service install'."))
     try:   # can Claude (CLI) start the data server (MCP)? same check as the dashboard's
         from query_optimizer.analyzer import ClaudeAnalyzer
         from query_optimizer.config import load_config
@@ -258,7 +258,7 @@ def cmd_service(args):
         return _service_exe(what)
     script = {"install": "install_service.ps1", "uninstall": "uninstall_service.ps1"}.get(what)
     if not script:
-        print("Uso: python manage.py service install|uninstall|status")
+        print(f"Uso: {CLI} service install|uninstall|status")
         return 1
     print("(serve PowerShell come amministratore; per 'install' ti chiede la password del tuo utente Windows)")
     return subprocess.call(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / script), *( ["-Port", str(current()["port"])] if what == "install" else [])])

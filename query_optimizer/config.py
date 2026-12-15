@@ -237,6 +237,9 @@ def load_config(path: str | None = None) -> Config:
     p = Path(path or os.environ.get("QOA_CONFIG", ROOT / "config.json"))
     if p.exists():
         data = json.loads(p.read_text(encoding="utf-8"))
+        from .secretbox import decrypt_dict   # v8.7: segreti cifrati con DPAPI su Windows
+        from .settings_schema import SECRETS
+        data = decrypt_dict(data, SECRETS)
         names = {f.name for f in fields(Config)}
         for k, v in data.items():
             if k in names:
