@@ -195,7 +195,7 @@ async function jaAnalyze() {
   const job = JA.job, b = $('jaAna');
   b.disabled = true; b.textContent = '⏳ Claude sta analizzando…';
   const r = await fetch('/api/jobanalysis/analyze?job=' + encodeURIComponent(job), {method: 'POST'});
-  if (!r.ok) { const e = await r.json().catch(() => ({detail: r.status})); alert('Claude non disponibile: ' + (e.detail || e.error)); b.disabled = false; b.textContent = '🧠 Analizza con Claude'; return; }
+  if (!r.ok) { const e = await r.json().catch(() => ({detail: r.status})); qoaAlert('Claude non disponibile: ' + (e.detail || e.error)); b.disabled = false; b.textContent = '🧠 Analizza con Claude'; return; }
   const poll = async () => {
     if (JA.job !== job || !jaDlg.open) return;
     const st = await get('/api/analyzer'); renderClaude(st);
@@ -327,7 +327,7 @@ function jaHistCsv() {
 }
 
 async function jaResync() {
-  const d = prompt('Quanti giorni di storico rileggere dal server? (vuoto = quelli impostati, di solito 120)', '');
+  const d = await qoaPrompt('Quanti giorni di storico rileggere dal server? (vuoto = quelli impostati, di solito 120)', '');
   if (d === null) return;
   const r = await post('/api/jobanalysis/resync', {days: +d || 0});
   $('jaSync').innerHTML += ' <span class="tag warn">' + esc(r.note || 'avviata') + '</span>';

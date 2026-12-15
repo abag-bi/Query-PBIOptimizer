@@ -20,7 +20,7 @@ RANK = {r: i for i, r in enumerate(ROLES)}
 CURRENT: ContextVar[str | None] = ContextVar("qoa_user", default=None)
 _NAME = re.compile(r"^[\w.\-@\\ ]{1,64}$")
 
-ADMIN_PREFIXES = ("/api/settings", "/api/users", "/api/archive/", "/api/notify/", "/api/update", "/api/auto_analyze", "/api/analyzer",
+ADMIN_PREFIXES = ("/api/settings", "/api/servers", "/api/welcome", "/api/users", "/api/archive/", "/api/notify/", "/api/update", "/api/auto_analyze", "/api/analyzer",
                   "/api/jobanalysis/resync", "/api/push/test", "/api/pbi/auth", "/api/pbi/import-legacy")
 VIEWER_POSTS = ("/api/whatif", "/api/me/password", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/prefs", "/api/mobile/sync", "/api/push/device-test", "/api/notifications/read_all")
 

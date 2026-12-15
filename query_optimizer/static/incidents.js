@@ -117,7 +117,7 @@ function incRenderPatterns(p) {
 }
 async function incCopy(id) {
   const r = await get('/api/incidents/' + id + '/summary');
-  try { await navigator.clipboard.writeText(r.text); $('incSaved').textContent = '✔ riepilogo copiato'; } catch (e) { prompt('Copia il riepilogo:', r.text); }
+  try { await navigator.clipboard.writeText(r.text); $('incSaved').textContent = '✔ riepilogo copiato'; } catch (e) { qoaPrompt('Copia il riepilogo:', r.text, {readonly: true}); }
 }
 
 // ---- "Fine stimata": running jobs and queries with the estimated end, the range and how much to trust it

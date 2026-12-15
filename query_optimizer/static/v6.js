@@ -128,7 +128,7 @@ async function histRender() {
 }
 async function histCall(url, label) { $('histMsg').textContent = label + '…'; const r = await rawPost(url); $('histMsg').innerHTML = `<span style="color:${r.ok && r.j.ok !== false ? 'var(--ok,#3fb27f)' : 'var(--crit)'}">${esc(r.ok ? (r.j.ok === false ? r.j.error : 'Fatto.') : (r.j.detail || r.j.error || 'Errore'))}</span>`; histRender(); }
 async function histMigrate(to) {
-  if (!confirm('Migrare tutto lo storico verso «' + (to === 'file' ? 'file' : 'SQL Server') + '» e passare a quello? Il vecchio archivio resta dov\'è.')) return;
+  if (!await qoaConfirm('Migrare tutto lo storico verso «' + (to === 'file' ? 'file' : 'SQL Server') + '» e passare a quello? Il vecchio archivio resta dov\'è.')) return;
   $('histMsg').textContent = 'Migro (può richiedere qualche minuto)…';
   const r = await rawPost('/api/archive/migrate', {to, switch: true});
   if (!r.ok) { $('histMsg').innerHTML = `<span style="color:var(--crit)">${esc(r.j.detail || r.j.error || 'Errore')}</span>`; return; }
@@ -137,7 +137,7 @@ async function histMigrate(to) {
   SET = await get('/api/settings'); histRender();
 }
 async function histRestore() {
-  if (!confirm('Rimettere nel database di lavoro le esecuzioni dei job presenti nell\'archivio e mancanti qui?')) return;
+  if (!await qoaConfirm('Rimettere nel database di lavoro le esecuzioni dei job presenti nell\'archivio e mancanti qui?')) return;
   const r = await rawPost('/api/archive/restore'); $('histMsg').innerHTML = r.ok ? `✔ ripristinate ${r.j.restored} righe` : `<span style="color:var(--crit)">${esc(r.j.error || 'Errore')}</span>`;
 }
 if (location.hash === '#dipendenze') showTab('dep'); else if (location.hash === '#capacita') showTab('cap');
@@ -175,8 +175,38 @@ async function srvLoad() {
       ${((s.summary || {}).items || []).map(i => `<div style="margin:3px 0"><span class="tag ${LV[i.level] || ''}">${esc(i.level)}</span> ${esc(i.text)}</div>`).join('')}
       ${(s.incidents || []).length ? '<h3>Incidenti aperti</h3>' + s.incidents.map(i => `<div style="margin:3px 0"><span class="tag ${SEVC[i.severity] || ''}">${esc(i.severity)}</span> ${esc(i.title)} <span class="mut">${hm(i.last_ts)}</span></div>`).join('') : ''}
       ${s.url ? `<p><a href="${esc(s.url)}" target="_blank">↗ Apri la dashboard di ${esc(s.name)}</a></p>` : ''}</div>`).join('') + '</section>' +
-      (d.servers.length === 1 ? '<p class="mut">Per vedere più server: avvia un\'istanza per ciascuno (vedi servers.example.json e launch_all.py) e aggiungile in Impostazioni → Accesso e rete → «Altre istanze», es. <code>[{"name":"DWH","url":"http://host:8766","token":"…"}]</code>. Il token serve solo se quella dashboard ha una password/token.</p>' : '');
+      '<div id="srvEdit"></div>';
+    srvEditLoad();
   } catch (e) { $('srvBox').innerHTML = '<div class="empty">Non disponibile: ' + esc(e.message) + '</div>'; }
+}
+// v9: elenco dei server SQL da monitorare (servers.json): QOA avvia un'istanza per ognuno e li mostra qui insieme
+let SRVROWS = [];
+async function srvEditLoad() {
+  const box = $('srvEdit'); if (!box) return;
+  if (ME.role !== 'admin') { box.innerHTML = ''; return; }
+  try {
+    const d = await get('/api/servers');
+    SRVROWS = d.servers.length ? d.servers.map(s => ({...s})) : [{name: 'Principale', server: d.server || '', port: d.port}];
+    srvEditRender(d);
+  } catch (e) { box.innerHTML = ''; }
+}
+function srvEditRender(d) {
+  const row = (s, i) => `<tr><td><input value="${esc(s.name)}" oninput="SRVROWS[${i}].name=this.value" style="width:120px"></td>
+    <td><input value="${esc(s.server)}" oninput="SRVROWS[${i}].server=this.value" placeholder="es. AMLSQLBI" style="width:200px"></td>
+    <td><input type="number" value="${esc(s.port)}" oninput="SRVROWS[${i}].port=+this.value" style="width:90px"></td>
+    <td><button onclick="SRVROWS.splice(${i},1);srvEditRender()" title="Togli">✕</button></td></tr>`;
+  $('srvEdit').innerHTML = `<div class="card" style="margin-top:14px"><h2>Server da monitorare</h2>
+    <p class="mut">Con due o più server QOA avvia un'istanza per ciascuno (ognuna con la sua porta e il suo storico) e li vedi tutti qui. Con uno solo resta come oggi.</p>
+    <table><tr><th>Nome</th><th>Server SQL</th><th>Porta dashboard</th><th></th></tr>${SRVROWS.map(row).join('')}</table>
+    <p><button onclick="SRVROWS.push({name:'Server'+(SRVROWS.length+1),server:'',port:(Math.max(...SRVROWS.map(r=>+r.port||8764))+1)});srvEditRender()">+ Aggiungi server</button>
+    <button style="background:var(--acc);color:#fff" onclick="srvEditSave()">Salva</button> <span id="srvMsg" class="mut"></span></p></div>`;
+}
+async function srvEditSave() {
+  const m = $('srvMsg'); m.textContent = 'Salvo…';
+  try {
+    const r = await fetch('/api/servers', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({servers: SRVROWS})});
+    const j = await r.json(); m.textContent = r.ok ? '✔ ' + j.note : '✗ ' + (j.detail || 'errore');
+  } catch (e) { m.textContent = '✗ ' + e.message; }
 }
 
 // ---------------------------------------------------------------- 6) users and roles (settings) + who am I
@@ -215,8 +245,8 @@ async function usrRender() {
 async function usrCall(method, url, body) { const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined}); const j = await r.json().catch(() => ({})); if (!r.ok) { $('usrMsg').innerHTML = `<span style="color:var(--crit)">${esc(j.detail || 'Errore')}</span>`; return false; } return true; }
 async function usrAdd(ad) { const ok = await usrCall('POST', '/api/users', ad ? {username: $('uAd').value, role: $('uAdRole').value} : {username: $('uNew').value, password: $('uPw').value, role: $('uRole').value}); if (ok) usrRender(); }
 async function usrUpd(u, b) { if (await usrCall('PUT', '/api/users/' + encodeURIComponent(u), b)) usrRender(); else usrRender().then(() => {}); }
-async function usrPwd(u) { const p = prompt('Nuova password per ' + u + ' (min. 8 caratteri):'); if (p && await usrCall('PUT', '/api/users/' + encodeURIComponent(u), {password: p})) $('usrMsg').textContent = '✔ password cambiata'; }
-async function usrDel(u) { if (confirm('Eliminare l\'utente ' + u + '?') && await usrCall('DELETE', '/api/users/' + encodeURIComponent(u))) usrRender(); }
+async function usrPwd(u) { const p = await qoaPrompt('Nuova password per ' + u + ' (min. 8 caratteri):', '', {password: true}); if (p && await usrCall('PUT', '/api/users/' + encodeURIComponent(u), {password: p})) $('usrMsg').textContent = '✔ password cambiata'; }
+async function usrDel(u) { if (await qoaConfirm('Eliminare l\'utente ' + u + '?') && await usrCall('DELETE', '/api/users/' + encodeURIComponent(u))) usrRender(); }
 
 // ---------------------------------------------------------------- 7b) updates with rollback (settings > service)
 async function updRender() {
@@ -236,7 +266,7 @@ async function updGo() {
   updRender();
 }
 async function updBack(name) {
-  if (!confirm('Tornare alla versione del backup ' + name + '? Poi riavvia il monitor.')) return;
+  if (!await qoaConfirm('Tornare alla versione del backup ' + name + '? Poi riavvia il monitor.')) return;
   const r = await fetch('/api/update/rollback', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})}); const j = await r.json().catch(() => ({}));
   $('svcMsg').innerHTML = r.ok ? `<span style="color:var(--ok,#3fb27f)">✔ ripristinata la versione ${esc(j.to)}. Riavvia il monitor.</span>` : `<span style="color:var(--crit)">${esc(j.detail || 'Errore')}</span>`;
   updRender();

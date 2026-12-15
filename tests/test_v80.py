@@ -30,9 +30,9 @@ def _wait(c, tid):
     raise AssertionError("task non terminato")
 
 
-def test_version_8():
+def test_version_8_or_later():
     from query_optimizer import __version__
-    assert __version__.startswith("8.")
+    assert int(__version__.split(".")[0]) >= 8
 
 
 def test_launcher_and_routes(cfg):

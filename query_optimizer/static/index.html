@@ -282,7 +282,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <section class="card"><h2>Indici mancanti <span class="mut" style="text-transform:none">dai suggerimenti del motore, per impatto</span></h2><div id="plMiss" class="scroll" style="max-height:300px"></div></section>
 </main>
 <main id="mainSRV" style="display:none">
-  <div class="tools"><b>Tutti i server</b><span>le istanze elencate in «Altre istanze» (Impostazioni → Accesso e rete), con stato, incidenti aperti e freschezza dei dati</span><button onclick="srvLoad()">↻ Aggiorna</button></div>
+  <div class="tools"><b>Tutti i server</b><span>stato, incidenti aperti e freschezza dei dati di ogni server; l'elenco si modifica qui sotto</span><button onclick="srvLoad()">↻ Aggiorna</button></div>
   <div id="srvBox"></div>
 </main>
 <main id="mainJA" style="display:none">
@@ -313,6 +313,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
     <div id="setBar"><span id="setMsg" class="sm">Nessuna modifica</span><button id="setCancel" onclick="setCancel()" style="display:none">Annulla modifiche</button><button id="setSave" style="background:var(--acc);color:#fff" onclick="setSave()" disabled>Salva</button><button onclick="setClose()">Chiudi</button></div></div></div></dialog>
 <dialog id="dlg" class="dd"><div class="dhead"><b id="dlgTitle"></b><span style="flex:1"></span><button class="x" onclick="dlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="dlgBody" class="dpad"></div></dialog>
 <script src="/static/chart.umd.js"></script>
+<script src="/static/ui.js"></script>
 <script>
 function toggleUm(e){e&&e.stopPropagation();const p=document.getElementById('umPop'),o=!p.classList.contains('open');p.classList.toggle('open',o);document.getElementById('umBtn').setAttribute('aria-expanded',o)}
 function closeUm(){document.getElementById('umPop').classList.remove('open');document.getElementById('umBtn').setAttribute('aria-expanded','false')}
@@ -322,6 +323,7 @@ fetch('/api/me').then(r=>r.json()).then(m=>{const n=(m.user||'').trim();if(n){do
 </script>
 <script src="/static/toolswitch.js"></script>
 <script src="/static/updatepop.js"></script>
+<script src="/static/welcome.js"></script>
 <script>
 const $=id=>document.getElementById(id), dlg=$('dlg');
 // close detail panels with a click on the dark backdrop (Esc already works on <dialog>)
@@ -523,7 +525,7 @@ function renderSetNav(){
   if(keep){const e=$('setQ');e.focus();e.setSelectionRange(keep.length,keep.length)}
 }
 function setSearch(v){SETQ=v.trim().toLowerCase();renderSetNav();renderSet()}
-function setClose(){if(Object.keys(SETDIRTY).length&&!confirm('Ci sono modifiche non salvate. Chiudere comunque?'))return;setDlg.close()}
+async function setClose(){if(Object.keys(SETDIRTY).length&&!await qoaConfirm('Ci sono modifiche non salvate. Chiudere comunque?','Chiudi senza salvare'))return;setDlg.close()}
 async function setCancel(){SETDIRTY={};SET=await get('/api/settings');renderSetNav();renderSet();setBarUpdate()}
 function setBarUpdate(){
   const n=Object.keys(SETDIRTY).length,bar=$('setBar');bar.classList.toggle('dirty',n>0);
@@ -592,7 +594,7 @@ async function pwSave(){
   SET=await get('/api/settings');renderSet();$('pwMsg').textContent='✔ Password salvata.';
 }
 async function pwRemove(){
-  if(!confirm('Rimuovere la password? La dashboard sarà accessibile senza login da questo PC.'))return;
+  if(!await qoaConfirm('Rimuovere la password? La dashboard sarà accessibile senza login da questo PC.'))return;
   const r=await fetch('/api/settings/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:$('pwCur').value,remove:true})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){$('pwMsg').innerHTML=`<span style="color:var(--crit)">${esc(j.detail||'Errore')}</span>`;return}
@@ -755,7 +757,7 @@ async function ack(id){await fetch('/api/anomalies/'+id+'/ack',{method:'POST'});
 function copyPrompt(id,kind,ev){
   const t=ev?`Analizza il blocco #${ev} con il tool analyze_blocking_event del server MCP "query-optimizer": identifica la causa radice, la sessione head blocker, e proponi una soluzione.`
             :`Analizza l'anomalia #${id} (${kind}) con i tool del server MCP "query-optimizer" (get_anomaly, get_live_snapshot, get_metrics_history) e spiegami cosa sta succedendo.`;
-  navigator.clipboard.writeText(t).then(()=>alert('Prompt copiato: incollalo in Claude'));
+  navigator.clipboard.writeText(t).then(()=>qoaAlert('Prompt copiato: incollalo in Claude'));
 }
 async function eventDetail(id){
   const [e,sim]=await Promise.all([get('/api/blocking/'+id),get('/api/blocking/'+id+'/similar')]);
@@ -922,22 +924,22 @@ async function pushState(){
 }
 async function enablePush(){
   const perm=await Notification.requestPermission();
-  if(perm!=='granted'){alert('Notifiche non consentite dal browser (controlla le impostazioni del sito).');pushState();return}
+  if(perm!=='granted'){qoaAlert('Notifiche non consentite dal browser (controlla le impostazioni del sito).');pushState();return}
   try{
     const st=await get('/api/push/status');
     if(st.available&&'serviceWorker' in navigator){
       const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});await navigator.serviceWorker.ready;
       const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(st.public_key)});
       await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)});
-      alert('Notifiche push attive: arriveranno anche con la scheda chiusa (finché il browser è aperto).');
-    }else alert('Notifiche attive solo a scheda aperta. '+(st.reason||''));
-  }catch(e){alert('Impossibile attivare le push: '+e.message+'\nRestano attive le notifiche a scheda aperta.')}
+      qoaAlert('Notifiche push attive: arriveranno anche con la scheda chiusa (finché il browser è aperto).');
+    }else qoaAlert('Notifiche attive solo a scheda aperta. '+(st.reason||''));
+  }catch(e){qoaAlert('Impossibile attivare le push: '+e.message+'\nRestano attive le notifiche a scheda aperta.')}
   pushState();
 }
 async function testPush(){
   const r=await (await fetch('/api/push/test',{method:'POST'})).json();
   if(!r.sent&&Notification.permission==='granted')new Notification('✅ Test notifica',{body:'Notifica locale (nessuna iscrizione push attiva).'});
-  else if(!r.sent)alert('Abilita prima le notifiche con il pulsante in alto.');
+  else if(!r.sent)qoaAlert('Abilita prima le notifiche con il pulsante in alto.');
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-notification'){const m=/notif=(\d+)/.exec(e.data.url||'');if(m)openNotif(+m[1])}});
 {const m=/notif=(\d+)/.exec(location.hash);if(m)setTimeout(()=>openNotif(+m[1]),600)}
@@ -945,7 +947,7 @@ pushState();loadNotifs();setInterval(loadNotifs,5000);
 let pending=new Set();
 async function analyze(kind,id){
   const r=await fetch(kind==='job'?`/api/jobanalysis/analyze?job=${encodeURIComponent(id)}`:`/api/analyze?kind=${kind}&id=${id}`,{method:'POST'});
-  if(!r.ok){const e=await r.json().catch(()=>({detail:r.status}));alert('Claude non disponibile: '+(e.detail||e.error));return}
+  if(!r.ok){const e=await r.json().catch(()=>({detail:r.status}));qoaAlert('Claude non disponibile: '+(e.detail||e.error));return}
   pending.add(kind+':'+id);
   const b=$('anaBtn'); if(b){b.disabled=true;b.textContent='⏳ Claude sta analizzando…'}
   pollAnalyzer();
@@ -1020,7 +1022,7 @@ async function healthSnooze(ix,hours){const i=HEALTH.items[ix];if(!i)return;
 async function healthRestore(){await post('/api/health/restore',{});await loadHealth();healthDlg()}
 function copyView(){
   const u=location.origin+location.pathname+(ZOOM?'#z='+ZOOM.map(x=>x.toFixed(0)).join(','):'');
-  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{$('cmpHint').textContent='✔ link copiato'},()=>{prompt('Copia il link:',u)});
+  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{$('cmpHint').textContent='✔ link copiato'},()=>{qoaPrompt('Copia il link:',u,{readonly:true})});
 }
 document.addEventListener('keydown',e=>{
   const t=e.target;if(/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&!/^(checkbox|radio|button)$/.test(t.type))||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;

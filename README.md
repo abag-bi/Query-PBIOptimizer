@@ -16,6 +16,21 @@ SQL Server (DMV, sola lettura, Windows auth)
                                                     └─ query live su SQL Server (lock, input buffer, piani, top query, SQL diagnostico read-only)
 ```
 
+## v9.0: più server, telefono a PC spento, primo avvio
+
+- **Più server SQL**: scheda «Server» → «Server da monitorare»: aggiungi nome, server e porta. Con due o più server QOA (icona o `QOA.exe multi`) avvia un'istanza per ciascuno e la scheda li mostra tutti insieme.
+- **App telefono a PC spento**: mostra gli ultimi dati salvati sul telefono con l'ora, il registro continua a funzionare e si sincronizza al ritorno; pulsante «Riprova».
+- **Accesso Power BI scaduto**: avviso (anche push) una volta al giorno finché non si rifà il login, con il motivo di Microsoft.
+- **Benvenuto al primo avvio** (se QOA non è stato configurato dal Setup): server, password, accesso dal telefono.
+- Tutte le conferme e i messaggi della dashboard sono finestre dell'app (niente finestre native del browser).
+
+## v8.7: installer completo e aggiornamenti sicuri
+
+- Nella Release c'è solo **QOA-Setup-<versione>.exe**. Il Setup chiede server SQL, porta, password, accesso dal telefono (certificato HTTPS + regola firewall) e Power BI; installa il driver ODBC 18 se manca; avvio con l'icona, come servizio o a mano; in disinstallazione chiede se cancellare impostazioni e dati.
+- **Aggiornamento automatico con ripristino**: se la nuova versione non parte entro 3 minuti QOA rimette quella precedente e lo segnala nella dashboard (log in `data\updates\setup.log`).
+- **Segreti cifrati** in `config.json` con la protezione dati di Windows (password, token, client secret).
+- Correzioni: log `monitor.out.log` con rotazione, messaggi di `doctor` per l'exe, `QOA.exe multi` al posto di `launch_all.py`, popup di aggiornamento non più doppio, scheda Server in HTTPS, test non più dipendenti dall'ora.
+
 ## Installer (da v8.5.7)
 
 - **QOA-Setup-<versione>.exe**: installa per l'utente corrente in `%LOCALAPPDATA%\QOA` (senza amministratore), con collegamenti, avvio automatico opzionale e disinstallazione. `config.json` e `data\` non vengono mai toccati da aggiornamenti e disinstallazione. Per aggiornare basta rilanciare il Setup nuovo sopra quello vecchio.

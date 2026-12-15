@@ -182,6 +182,11 @@ class PbiEngine:
             st["service"] = {"datasets": len(mon), "errors": n_err}
         elif mon:
             st["errors"].append(auth.get("why") or "Power BI non autenticato")
+            # v9: avviso (anche push) quando l'accesso Microsoft scade, una volta al giorno finché non si rifà il login
+            if auth.get("expired") and self._once(f"pbiauth:{time.strftime('%Y-%m-%d', time.localtime(t0))}"):
+                self._raise("critical", "Power BI: accesso Microsoft scaduto, il monitoraggio dei refresh è fermo",
+                            {"reason": auth.get("reason"), "fix": "Pagina Power BI → Impostazioni → «Accedi con Microsoft». "
+                             "Per non doverlo rifare: account di servizio (service principal)."}, key="pbiauth", kind="pbi_auth")
         if client is not None:
             self._poll_gateways(client, t0)
         if self.cfg.pbi_rs_enabled or self.demo:

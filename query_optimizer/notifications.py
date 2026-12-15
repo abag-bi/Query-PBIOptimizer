@@ -7,7 +7,7 @@ TITLES = {
     "blocking": "Blocco in corso", "long_running": "Richiesta molto lunga", "job_slow": "Job più lento del solito",
     "job_failed": "Job fallito", "deadlock": "Deadlock", "spike": "Picco anomalo", "memory_pressure": "Pressione sulla memoria",
     "log_space": "Log transazioni quasi pieno", "tempdb": "Uso elevato di tempdb", "open_transaction": "Transazione aperta da una sessione inattiva",
-    "memory_grant": "Richieste in attesa di memoria", "io_latency": "Latenza I/O alta", "collector_down": "Monitor non raccoglie dati", "maintenance": "Manutenzione consigliata", "ssas_long": "SSAS: comando molto lungo", "pbi_refresh_failed": "Power BI: refresh fallito", "pbi_refresh_long": "Power BI: refresh molto lungo", "pbi_orchestration": "Power BI: orchestrazione", "pbi_sla": "Power BI: scadenza dataset", "pbi_gateway": "Power BI: gateway non online",
+    "memory_grant": "Richieste in attesa di memoria", "io_latency": "Latenza I/O alta", "collector_down": "Monitor non raccoglie dati", "maintenance": "Manutenzione consigliata", "ssas_long": "SSAS: comando molto lungo", "pbi_refresh_failed": "Power BI: refresh fallito", "pbi_refresh_long": "Power BI: refresh molto lungo", "pbi_orchestration": "Power BI: orchestrazione", "pbi_sla": "Power BI: scadenza dataset", "pbi_gateway": "Power BI: gateway non online", "pbi_auth": "Power BI: accesso scaduto",
     "job_regression": "Job che peggiora", "plan_regression": "Piano di esecuzione peggiorato (Query Store)",
     "baseline_deviation": "Fuori dal normale per questo giorno e ora", "job_forecast": "Job in corso: rischio sforamento",
 }
@@ -31,6 +31,7 @@ HINTS = {
     "pbi_refresh_failed": "Apri la sezione Power BI → dataset: controlla l'errore, lo stato dei job che caricano le sue tabelle e rilancia il refresh o la pipeline.",
     "pbi_refresh_long": "Il refresh dura molto più del solito: controlla carico su AMLSQLBI e gateway, e se i job che caricano le tabelle stanno ancora girando.",
     "pbi_sla": "Un dataset con scadenza non è aggiornato in tempo: apri la sezione Power BI → dataset, guarda lo stato dei job collegati e avvisa il referente indicato.",
+    "pbi_auth": "Microsoft non rinnova più l'accesso di QOA a Power BI (sessione scaduta, cambio password o regola di accesso condizionale). Rifai «Accedi con Microsoft» dalla pagina Power BI; per non doverlo rifare passa all'account di servizio (service principal) nelle Impostazioni Power BI.",
     "pbi_gateway": "Il gateway dati non risulta online: i refresh che lo usano falliranno. Controlla il servizio del gateway sul server che lo ospita.",
     "pbi_orchestration": "La pipeline Power BI non è riuscita a rendere pronte le tabelle: vedi il log della sezione Power BI per il job e l'errore.",
     "ssas_long": "Probabile processing/refresh del modello o query DAX pesante: controlla il job che lo lancia e la sessione SSAS.",

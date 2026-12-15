@@ -1,6 +1,7 @@
 """FastAPI app: REST API + dashboard. Run with:  python -m query_optimizer"""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -724,6 +725,66 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
         qs = db.get_kv("querystore") or {}
         return {"querystore": {k: qs.get(k) for k in ("ts", "enabled_dbs", "off_dbs", "errors")}, "regressions": qs.get("regressions", []),
                 "indexes": db.get_kv("indexes") or {}, "missing_indexes": (db.get_kv("maintenance") or {}).get("missing_indexes", [])}
+
+    @app.get("/api/welcome")
+    def welcome_get(request: Request):
+        """v9: finestra di benvenuto al primo avvio (se QOA non è stato configurato dal Setup)."""
+        from . import config_store as _cs
+        raw = _cs.read_raw(_cs.config_path())
+        show = (getattr(request.state, "role", "admin") == "admin" and not db.get_kv("welcome_done") and not raw.get("auth_password_hash")
+                and not (ROOT / "data" / "setup.log").exists() and not cfg.demo)
+        return {"show": bool(show), "server": cfg.server, "port": cfg.port}
+
+    @app.post("/api/welcome")
+    async def welcome_post(request: Request):
+        from .firstrun import apply_setup
+        b = await request.json()
+        db.set_kv("welcome_done", {"ts": time.time()})
+        if b.get("action") == "dismiss":
+            return {"ok": True}
+        pw = str(b.get("password") or "")
+        if pw and len(pw) < 8:
+            raise HTTPException(400, "la password deve avere almeno 8 caratteri")
+        log = await asyncio.to_thread(apply_setup, b)
+        db.audit("dashboard", "first_run_setup", None, {"server": b.get("server"), "phone": bool(b.get("phone"))})
+        return {"ok": True, "log": log}
+
+    @app.get("/api/servers")
+    def servers_get():
+        from .frozen import FROZEN
+        f = ROOT / "servers.json"
+        d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        return {"exists": f.exists(), "servers": d.get("servers", []), "common": d.get("common", {}), "frozen": FROZEN, "port": cfg.port, "server": cfg.server}
+
+    @app.post("/api/servers")
+    async def servers_set(request: Request):
+        import re as _re
+        b = await request.json()
+        rows, seen_n, seen_p = [], set(), set()
+        for s in b.get("servers") or []:
+            name, server = str(s.get("name", "")).strip(), str(s.get("server", "")).strip()
+            try:
+                port = int(s.get("port"))
+            except (TypeError, ValueError):
+                raise HTTPException(400, f"porta non valida per {name or server}")
+            if not _re.fullmatch(r"[A-Za-z0-9_-]{1,32}", name):
+                raise HTTPException(400, f"nome «{name}» non valido: lettere, numeri, - e _")
+            if not server:
+                raise HTTPException(400, f"manca il server per {name}")
+            if not 1 <= port <= 65535 or port in seen_p or name.lower() in seen_n:
+                raise HTTPException(400, f"porta o nome ripetuti/non validi ({name}:{port})")
+            seen_n.add(name.lower()); seen_p.add(port)
+            rows.append({"name": name, "server": server, "port": port})
+        f = ROOT / "servers.json"
+        if len(rows) < 2:
+            if f.exists():
+                f.unlink()
+            db.audit("dashboard", "servers_single", None, {})
+            return {"ok": True, "multi": False, "note": "Un solo server: QOA torna a un'istanza unica al prossimo riavvio."}
+        old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        f.write_text(json.dumps({"common": old.get("common", {}), "servers": rows}, indent=2), encoding="utf-8")
+        db.audit("dashboard", "servers_saved", None, {"n": len(rows)})
+        return {"ok": True, "multi": True, "note": "Salvato. Riavvia QOA (icona → Esci, poi riaprilo): partirà un'istanza per ogni server e la scheda Server li mostrerà insieme."}
 
     @app.get("/api/fleet")
     def fleet_get():

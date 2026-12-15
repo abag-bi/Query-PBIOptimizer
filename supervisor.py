@@ -11,6 +11,8 @@ from pathlib import Path
 from query_optimizer.frozen import app_dir, self_cmd  # noqa: E402
 
 ROOT = app_dir()
+from query_optimizer.frozen import die_with_parent  # noqa: E402
+die_with_parent()   # v9: se chi l'ha avviato (QOA.exe multi / tray) muore, si chiude anche il supervisore
 _cfg_arg = next((a for i, a in enumerate(sys.argv) if i and sys.argv[i - 1] == "--config"), None)
 LOG = ROOT / "data" / (f"monitor-{Path(_cfg_arg).stem}.log" if _cfg_arg else "monitor.log")
 LOG.parent.mkdir(exist_ok=True)
