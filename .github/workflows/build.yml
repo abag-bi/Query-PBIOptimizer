@@ -38,10 +38,15 @@ jobs:
           path: |
             ${{ env.QOA_DIR }}/QOA.exe
             ${{ env.QOA_DIR }}/dist/QOA-Setup-*.exe
-      - name: Release (solo con tag)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Versione
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path "$env:QOA_DIR/query_optimizer/__init__.py" -Pattern '__version__\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          "QOA_VER=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Release con i file pronti da scaricare
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.QOA_VER }}
           files: |
             ${{ env.QOA_DIR }}/QOA.exe
             ${{ env.QOA_DIR }}/dist/QOA-Setup-*.exe
