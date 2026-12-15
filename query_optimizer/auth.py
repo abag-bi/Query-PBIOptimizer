@@ -1,6 +1,6 @@
 """Optional login for the dashboard/API. Without a password the server must listen on localhost only.
 
-* auth_password / auth_password_hash (pbkdf2$iterations$salt$hash, made by set_password.py) / env QOA_PASSWORD
+* auth_password / auth_password_hash (pbkdf2$iterations$salt$hash, made by QOA.exe password) / env QOA_PASSWORD
 * auth_token: static bearer token for scripts (Authorization: Bearer ...) - the browser uses the login cookie.
 """
 from __future__ import annotations
@@ -167,7 +167,7 @@ def install(app: FastAPI, cfg: Config) -> Auth:
     auth.reload()
     if not auth.enabled and not Auth.is_loopback(cfg.host):
         raise RuntimeError(f"host={cfg.host} exposes the dashboard (including KILL) on the network: set auth_password "
-                           f"(or auth_password_hash via set_password.py) or use host 127.0.0.1")
+                           f"(or auth_password_hash via QOA.exe password) or use host 127.0.0.1")
     app.state.auth = auth
 
     @app.get("/api/health", include_in_schema=False)

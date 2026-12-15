@@ -434,8 +434,6 @@ def test_gate_missing_ca_and_busy_port(tmp_path):
 def test_browser_url_and_setup_uses_http_for_certificate(tmp_path):
     assert localurl.browser_url(Config()) == "http://127.0.0.1:8765"
     assert localurl.browser_url(Config(ssl_certfile="a", ssl_keyfile="b")) == "https://localhost:8765"
-    for f in ("start_dashboard.bat", "start_demo.bat"):
-        assert "open_browser.py" in (ROOT / f).read_text() and "http://127.0.0.1" not in (ROOT / f).read_text()
     html = (ROOT / "query_optimizer" / "static" / "m-setup.html").read_text(encoding="utf-8")
     assert "ca_http_port" in html
     c = Config(demo=True, db_path=str(tmp_path / "s.sqlite"), ssl_certfile="a", ssl_keyfile="b")

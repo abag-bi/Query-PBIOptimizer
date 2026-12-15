@@ -267,14 +267,3 @@ def test_update_endpoints_need_admin_and_work(tmp_path, monkeypatch):
     assert admin.post("/api/update/rollback", json={}).json()["to"] == "1.0.0"
 
 
-def test_installer_check_and_unpack(tmp_path):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("qoa_install", Path(__file__).resolve().parent.parent / "install.py")
-    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    assert any(n.startswith("Python") and ok for n, ok, _ in m.checks())
-    z = tmp_path / "r.zip"; z.write_bytes(make_zip("3.0.0", {"qoa/requirements.txt": "fastapi\n"}))
-    target = tmp_path / "dest"
-    (target).mkdir(); (target / "config.json").write_text('{"server": "MINE"}')
-    m.unpack(z, target)
-    assert (target / "query_optimizer" / "__init__.py").exists() and json.loads((target / "config.json").read_text())["server"] == "MINE"
-    assert m.main(["--check"]) == 0

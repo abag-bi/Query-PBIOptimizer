@@ -1,4 +1,4 @@
-"""Several monitored servers in one dashboard: the instances (one per server, see servers.example.json / launch_all.py) are queried
+"""Several monitored servers in one dashboard: the instances (one per server, see servers.example.json / QOA.exe multi) are queried
 through their own API and shown together: health, open incidents, version, data freshness. Each instance keeps its own collector
 and its own database; the long-term history (archive) can be shared, every row carries the server name.
 Peers are listed in the `peers` setting: {"name": "DWH", "url": "http://host:8766", "token": "..."} (token only if that instance asks for one)."""

@@ -1,5 +1,5 @@
 """Supervisore: tiene vivo il monitor (riavvio con backoff se si ferma) e scrive un log con rotazione in data/monitor.log.
-Pensato per l'esecuzione da Utilita' di pianificazione all'avvio di Windows (vedi install_service.ps1)."""
+Pensato per l'esecuzione da Utilita' di pianificazione all'avvio di Windows (QOA.exe service install)."""
 import logging
 import logging.handlers
 import subprocess

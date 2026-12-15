@@ -179,6 +179,10 @@ def register(app: FastAPI, cfg, db, collector, push, pbi=None) -> None:
     def m_page():
         return FileResponse(STATIC / "m.html", headers={"Cache-Control": "no-cache"})
 
+    @app.get("/m/tools.js", include_in_schema=False)
+    def m_tools():
+        return FileResponse(STATIC / "m-tools.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
     @app.get("/m/sw.js", include_in_schema=False)
     def m_sw():
         return FileResponse(STATIC / "m-sw.js", media_type="application/javascript",

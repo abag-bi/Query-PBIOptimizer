@@ -4,6 +4,22 @@ Monitor in tempo reale di AMLSQLBI: carico (CPU, batch/s, PLE, connessioni), ric
 esecuzione, wait stats, **catene di blocchi** e anomalie. I blocchi vengono salvati e possono essere analizzati
 da Claude (in tempo reale o dopo) tramite un server MCP che usa il **tuo** account Windows.
 
+## Installazione (da v9.1)
+Scarica **QOA-Setup-<versione>.exe** dalla Release di GitHub e fai doppio clic: scegli la cartella, rispondi alle domande (server,
+password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i comandi (`password`, `settings`, `doctor`, `service install`,
+`multi`, `cert`...). Gli aggiornamenti li propone QOA da solo. I vecchi `.bat`, `.ps1`, `install.py`, `launch_all.py`, `open_browser.py`,
+`set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
+Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
+
+## v9.1: telefono senza installare, Strumenti, Setup con scelta cartella
+- **Telefono senza installare nulla**: apri `https://<pc>:8765/m/` nel browser e lascia la scheda aperta (come la dashboard desktop).
+  In «Altro» c'è «Tieni lo schermo acceso» (Wake Lock). Il registro resta sul telefono e si sincronizza da solo con il PC
+  quando torna raggiungibile (al ritorno online, quando riapri la scheda, ogni aggiornamento). Installare è facoltativo.
+- **Scheda Strumenti** nel telefono: salute, incidenti (risolvi o nascondi), blocchi recenti, job (dettaglio e analisi di Claude),
+  previsioni, Power BI (refresh), riepilogo, SLO, server, silenzi, annotazioni, domanda a Claude. I grafici pesanti aprono la dashboard.
+- **Setup**: chiede dove installare (proposto `%LOCALAPPDATA%\QOA`), controlla che la cartella sia scrivibile; agli aggiornamenti riusa la stessa.
+- Repository ripulito da `.bat`, `.ps1` e script di installazione vecchi: tutto passa da `QOA.exe`.
+
 ## Architettura
 ```
 SQL Server (DMV, sola lettura, Windows auth)

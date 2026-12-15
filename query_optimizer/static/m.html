@@ -102,6 +102,10 @@ textarea{min-height:80px;resize:vertical}
 a{color:var(--acc)}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
+.tlgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tl{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--txt);font:inherit;cursor:pointer;min-height:96px}
+.tl .ic{font-size:22px}.tl b{font-size:14px}.tl small{font-size:11.5px;color:var(--mut);line-height:1.3}
+.tlhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}.tlhead b{flex:1;font-size:15px}.tlhead .btn{padding:7px 10px}
 .ptr{text-align:center;color:var(--mut);font-size:12px;height:0;overflow:hidden;transition:height .15s}
 </style>
 </head>
@@ -139,6 +143,9 @@ a{color:var(--acc)}
     <div class="btns"><button class="btn" id="ev-readall">✓ Segna tutti come letti</button></div>
   </section>
 
+  <!-- STRUMENTI (v9.1): le funzioni della dashboard desktop -->
+  <section id="tab-strumenti"><div id="tl-body"></div></section>
+
   <!-- REGISTRO -->
   <section id="tab-registro">
     <div class="banner info">Il <b>registro sul telefono</b> funziona da solo: conserva ogni evento ricevuto (anche con l'app chiusa) e quelli che registri tu, anche senza rete e col PC spento. Appena il PC è raggiungibile si sincronizza col desktop.</div>
@@ -167,7 +174,11 @@ a{color:var(--acc)}
       <div class="small mut" style="margin-bottom:6px">Nome di questo telefono (compare sul desktop accanto agli eventi che registri)</div>
       <input type="text" id="dev-name" maxlength="40">
       <div class="btns"><button class="btn" id="sync-now">⟳ Sincronizza ora</button></div></div>
-    <div class="card"><h2>📲 Installa sul telefono</h2><div id="install"></div>
+    <div class="card"><h2>🖥 Usa nel browser, senza installare</h2>
+      <div class="small">QOA funziona anche così, in una scheda del browser lasciata aperta: dati salvati sul telefono, registro, sincronizzazione col PC appena è raggiungibile (in tutte e due le direzioni).</div>
+      <div class="set"><div class="main">Tieni lo schermo acceso<div class="s">Come la dashboard sul PC: lo schermo non si spegne finché questa scheda è in primo piano.</div></div><label class="sw"><input type="checkbox" id="wake-on"><span></span></label></div>
+      <div class="small mut" id="wake-state"></div></div>
+    <div class="card"><h2>📲 Installare (facoltativo)</h2><div class="small mut" style="margin-bottom:6px">Serve solo per l'icona e, su iPhone, per le notifiche ad app chiusa. Se il telefono aziendale vieta l'installazione, salta questo passo.</div><div id="install"></div>
       <p class="small mut" style="margin:10px 0 0">Su un altro telefono? Apri <b>/m/setup</b> dal PC di QOA: mostra i QR code da inquadrare.</p></div>
     <div class="card"><h2>ℹ Info</h2><div id="about" class="small"></div>
       <div class="btns"><a class="btn" href="/sql" style="text-align:center;text-decoration:none">Apri dashboard completa</a><a class="btn d" href="/logout" id="logout" style="text-align:center;text-decoration:none;display:none">Esci</a></div></div>
@@ -177,8 +188,9 @@ a{color:var(--acc)}
 <nav>
   <button data-tab="ora" class="on"><span class="i">◉</span>Ora</button>
   <button data-tab="eventi"><span class="i">🔔</span>Eventi<span class="b" id="nb-ev" hidden></span></button>
+  <button data-tab="strumenti"><span class="i">▦</span>Strumenti</button>
   <button data-tab="registro"><span class="i">☰</span>Registro</button>
-  <button data-tab="altro"><span class="i">⚙</span>Impostazioni</button>
+  <button data-tab="altro"><span class="i">⚙</span>Altro</button>
 </nav>
 
 <div class="sheet-bg" id="sheet-bg"></div>
@@ -241,7 +253,7 @@ function go(tab) {
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
   window.scrollTo(0, 0);
-  if (tab === 'eventi') loadEvents(); if (tab === 'registro') renderLog(); if (tab === 'altro') renderSettings();
+  if (tab === 'eventi') loadEvents(); if (tab === 'registro') renderLog(); if (tab === 'altro') renderSettings(); if (tab === 'strumenti' && typeof toolsHome === 'function' && !T.view) toolsHome();
 }
 $$('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
 document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); go(a.dataset.go); } });
@@ -653,6 +665,19 @@ $('#hrefresh').onclick = refresh;
 setInterval(() => { if (!document.hidden) { loadSummary(); if ($('#tab-eventi').classList.contains('on') || $('#tab-ora').classList.contains('on')) loadEvents(true); } }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 addEventListener('online', () => { refresh(); syncNow(); });
+addEventListener('pageshow', () => refresh());
+// v9.1: «tieni lo schermo acceso» per l'uso nel browser come una dashboard sempre aperta
+let WAKE = null;
+async function wakeSet(on) {
+  try {
+    if (on && 'wakeLock' in navigator) { WAKE = await navigator.wakeLock.request('screen'); WAKE.addEventListener('release', () => { WAKE = null; }); }
+    else if (!on && WAKE) { await WAKE.release(); WAKE = null; }
+    $('#wake-state').textContent = on ? ('wakeLock' in navigator ? 'Schermo acceso finché la scheda resta in primo piano.' : 'Questo browser non lo permette.') : '';
+  } catch (e) { $('#wake-state').textContent = 'Non consentito: ' + e.message; }
+}
+$('#wake-on').onchange = async e => { await DB.kv('wake', e.target.checked); wakeSet(e.target.checked); };
+DB.kv('wake').then(v => { if (v) { $('#wake-on').checked = true; wakeSet(true); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#wake-on').checked && !WAKE) wakeSet(true); });
 
 (async () => {
   try { const st = await api('/api/status'); S.version = st.version; S.auth = st.auth; } catch (_) {}
@@ -661,5 +686,6 @@ addEventListener('online', () => { refresh(); syncNow(); });
   const m = /ev=(\d+)/.exec(location.hash); if (m) { go('eventi'); openEvent(+m[1]); }
 })();
 </script>
+<script src="/m/tools.js"></script>
 </body>
 </html>

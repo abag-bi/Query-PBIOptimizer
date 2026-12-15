@@ -17,7 +17,8 @@ AppPublisher=Amilon
 DefaultDirName={localappdata}\QOA
 DefaultGroupName=QOA
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+DisableDirPage=no
+UsePreviousAppDir=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
 OutputBaseFilename=QOA-Setup-{#AppVersion}
@@ -133,10 +134,25 @@ begin
   Result := ((PageID = SqlPage.ID) or (PageID = AccessPage.ID) or (PageID = PhonePage.ID) or (PageID = PbiPage.ID)) and not NoConfigYet;
 end;
 
+function CanWrite(Dir: String): Boolean;
+var T: String;
+begin
+  T := AddBackslash(Dir) + 'qoa-write-test.tmp';
+  Result := ForceDirectories(Dir) and SaveStringToFile(T, 'x', False);
+  if Result then DeleteFile(T);
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if CurPageID = SqlPage.ID then begin
+  if CurPageID = wpSelectDir then begin
+    { QOA tiene config.json e data\ accanto a QOA.exe: la cartella deve essere scrivibile dal tuo utente }
+    if not CanWrite(WizardDirValue) then begin
+      MsgBox('Non posso scrivere in questa cartella con il tuo utente (per esempio "Programmi" richiede l''amministratore).' + #13#10 +
+             'QOA salva impostazioni e dati accanto al programma: scegli una cartella tua, per esempio ' + ExpandConstant('{localappdata}\QOA') + ' oppure C:\QOA.', mbError, MB_OK);
+      Result := False;
+    end;
+  end else if CurPageID = SqlPage.ID then begin
     if (Trim(SqlPage.Values[0]) = '') or (StrToIntDef(SqlPage.Values[1], 0) < 1) or (StrToIntDef(SqlPage.Values[1], 0) > 65535) then begin
       MsgBox('Indica il nome del server e una porta valida (1-65535).', mbError, MB_OK);
       Result := False;

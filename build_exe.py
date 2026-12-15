@@ -12,8 +12,7 @@ HERE = Path(__file__).resolve().parent
 SEP = ";" if os.name == "nt" else ":"
 NAME = "QOA"
 # file di avvio sostituiti da QOA.exe (restano manage.py, supervisor.py, make_cert.py, check_connection.py, qoa_exe.py e query_optimizer/: servono per ricompilare)
-LEGACY = ["start_dashboard.bat", "start_demo.bat", "settings.bat", "install.bat", "setup.bat", "install_autostart.bat", "uninstall_autostart.bat",
-          "install_service.ps1", "uninstall_service.ps1", "launch_all.py", "set_password.py", "open_browser.py", "install.py"]
+LEGACY: list[str] = []   # v9.1: i vecchi .bat/.ps1/script di avvio sono stati tolti dal repository
 
 
 def sh(*a: str) -> None:

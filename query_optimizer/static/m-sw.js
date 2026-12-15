@@ -1,6 +1,6 @@
 // QOA app telefono (v8.2): notifiche push e copia offline della pagina. Scope: /m/
-const CACHE = 'qoa-m-v830';
-const SHELL = ['/m/', '/m/manifest.webmanifest', '/m/icon-192.png', '/m/icon.svg'];
+const CACHE = 'qoa-m-v910';
+const SHELL = ['/m/', '/m/tools.js', '/m/manifest.webmanifest', '/m/icon-192.png', '/m/icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));

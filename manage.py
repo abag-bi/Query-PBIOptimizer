@@ -167,12 +167,12 @@ def cmd_doctor(_=None):
     if FROZEN:
         print(f"Programma       : {sys.executable}")
     else:
-        print(f"Ambiente .venv  : {'presente' if (ROOT / '.venv').exists() else 'ASSENTE - esegui setup.bat in questa cartella'}")
+        print(f"Ambiente .venv  : {'presente' if (ROOT / '.venv').exists() else 'ASSENTE - crea .venv e pip install -r requirements.txt'}")
     try:
         import pyodbc
         print("Driver ODBC     :", [d for d in pyodbc.drivers() if "SQL Server" in d] or "nessuno!")
     except ImportError:
-        print("Driver ODBC     : pyodbc non disponibile" + (" (reinstalla QOA)" if FROZEN else " (esegui setup.bat)"))
+        print("Driver ODBC     : pyodbc non disponibile" + (" (reinstalla QOA)" if FROZEN else " (pip install -r requirements.txt)"))
     print(f"Attività Windows: {_task_info()}")
     port = int(cur["port"])
     try:
@@ -189,7 +189,7 @@ def cmd_doctor(_=None):
             print("    Chiudila (Pianificazione attività → termina, oppure Gestione attività → pythonw.exe / python.exe),")
             print(f"    poi '{CLI} service install' da questa cartella e ricarica il browser con Ctrl+F5.")
     except Exception:  # noqa: BLE001
-        print(f"Porta {port}      : nessun monitor in ascolto (o richiede login diverso). Avvia " + ("QOA (icona) o 'QOA.exe service install'." if FROZEN else "con start_dashboard.bat o 'service install'."))
+        print(f"Porta {port}      : nessun monitor in ascolto (o richiede login diverso). Avvia " + ("QOA (icona) o 'QOA.exe service install'." if FROZEN else "con 'python qoa_exe.py' o 'service install'."))
     try:   # can Claude (CLI) start the data server (MCP)? same check as the dashboard's
         from query_optimizer.analyzer import ClaudeAnalyzer
         from query_optimizer.config import load_config
@@ -231,14 +231,17 @@ def cmd_doctor(_=None):
 
 
 def _service_exe(what: str) -> int:
-    """Con QOA.exe: attività pianificata all'avvio di Windows (come install_service.ps1, senza PowerShell)."""
+    """Attività pianificata all'avvio di Windows con l'utente corrente (serve per l'accesso Windows a SQL Server)."""
     name = "QueryOptimizerMonitor"
     if what == "uninstall":
         return subprocess.call(["schtasks", "/delete", "/tn", name, "/f"])
     user = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}"
     print(f"(serve un prompt come amministratore; il monitor girerà come {user}, serve la sua password per l'accesso Windows a SQL Server)")
     pw = getpass.getpass("Password dell'utente Windows: ")
-    tr = f'"{sys.executable}" supervisor --port {current()["port"]}'
+    cmd = self_cmd("supervisor", "--port", str(current()["port"]))
+    if not FROZEN and cmd[0].lower().endswith("python.exe"):
+        cmd[0] = cmd[0][:-10] + "pythonw.exe"          # da sorgente: senza finestra
+    tr = " ".join(f'"{c}"' if " " in c or c.endswith(".exe") else c for c in cmd)
     r = subprocess.call(["schtasks", "/create", "/tn", name, "/tr", tr, "/sc", "onstart", "/ru", user, "/rp", pw, "/rl", "limited", "/f"])
     if r == 0:
         subprocess.call(["schtasks", "/run", "/tn", name])
@@ -254,14 +257,10 @@ def cmd_service(args):
     if what == "status":
         print(_task_info())
         return 0
-    if FROZEN and what in ("install", "uninstall"):
+    if what in ("install", "uninstall"):
         return _service_exe(what)
-    script = {"install": "install_service.ps1", "uninstall": "uninstall_service.ps1"}.get(what)
-    if not script:
-        print(f"Uso: {CLI} service install|uninstall|status")
-        return 1
-    print("(serve PowerShell come amministratore; per 'install' ti chiede la password del tuo utente Windows)")
-    return subprocess.call(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / script), *( ["-Port", str(current()["port"])] if what == "install" else [])])
+    print(f"Uso: {CLI} service install|uninstall|status")
+    return 1
 
 
 def cmd_start(args):

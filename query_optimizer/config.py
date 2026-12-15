@@ -43,7 +43,7 @@ class Config:
 
     # --- Access control (required if host is not localhost) ---
     auth_password: str = ""            # plain text (simple) ...
-    auth_password_hash: str = ""       # ... or a hash made with set_password.py (preferred)
+    auth_password_hash: str = ""       # ... or a hash made with QOA.exe password (preferred)
     auth_token: str = ""               # bearer token for scripts
     auth_session_hours: int = 12
     auth_mobile_session_days: int = 30  # login from the phone app (/m/): longer session, so it does not ask every day

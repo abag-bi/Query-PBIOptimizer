@@ -207,8 +207,15 @@ class PbiEngine:
             self._last_purge = t0
         return st
 
+    _once_lock = __import__("threading").Lock()
+
     def _once(self, key: str) -> bool:
-        """True la prima volta che si vede questa chiave di avviso (ricordata 3 giorni): niente avvisi ripetuti a ogni controllo."""
+        """True la prima volta che si vede questa chiave di avviso (ricordata 3 giorni): niente avvisi ripetuti a ogni controllo.
+        v9.1: con un lock, perché il controllo automatico e «Controlla ora» possono girare insieme (avviso doppio)."""
+        with self._once_lock:
+            return self._once_nolock(key)
+
+    def _once_nolock(self, key: str) -> bool:
         seen = self.db.get_kv("pbi_alerted") or {}
         now = time.time()
         if key in seen:

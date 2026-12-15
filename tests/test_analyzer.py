@@ -286,7 +286,7 @@ def test_check_mcp_ok_and_failures(tmp_path):
     assert r["ok"], r
     an.mcp_command = lambda: ([sys.executable, "-c", "import sys; sys.stderr.write('ModuleNotFoundError: No module named mcp'); sys.exit(1)"], {})
     bad = an.check_mcp(10)
-    assert not bad["ok"] and "setup.bat" in bad["hint"]
+    assert not bad["ok"] and "requirements.txt" in bad["hint"]
     an.mcp_command = lambda: ([sys.executable, "-c", "import time; time.sleep(30)"], {})
     slow = an.check_mcp(1.5)
     assert not slow["ok"] and "non ha risposto" in slow["error"] and an.status()["mcp"]["ok"] is False

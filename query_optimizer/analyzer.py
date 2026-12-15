@@ -387,14 +387,14 @@ class ClaudeAnalyzer:
         if FROZEN and "non ha risposto" in e:
             return "Il server MCP (QOA.exe mcp) parte ma non risponde in tempo: controlla antivirus/EDR su QOA.exe e prova 'QOA.exe doctor'."
         if "ModuleNotFoundError" in e or "No module named" in e:
-            return "Manca un modulo Python nell'ambiente che avvia l'MCP: esegui setup.bat nella cartella del monitor (pip install -r requirements.txt)."
+            return "Manca un modulo Python nell'ambiente che avvia l'MCP: esegui pip install -r requirements.txt nella cartella del monitor (pip install -r requirements.txt)."
         if "mcp" in e.lower() and "import" in e.lower():
-            return "Il pacchetto 'mcp' non è installato nell'ambiente del monitor: esegui setup.bat."
+            return "Il pacchetto 'mcp' non è installato nell'ambiente del monitor: pip install -r requirements.txt."
         if res.get("python", "").lower().endswith("pythonw.exe"):
-            return "Il monitor gira con pythonw.exe e non esiste python.exe accanto: ricrea .venv con setup.bat."
+            return "Il monitor gira con pythonw.exe e non esiste python.exe accanto: ricrea .venv (python -m venv .venv, poi pip install -r requirements.txt)."
         if "non ha risposto" in e:
             return ("Il server MCP parte ma non risponde in tempo: controlla antivirus/EDR sul processo python.exe della cartella del monitor "
-                    "e che il file data/monitor.sqlite non sia bloccato; prova 'python manage.py doctor'.")
+                    "e che il file data/monitor.sqlite non sia bloccato; prova 'QOA.exe doctor' (o python manage.py doctor).")
         return "Controlla stderr qui sotto e prova a lanciare il comando MCP a mano (python manage.py doctor)."
 
     mcp_state: dict | None = None
