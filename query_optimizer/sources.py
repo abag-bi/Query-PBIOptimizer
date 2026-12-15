@@ -116,6 +116,19 @@ class SqlServerSource:
         r = self.run_one(Q.JOB_HISTORY_COUNT_SQL.format(days=int(days)))
         return {"n": int(r[0]["n"] or 0), "a": r[0]["a"], "b": r[0]["b"]} if r else {"n": 0, "a": None, "b": None}
 
+    def _deadlocks_if_new(self, safe) -> list:
+        """Leggere il ring buffer di system_health costa molto (CAST a xml + shred di tutto il buffer: minuti e milioni di
+        letture). Lo si fa solo se il contatore cumulativo 'Number of Deadlocks' è cambiato dall'ultima volta."""
+        cnt = safe("deadlock_counter", Q.DEADLOCK_COUNT_SQL, key="deadlocks")
+        cur = int(cnt[0]["n"] or 0) if cnt else None
+        last = getattr(self, "_deadlock_count", None)
+        if cur is not None and last is not None and cur == last:
+            return []
+        rows = safe("deadlocks", Q.DEADLOCKS_SQL)
+        if cur is not None:
+            self._deadlock_count = cur
+        return rows
+
     def fetch_slow(self, parts: set[str]) -> dict:
         """Low-frequency collectors. Every sub-query is isolated so one missing permission does not hide the rest."""
         out: dict = {"errors": {}}
@@ -143,7 +156,7 @@ class SqlServerSource:
             self._refresh_job_names()
             out["jobs_history"] = safe("jobs", Q.JOB_HISTORY_STATS_SQL.format(days=int(self.cfg.job_history_days)))
         if "deadlocks" in parts:
-            out["deadlocks"] = safe("deadlocks", Q.DEADLOCKS_SQL)
+            out["deadlocks"] = self._deadlocks_if_new(safe)
         if "qstats" in parts:
             out["qstats"] = safe("qstats", Q.QSTATS_SQL)
         if "jobhist" in parts:

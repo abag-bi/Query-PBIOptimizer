@@ -49,3 +49,24 @@ def test_phone_tools_and_browser_mode():
     for v in ["salute", "incidenti", "blocchi", "job", "pbi", "silenzi", "claude"]:
         assert v in js
     assert not re.search(r"(?<![\w.])(confirm|prompt|alert)\(", js)
+
+
+def test_deadlock_ring_buffer_read_only_when_counter_changes():
+    from query_optimizer.sources import SqlServerSource as SqlSource
+    calls = []
+
+    class S(SqlSource):
+        def __init__(self):
+            self.n = 1
+
+        def run_one(self, sql):
+            calls.append("count" if "Number of Deadlocks" in sql else "ring")
+            return [{"n": self.n}] if "Number of Deadlocks" in sql else [{"ts": "t", "xml_text": "<x/>"}]
+
+    s = S()
+    safe = lambda name, sql, key=None: s.run_one(sql)
+    assert s._deadlocks_if_new(safe)            # prima volta: legge
+    assert s._deadlocks_if_new(safe) == []      # contatore uguale: non tocca il ring buffer
+    s.n = 2
+    assert s._deadlocks_if_new(safe)            # nuovo deadlock: rilegge
+    assert calls.count("ring") == 2

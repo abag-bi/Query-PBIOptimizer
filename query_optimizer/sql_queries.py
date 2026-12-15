@@ -133,6 +133,12 @@ FROM msdb.dbo.sysjobhistory h JOIN msdb.dbo.sysjobs j ON j.job_id = h.job_id
 WHERE h.step_id = 0 AND h.run_date >= CONVERT(int, CONVERT(char(8), DATEADD(day, -{days}, GETDATE()), 112));
 """
 
+DEADLOCK_COUNT_SQL = """
+SET NOCOUNT ON;
+SELECT SUM(cntr_value) AS n FROM sys.dm_os_performance_counters
+WHERE counter_name = 'Number of Deadlocks/sec' AND instance_name = '_Total' AND object_name LIKE '%:Locks';
+"""
+
 DEADLOCKS_SQL = """
 SET NOCOUNT ON;
 SELECT TOP 20 CONVERT(varchar(40), xed.value('@timestamp','datetime2'), 126) AS ts,

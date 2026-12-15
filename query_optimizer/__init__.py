@@ -1,2 +1,2 @@
 """Query Optimizer & Analyzer - real-time SQL Server load / blocking monitor."""
-__version__ = "9.1.0"
+__version__ = "9.1.1"

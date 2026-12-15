@@ -11,6 +11,9 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.1.1: deadlock senza query pesanti
+- Il ring buffer di system_health (CAST a xml + shred) costava minuti e milioni di letture a ogni controllo. Ora QOA legge prima il contatore cumulativo «Number of Deadlocks» e apre il buffer solo se è cambiato.
+
 ## v9.1: telefono senza installare, Strumenti, Setup con scelta cartella
 - **Telefono senza installare nulla**: apri `https://<pc>:8765/m/` nel browser e lascia la scheda aperta (come la dashboard desktop).
   In «Altro» c'è «Tieni lo schermo acceso» (Wake Lock). Il registro resta sul telefono e si sincronizza da solo con il PC
