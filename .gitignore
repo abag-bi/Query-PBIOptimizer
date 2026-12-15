@@ -1,0 +1,10 @@
+config.json
+config.json.bak
+data/
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+QOA.exe
+.pytest_cache/

@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1419">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="QOA">
+<link rel="manifest" href="/m/manifest.webmanifest">
+<link rel="icon" href="/m/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/m/icon-192.png">
+<title>QOA</title>
+<style>
+:root{--bg:#0f1419;--card:#1a212b;--card2:#222b37;--line:#2b3442;--txt:#e6e9ee;--mut:#8b96a5;--acc:#3b82f6;--crit:#f87171;--warn:#fbbf24;--info:#60a5fa;--ok:#34d399;--pbi:#f2c811;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f9;--card:#fff;--card2:#eef1f5;--line:#dde2ea;--txt:#18202b;--mut:#5d6878;--crit:#dc2626;--warn:#b45309;--info:#2563eb;--ok:#059669;--pbi:#a37f00}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:calc(var(--safe-t) + 56px) 0 calc(var(--safe-b) + 72px);overscroll-behavior-y:contain}
+header{position:fixed;top:0;left:0;right:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(var(--safe-t) + 8px) 14px 8px;display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{color:var(--mut);font-weight:400}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--crit)}.dot.off{background:var(--warn)}
+.ibtn{background:none;border:0;color:var(--txt);font-size:20px;padding:6px;border-radius:8px;cursor:pointer;position:relative}
+.ibtn .b{position:absolute;top:0;right:-2px;background:var(--crit);color:#fff;border-radius:9px;font-size:11px;min-width:18px;padding:0 4px;line-height:18px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:var(--safe-b)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:8px 0 9px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;position:relative}
+nav button span.i{font-size:20px;line-height:24px}
+nav button.on{color:var(--acc)}
+nav button .b{position:absolute;top:4px;left:calc(50% + 6px);background:var(--crit);color:#fff;border-radius:9px;font-size:10px;min-width:16px;padding:0 4px;line-height:16px}
+main{padding:12px}
+section{display:none}section.on{display:block}
+.banner{margin:0 0 10px;padding:10px 12px;border-radius:10px;font-size:13px;background:var(--card2);border-left:4px solid var(--warn)}
+.banner.bad{border-color:var(--crit)}.banner.info{border-color:var(--info)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{background:var(--card);border-radius:12px;padding:12px;border:1px solid var(--line)}
+.tile .l{font-size:12px;color:var(--mut)}.tile .v{font-size:26px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:13px;color:var(--mut);font-weight:400}
+.tile.alert{border-color:var(--crit)}.tile.alert .v{color:var(--crit)}
+.tile.warnb{border-color:var(--warn)}.tile.warnb .v{color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card h2 .r{margin-left:auto;font-weight:400;color:var(--mut);font-size:12px}
+.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .main{flex:1;min-width:0}.row .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n{font-variant-numeric:tabular-nums;text-align:right;font-size:13px;white-space:nowrap}
+.bar{height:4px;background:var(--card2);border-radius:2px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.bar i.over{background:var(--warn)}.bar i.bad{background:var(--crit)}
+.empty{color:var(--mut);text-align:center;padding:18px 8px;font-size:13px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:16px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.ev{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;position:relative}
+.ev .sv{width:4px;border-radius:2px;flex:none;background:var(--info)}
+.ev.critical .sv{background:var(--crit)}.ev.warning .sv{background:var(--warn)}
+.ev .main{flex:1;min-width:0}
+.ev .t{font-weight:600;display:flex;gap:6px;align-items:baseline}
+.ev .t .tm{margin-left:auto;font-weight:400;color:var(--mut);font-size:12px;white-space:nowrap}
+.ev .w{font-size:13px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.ev.unread .t::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none;align-self:center}
+.tag{font-size:10px;border-radius:4px;padding:1px 5px;background:var(--card2);color:var(--mut);font-weight:500}
+.tag.pbi{color:var(--pbi)}.tag.ai{color:var(--ok)}.tag.local{color:var(--info)}
+.day{font-size:12px;color:var(--mut);margin:14px 2px 6px;text-transform:capitalize}
+.btn{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.d{color:var(--crit)}
+.btn:disabled{opacity:.5}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns .btn{flex:1 1 auto}
+input[type=search],input[type=text],textarea,select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit}
+textarea{min-height:80px;resize:vertical}
+.sheet-bg{position:fixed;inset:0;background:#0008;z-index:40;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--card);border-radius:16px 16px 0 0;max-height:88vh;overflow-y:auto;padding:8px 16px calc(var(--safe-b) + 16px);transform:translateY(100%);transition:transform .22s ease,visibility 0s .22s;visibility:hidden}
+.sheet.on{transform:none;visibility:visible;transition:transform .22s ease}.sheet-bg.on{display:block}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
+.sheet h3{margin:0 0 4px;font-size:17px}
+.sheet .meta{color:var(--mut);font-size:12px;margin-bottom:10px}
+.sheet p{margin:8px 0}
+.box{background:var(--card2);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+.box h4{margin:0 0 6px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.box ul{margin:0;padding-left:18px}
+.md{white-space:pre-wrap;word-break:break-word;font-size:14px}
+.chain{font-size:13px}.chain .nd{padding:6px 8px;border-left:2px solid var(--crit);margin:4px 0 4px calc(var(--d,0) * 14px);background:var(--bg);border-radius:0 6px 6px 0}
+.chain .nd b{font-variant-numeric:tabular-nums}.chain code{font-size:11px;color:var(--mut);display:block;white-space:pre-wrap;word-break:break-word;max-height:4.5em;overflow:hidden}
+.set{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}.set .main{flex:1}.set .s{font-size:12px;color:var(--mut)}
+.sw{position:relative;width:46px;height:28px;flex:none}.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:14px;transition:.2s;cursor:pointer}
+.sw span::before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--acc)}.sw input:checked+span::before{transform:translateX(18px)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;background:var(--card);border:0;color:var(--txt);padding:8px 6px;font-size:13px;cursor:pointer;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}.seg button.on{background:var(--acc);color:#fff}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 84px);transform:translateX(-50%);background:var(--txt);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.steps{margin:6px 0 0;padding-left:20px;font-size:13px}.steps li{margin:4px 0}
+.mut{color:var(--mut)}.small{font-size:12px}
+a{color:var(--acc)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--mut);border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ptr{text-align:center;color:var(--mut);font-size:12px;height:0;overflow:hidden;transition:height .15s}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="hdot" title="stato monitor"></span>
+  <h1 id="htitle">QOA <small id="hsub">…</small></h1>
+  <button class="ibtn" id="hrefresh" aria-label="Aggiorna">⟳</button>
+</header>
+<div class="ptr" id="ptr">Rilascia per aggiornare</div>
+<main>
+  <div id="banners"></div>
+
+  <!-- ORA -->
+  <section id="tab-ora" class="on">
+    <div class="grid" id="tiles"></div>
+    <div class="card" id="c-blocks"><h2>⛓ Blocchi in corso <span class="r" id="blk-n"></span></h2><div id="blocks"></div></div>
+    <div class="card"><h2>⏱ Job in esecuzione <span class="r" id="job-n"></span></h2><div id="jobs"></div></div>
+    <div class="card"><h2>⚡ Richieste più lunghe adesso</h2><div id="reqs"></div></div>
+    <div class="card" id="c-pbi" style="display:none"><h2><span style="color:var(--pbi)">▮</span> Power BI (24 h)</h2><div id="pbi"></div></div>
+    <div class="card"><h2>🕑 Ultimi eventi <span class="r"><a href="#" data-go="eventi">tutti</a></span></h2><div id="recent"></div></div>
+  </section>
+
+  <!-- EVENTI -->
+  <section id="tab-eventi">
+    <div class="chips" id="ev-sev">
+      <button class="chip on" data-v="all">Tutti</button><button class="chip" data-v="unread">Da leggere</button>
+      <button class="chip" data-v="critical">Critici</button><button class="chip" data-v="warning">Avvisi</button>
+      <button class="chip" data-v="sql">SQL Server</button><button class="chip" data-v="pbi">Power BI</button>
+    </div>
+    <div class="chips" id="ev-range">
+      <button class="chip on" data-v="1440">24 ore</button><button class="chip" data-v="4320">3 giorni</button><button class="chip" data-v="10080">7 giorni</button>
+    </div>
+    <div id="evlist"></div>
+    <div class="btns"><button class="btn" id="ev-readall">✓ Segna tutti come letti</button></div>
+  </section>
+
+  <!-- REGISTRO -->
+  <section id="tab-registro">
+    <div class="banner info">Il <b>registro sul telefono</b> funziona da solo: conserva ogni evento ricevuto (anche con l'app chiusa) e quelli che registri tu, anche senza rete e col PC spento. Appena il PC è raggiungibile si sincronizza col desktop.</div>
+    <div class="small" id="rg-sync" style="margin:0 0 10px"></div>
+    <div class="btns" style="margin:0 0 10px"><button class="btn p" id="rg-note">✎ Registra evento</button><button class="btn" id="rg-sync-btn">⟳ Sincronizza</button><button class="btn" id="rg-export">⇩ CSV</button></div>
+    <input type="search" id="rg-q" placeholder="Cerca nel registro (job, database, testo…)">
+    <div class="chips" id="rg-f" style="margin-top:8px">
+      <button class="chip on" data-v="all">Tutto</button><button class="chip" data-v="critical">Critici</button><button class="chip" data-v="note">Le mie note</button><button class="chip" data-v="pbi">Power BI</button>
+    </div>
+    <div id="rglist"></div>
+    <p class="small mut" id="rg-stats"></p>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section id="tab-altro">
+    <div class="card"><h2>🔔 Notifiche su questo telefono</h2>
+      <div id="push-state" class="small mut"></div>
+      <div class="set"><div class="main">Ricevi notifiche<div class="s" id="push-sub">Anche con l'app chiusa</div></div><label class="sw"><input type="checkbox" id="push-on"><span></span></label></div>
+      <div class="set" style="display:block"><div class="main" style="margin-bottom:8px">Gravità minima<div class="s">Vale solo per questo telefono; la dashboard desktop resta com'è.</div></div>
+        <div class="seg" id="push-sev"><button data-v="info">Tutto</button><button data-v="warning">Avvisi e critici</button><button data-v="critical">Solo critici</button></div></div>
+      <div class="set" style="display:block"><div class="main" style="margin-bottom:8px">Non avvisarmi per<div class="s">Tipi di evento da non notificare su questo telefono (restano nel registro).</div></div><div class="chips" id="push-kinds" style="flex-wrap:wrap"></div></div>
+      <div class="btns"><button class="btn" id="push-test">Invia notifica di prova</button></div>
+    </div>
+    <div class="card"><h2>🔄 Sincronizzazione col desktop</h2>
+      <div class="small" id="sync-state" style="margin-bottom:8px"></div>
+      <div class="small mut" style="margin-bottom:6px">Nome di questo telefono (compare sul desktop accanto agli eventi che registri)</div>
+      <input type="text" id="dev-name" maxlength="40">
+      <div class="btns"><button class="btn" id="sync-now">⟳ Sincronizza ora</button></div></div>
+    <div class="card"><h2>📲 Installa sul telefono</h2><div id="install"></div>
+      <p class="small mut" style="margin:10px 0 0">Su un altro telefono? Apri <b>/m/setup</b> dal PC di QOA: mostra i QR code da inquadrare.</p></div>
+    <div class="card"><h2>ℹ Info</h2><div id="about" class="small"></div>
+      <div class="btns"><a class="btn" href="/sql" style="text-align:center;text-decoration:none">Apri dashboard completa</a><a class="btn d" href="/logout" id="logout" style="text-align:center;text-decoration:none;display:none">Esci</a></div></div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="ora" class="on"><span class="i">◉</span>Ora</button>
+  <button data-tab="eventi"><span class="i">🔔</span>Eventi<span class="b" id="nb-ev" hidden></span></button>
+  <button data-tab="registro"><span class="i">☰</span>Registro</button>
+  <button data-tab="altro"><span class="i">⚙</span>Impostazioni</button>
+</nav>
+
+<div class="sheet-bg" id="sheet-bg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheet-body"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S = {sum: null, events: [], kinds: {}, evSev: 'all', evRange: 1440, rgF: 'all', online: true, lastOk: 0, sub: null, prefs: null, role: 'admin'};
+const isPbi = k => String(k || '').startsWith('pbi_');
+const SEVL = {critical: 'Critico', warning: 'Avviso', info: 'Info'};
+
+function toast(t, ms = 2600) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), ms); }
+function ago(ts) {
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return 'ora'; if (s < 3600) return Math.floor(s / 60) + ' min fa';
+  if (s < 86400) return Math.floor(s / 3600) + ' h fa';
+  return new Date(ts * 1000).toLocaleDateString('it-IT', {day: '2-digit', month: 'short'}) + ' ' + hm(ts);
+}
+const hm = ts => new Date(ts * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+function dur(s) { if (s == null) return '–'; s = Math.round(s); if (s < 60) return s + ' s'; if (s < 3600) return Math.floor(s / 60) + ' min'; return Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0'); }
+
+// ---------- API
+async function api(path, opt = {}) {
+  const r = await fetch(path, {credentials: 'same-origin', headers: opt.body ? {'Content-Type': 'application/json'} : {}, ...opt,
+    body: opt.body ? JSON.stringify(opt.body) : undefined});
+  if (r.status === 401) { location.href = '/login?next=' + encodeURIComponent('/m/' + location.hash); throw new Error('login'); }
+  if (!r.ok) { let m = r.status + ''; try { m = (await r.json()).detail || m; } catch (_) {} throw new Error(m); }
+  return r.json();
+}
+
+// ---------- registro sul telefono (IndexedDB)
+const DB = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((ok, ko) => {
+    const q = indexedDB.open('qoa-registro', 2);
+    q.onupgradeneeded = () => { const d = q.result;
+      if (!d.objectStoreNames.contains('ev')) { const s = d.createObjectStore('ev', {keyPath: 'key'}); s.createIndex('ts', 'ts'); }
+      if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); };
+    q.onsuccess = () => ok(this.db = q.result); q.onerror = () => ko(q.error);
+  }); },
+  async put(items) { const d = await this.open(); return new Promise(ok => { const t = d.transaction('ev', 'readwrite'); const s = t.objectStore('ev');
+    for (const it of items) { const g = s.get(it.key); g.onsuccess = () => { const o = g.result || {};
+      s.put({...o, ...it, note: it.note !== undefined ? it.note : (o.note || ''), analysis: it.analysis || o.analysis || ''}); }; }
+    t.oncomplete = () => ok(); t.onerror = () => ok(); }); },
+  async all() { const d = await this.open(); return new Promise(ok => { const q = d.transaction('ev').objectStore('ev').getAll(); q.onsuccess = () => ok(q.result.sort((a, b) => b.ts - a.ts)); q.onerror = () => ok([]); }); },
+  async kv(k, v) { const d = await this.open(); return new Promise(ok => { const t = d.transaction('kv', v === undefined ? 'readonly' : 'readwrite'); const s = t.objectStore('kv');
+    const q = v === undefined ? s.get(k) : s.put(v, k); q.onsuccess = () => ok(v === undefined ? q.result : v); q.onerror = () => ok(undefined); }); },
+  async clear() { const d = await this.open(); return new Promise(ok => { const t = d.transaction('ev', 'readwrite'); t.objectStore('ev').clear(); t.oncomplete = () => ok(); }); },
+  async prune(days = 90) { const all = await this.all(); const lim = Date.now() / 1000 - days * 86400; const d = await this.open();
+    const t = d.transaction('ev', 'readwrite'); for (const e of all) if (e.ts < lim && !e.note) t.objectStore('ev').delete(e.key); },
+};
+const toLog = it => ({key: 's' + it.id, id: it.id, ts: it.ts, kind: it.kind, severity: it.severity, title: it.title, what: it.what, hint: it.hint || '',
+  analysis: it.analysis || '', server: S.sum ? S.sum.server : ''});
+
+// ---------- navigation
+function go(tab) {
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $$('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
+  window.scrollTo(0, 0);
+  if (tab === 'eventi') loadEvents(); if (tab === 'registro') renderLog(); if (tab === 'altro') renderSettings();
+}
+$$('nav button').forEach(b => b.onclick = () => go(b.dataset.tab));
+document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); go(a.dataset.go); } });
+function chips(sel, cb) { $$(sel + ' .chip').forEach(c => c.onclick = () => { $$(sel + ' .chip').forEach(x => x.classList.toggle('on', x === c)); cb(c.dataset.v); }); }
+
+// ---------- ORA
+async function loadSummary() {
+  try {
+    const s = await api('/api/mobile/summary');
+    S.sum = s; S.kinds = s.kinds || {}; S.role = s.role; S.online = true; S.lastOk = Date.now();
+    DB.kv('summary', s);
+    renderSummary(); maybeSync();
+  } catch (e) {
+    if (e.message === 'login') return;
+    S.online = false;
+    if (!S.sum) { const c = await DB.kv('summary'); if (c) { S.sum = c; S.kinds = c.kinds || {}; renderSummary(); } }
+    renderBanners();
+  }
+}
+function tile(l, v, cls = '', sub = '') { return `<div class="tile ${cls}"><div class="l">${l}</div><div class="v">${v}${sub ? ` <small>${sub}</small>` : ''}</div></div>`; }
+function renderSummary() {
+  const s = S.sum; if (!s) return;
+  const m = s.metrics || {};
+  $('#hsub').textContent = s.server + (s.demo ? ' (demo)' : '');
+  document.title = 'QOA ' + s.server;
+  const blk = (s.open_blocks || []).length || s.chains_now || 0;
+  $('#tiles').innerHTML = tile('CPU SQL', m.cpu_sql ?? '–', m.cpu_sql >= 85 ? 'alert' : m.cpu_sql >= 70 ? 'warnb' : '', '%')
+    + tile('Blocchi', blk, blk ? 'alert' : '', m.blocked_processes ? m.blocked_processes + ' sess.' : '')
+    + tile('Richieste attive', m.active_requests ?? '–')
+    + tile('Job in corso', m.running_jobs ?? (s.jobs || []).length);
+  // blocchi
+  $('#blk-n').textContent = blk ? blk : '';
+  $('#blocks').innerHTML = (s.open_blocks || []).length ? s.open_blocks.map(b => `<div class="row" data-blk="${b.id}" style="cursor:pointer">
+      <div class="main"><div class="t">Sessione ${esc(b.head_session)} · ${esc(b.head_program || b.head_login || '')}</div>
+      <div class="s">${esc(b.max_blocked)} bloccate · da ${ago(b.first_seen)}</div></div>
+      <div class="n" style="color:var(--crit)">${dur((b.max_wait_ms || 0) / 1000)}</div></div>`).join('')
+    : `<div class="empty">Nessun blocco in corso ✓</div>`;
+  $$('#blocks [data-blk]').forEach(r => r.onclick = () => openBlock(+r.dataset.blk));
+  // job
+  const jobs = s.jobs || [];
+  $('#job-n').textContent = jobs.length || '';
+  $('#jobs').innerHTML = jobs.length ? jobs.map(j => { const p = j.median_s ? Math.min(100, 100 * j.elapsed_s / j.median_s) : 0; const r = j.ratio || 0;
+      return `<div class="row"><div class="main"><div class="t">${esc(j.job)}</div><div class="s">${j.median_s ? 'di solito ' + dur(j.median_s) : 'durata abituale non nota'}</div>
+      ${j.median_s ? `<div class="bar"><i class="${r >= 2 ? 'bad' : r > 1 ? 'over' : ''}" style="width:${p}%"></i></div>` : ''}</div>
+      <div class="n" style="${r >= 2 ? 'color:var(--crit)' : r > 1.2 ? 'color:var(--warn)' : ''}">${dur(j.elapsed_s)}</div></div>`; }).join('')
+    : `<div class="empty">Nessun job SQL Agent in esecuzione</div>`;
+  // richieste
+  const rq = s.requests_top || [];
+  $('#reqs').innerHTML = rq.length ? rq.map(r => `<div class="row"><div class="main"><div class="t">${esc(r.obj || 'sessione ' + r.session_id)}</div>
+      <div class="s">#${esc(r.session_id)} · ${esc(r.login || '')} · ${esc(r.db || '')}${r.wait ? ' · ' + esc(r.wait) : ''}${r.blocked_by ? ' · <b style="color:var(--crit)">bloccata da ' + esc(r.blocked_by) + '</b>' : ''}</div></div>
+      <div class="n">${dur(r.elapsed_s)}</div></div>`).join('') : `<div class="empty">Nessuna richiesta attiva</div>`;
+  // power bi
+  const p = s.pbi;
+  $('#c-pbi').style.display = p && p.monitored ? '' : 'none';
+  if (p && p.monitored) {
+    const c = p.counts || {};
+    $('#pbi').innerHTML = `<div class="grid" style="margin:0">${tile('Refresh riusciti', c.Completed ?? 0)}${tile('Falliti', c.Failed ?? 0, c.Failed ? 'alert' : '')}</div>
+      <div class="small mut" style="margin-top:8px">${p.monitored} dataset monitorati · ${p.running} refresh in corso</div>`
+      + (p.failures || []).map(f => `<div class="row"><div class="main"><div class="t">${esc(f.name || '')}</div><div class="s">refresh fallito</div></div><div class="n mut">${f.ts ? ago(f.ts) : ''}</div></div>`).join('');
+  }
+  // badge
+  const un = s.unread || {}; const n = (un.critical || 0) + (un.warning || 0);
+  const nb = $('#nb-ev'); nb.hidden = !n; nb.textContent = n > 99 ? '99+' : n;
+  renderBanners();
+  renderRecent();
+}
+function renderBanners() {
+  const s = S.sum, out = [];
+  if (!S.online) out.push(`<div class="banner bad">Server non raggiungibile${S.lastOk ? ' dalle ' + hm(S.lastOk / 1000) : ''}: dati dell'ultimo aggiornamento e registro del telefono. Sei in rete aziendale / VPN?</div>`);
+  else if (s && !s.collector_ok) out.push(`<div class="banner bad">Il monitor non raccoglie dati da ${dur(s.collector_age_sec)}${s.last_error ? ': ' + esc(String(s.last_error).slice(0, 140)) : ''}</div>`);
+  $('#banners').innerHTML = out.join('');
+  $('#hdot').className = 'dot ' + (!S.online ? 'off' : s && s.collector_ok ? 'ok' : 'bad');
+}
+
+// ---------- EVENTI
+async function loadEvents(quiet) {
+  try {
+    const d = await api(`/api/notifications?min_severity=info&minutes=${S.evRange}`);
+    S.events = d.items || [];
+    DB.put(S.events.map(toLog));
+  } catch (e) {
+    if (e.message === 'login') return;
+    if (!S.events.length) { const all = await DB.all(); const lim = Date.now() / 1000 - S.evRange * 60;
+      S.events = all.filter(x => x.id && x.ts >= lim).map(x => ({...x, read: true, suggestions: [], actions: [], _offline: true})); }
+  }
+  renderEvents(); renderRecent();
+}
+function evFilter(e) {
+  const f = S.evSev;
+  return f === 'all' || (f === 'unread' && !e.read) || e.severity === f || (f === 'pbi' && isPbi(e.kind)) || (f === 'sql' && !isPbi(e.kind));
+}
+function evCard(e) {
+  return `<div class="ev ${esc(e.severity)} ${e.read ? '' : 'unread'}" data-ev="${e.id}"><div class="sv"></div><div class="main">
+    <div class="t">${esc(e.title)} <span class="tm">${ago(e.ts)}</span></div>
+    <div class="w">${esc(e.what)}</div>
+    <div style="margin-top:4px;display:flex;gap:4px">${isPbi(e.kind) ? '<span class="tag pbi">Power BI</span>' : ''}${e.analysis ? '<span class="tag ai">analisi Claude</span>' : ''}${e.analysis_state === 'running' || e.analysis_state === 'queued' ? '<span class="tag ai">Claude sta analizzando…</span>' : ''}</div>
+  </div></div>`;
+}
+function renderEvents() {
+  const l = S.events.filter(evFilter);
+  $('#evlist').innerHTML = l.length ? l.map(evCard).join('') : `<div class="empty">Nessun evento ${S.evSev === 'unread' ? 'da leggere' : 'in questo periodo'}</div>`;
+  $$('#evlist [data-ev]').forEach(c => c.onclick = () => openEvent(+c.dataset.ev));
+}
+function renderRecent() {
+  const l = S.events.length ? S.events.slice(0, 4) : [];
+  $('#recent').innerHTML = l.length ? l.map(evCard).join('') : (S.sum && S.sum.last_event ? `<div class="small mut">Ultimo: ${esc(S.sum.last_event.message)} (${ago(S.sum.last_event.ts)})</div>` : `<div class="empty">Nessun evento</div>`);
+  $$('#recent [data-ev]').forEach(c => c.onclick = () => openEvent(+c.dataset.ev));
+}
+chips('#ev-sev', v => { S.evSev = v; renderEvents(); });
+chips('#ev-range', v => { S.evRange = +v; loadEvents(); });
+$('#ev-readall').onclick = async () => { try { await api('/api/notifications/read_all?min_severity=info', {method: 'POST'}); S.events.forEach(e => e.read = true); renderEvents(); loadSummary(); toast('Tutti gli eventi segnati come letti'); } catch (e) { toast(e.message); } };
+
+// ---------- dettaglio evento (foglio dal basso)
+function sheet(html) { $('#sheet-body').innerHTML = html; $('#sheet').classList.add('on'); $('#sheet-bg').classList.add('on'); $('#sheet').scrollTop = 0; }
+function closeSheet() { $('#sheet').classList.remove('on'); $('#sheet-bg').classList.remove('on'); if (location.hash) history.replaceState(null, '', '/m/'); clearTimeout(S.pollAsk); }
+$('#sheet-bg').onclick = closeSheet;
+(() => { let y0 = null; const sh = $('#sheet'); sh.addEventListener('touchstart', e => { y0 = sh.scrollTop <= 0 ? e.touches[0].clientY : null; }, {passive: true});
+  sh.addEventListener('touchend', e => { if (y0 != null && e.changedTouches[0].clientY - y0 > 90) closeSheet(); y0 = null; }); })();
+const canOp = () => ['operator', 'admin'].includes(S.role);
+
+async function openEvent(id) {
+  let e = S.events.find(x => x.id === id);
+  if (!e) { await loadEvents(true); e = S.events.find(x => x.id === id); }
+  if (!e) { const all = await DB.all(); const l = all.find(x => x.id === id); if (l) e = {...l, read: true, suggestions: [], actions: [], _offline: true}; }
+  if (!e) { toast('Evento non trovato'); return; }
+  history.replaceState(null, '', '/m/#ev=' + id);
+  const busy = e.analysis_state === 'running' || e.analysis_state === 'queued';
+  sheet(`<h3>${esc(e.title)}</h3>
+    <div class="meta">${SEVL[e.severity] || e.severity} · ${new Date(e.ts * 1000).toLocaleString('it-IT')}${isPbi(e.kind) ? ' · Power BI' : ''}</div>
+    <p>${esc(e.what)}</p>
+    ${e.hint ? `<div class="box"><h4>Cosa fare</h4>${esc(e.hint)}</div>` : ''}
+    ${(e.suggestions || []).length ? `<div class="box"><h4>Suggerimenti</h4><ul>${e.suggestions.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>` : ''}
+    <div id="sh-blk"></div>
+    <div class="box" id="sh-ai" ${e.analysis || busy || e.analysis_error ? '' : 'hidden'}><h4>Analisi di Claude</h4>
+      ${busy ? '<span class="spin"></span> Claude sta analizzando con la tua utenza… puoi chiudere, il risultato resta qui.' : e.analysis_error ? `<span style="color:var(--crit)">${esc(e.analysis_error)}</span>` : `<div class="md">${esc(e.analysis)}</div>`}</div>
+    ${e._offline ? '<div class="banner">Copia dal registro del telefono: azioni disponibili quando il server è raggiungibile.</div>' : `
+    <div class="btns">
+      ${!e.read ? `<button class="btn" id="sh-ack">✓ Segna letto</button>` : ''}
+      <button class="btn p" id="sh-ask" ${busy ? 'disabled' : ''}>✦ ${e.analysis ? 'Rianalizza' : 'Chiedi a Claude'}</button>
+    </div>
+    <div class="btns">
+      <button class="btn" data-sil="4">🔕 4 h</button><button class="btn" data-sil="24">🔕 24 h</button><button class="btn" id="sh-note">✎ Nota</button>
+    </div>
+    ${canOp() ? '' : '<p class="small mut">Il tuo ruolo è di sola lettura: «Segna letto», «Chiedi a Claude» e silenzio richiedono il ruolo operatore.</p>'}`}`);
+  if (e.blocking_event_id) loadBlockInto(e.blocking_event_id, '#sh-blk');
+  if (e._offline) return;
+  const ack = $('#sh-ack'); if (ack) ack.onclick = async () => { try { await api(`/api/anomalies/${id}/ack`, {method: 'POST'}); e.read = true; ack.remove(); renderEvents(); loadSummary(); } catch (x) { toast(x.message); } };
+  $('#sh-ask').onclick = () => askClaude(e);
+  $$('#sheet [data-sil]').forEach(b => b.onclick = async () => {
+    try { await api('/api/silences', {method: 'POST', body: {kind: e.kind, match: e.silence_match || '', hours: +b.dataset.sil, note: 'dal telefono'}});
+      toast(`Avvisi «${e.title}»${e.silence_match ? ' per ' + e.silence_match : ''} silenziati per ${b.dataset.sil} h`); } catch (x) { toast(x.message); } });
+  $('#sh-note').onclick = () => noteSheet(e);
+  if (busy) pollAsk(e.id);
+  if (!e.read) DB.put([toLog(e)]);
+}
+async function askClaude(e) {
+  const kind = e.ask_kind === 'blocking' ? 'blocking' : 'anomaly', id = e.ask_kind === 'blocking' ? e.ask_id : e.id;
+  try {
+    await api(`/api/analyze?kind=${kind}&id=${id}`, {method: 'POST'});
+    e.analysis_state = 'queued'; e.analysis_error = null; toast('Richiesta inviata a Claude'); openEvent(e.id);
+  } catch (x) { toast('Claude non disponibile: ' + x.message, 4000); }
+}
+function pollAsk(id) {
+  clearTimeout(S.pollAsk);
+  S.pollAsk = setTimeout(async () => {
+    await loadEvents(true); const e = S.events.find(x => x.id === id);
+    if (!$('#sheet').classList.contains('on') || location.hash !== '#ev=' + id) return;
+    if (e && (e.analysis_state === 'running' || e.analysis_state === 'queued')) return pollAsk(id);
+    if (e) { openEvent(id); if (e.analysis) { DB.put([toLog(e)]); toast('Analisi di Claude pronta'); } }
+  }, 4000);
+}
+function chainHtml(n, d = 0) {
+  if (!n) return '';
+  return `<div class="nd" style="--d:${Math.min(d, 6)}"><b>#${esc(n.session_id)}</b> ${esc(n.job_name || n.obj || n.program_name || '')} <span class="mut">${esc(n.login_name || '')}${n.db ? ' · ' + esc(n.db) : ''}${d ? ' · attende ' + dur((n.wait_time_ms || 0) / 1000) : ' · in testa'}</span>
+    ${n.stmt ? `<code>${esc(n.stmt.slice(0, 300))}</code>` : ''}</div>` + (n.children || []).slice(0, 12).map(c => chainHtml(c, d + 1)).join('');
+}
+async function loadBlockInto(eid, sel) {
+  try {
+    const b = await api('/api/blocking/' + eid);
+    const ch = b.worst_chain || b.first_chain || {};
+    $(sel).innerHTML = `<div class="box"><h4>Catena di blocco ${b.resolved_at ? '(risolta ' + ago(b.resolved_at) + ')' : '<b style="color:var(--crit)">in corso</b>'}</h4>
+      <div class="small mut" style="margin-bottom:6px">${esc(b.max_blocked)} sessioni bloccate · attesa massima ${dur((b.max_wait_ms || 0) / 1000)}${b.root_cause ? ' · ' + esc(b.root_cause) : ''}</div>
+      <div class="chain">${chainHtml(ch.head)}</div></div>`;
+  } catch (_) {}
+}
+async function openBlock(eid) {
+  const e = S.events.find(x => x.blocking_event_id === eid);
+  if (e) return openEvent(e.id);
+  sheet(`<h3>Blocco #${eid}</h3><div id="sh-blk"><span class="spin"></span></div><div class="btns"><button class="btn p" id="sh-askb">✦ Chiedi a Claude</button></div>`);
+  loadBlockInto(eid, '#sh-blk');
+  $('#sh-askb').onclick = async () => { try { await api(`/api/analyze?kind=blocking&id=${eid}`, {method: 'POST'}); toast('Richiesta inviata: il risultato compare nell\'evento del blocco'); } catch (x) { toast(x.message); } };
+}
+
+// ---------- note
+function noteSheet(e) {
+  S.noteSev = 'info';
+  sheet(`<h3>${e ? 'Nota sull\'evento' : 'Registra un evento'}</h3>
+    <div class="meta">${e ? esc(e.title) + ' · ' + new Date(e.ts * 1000).toLocaleString('it-IT') : 'Es. «deploy del DWH alle 10:30», «riavviato il gateway», «utenti segnalano lentezza»'}</div>
+    ${e ? '' : `<div class="seg" id="nt-sev" style="margin-bottom:10px"><button data-v="info" class="on">Nota</button><button data-v="warning">Avviso</button><button data-v="critical">Critico</button></div>`}
+    <textarea id="nt-text" maxlength="200" placeholder="Cosa è successo / cosa hai fatto">${e && e.note ? esc(e.note) : ''}</textarea>
+    <label class="set" style="border:0"><div class="main">Mostra anche sul desktop<div class="s">Va sulla timeline della dashboard appena il telefono raggiunge il PC, anche più tardi</div></div><label class="sw"><input type="checkbox" id="nt-srv" checked><span></span></label></label>
+    <div class="btns"><button class="btn" id="nt-x">Annulla</button><button class="btn p" id="nt-ok">Salva</button></div>`);
+  $('#nt-x').onclick = closeSheet;
+  $$('#nt-sev button').forEach(b => b.onclick = () => { S.noteSev = b.dataset.v; $$('#nt-sev button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#nt-ok').onclick = async () => {
+    const t = $('#nt-text').value.trim(); if (!t) return toast('Scrivi la nota');
+    const ts = e ? e.ts : Date.now() / 1000;
+    const toSrv = $('#nt-srv').checked, sev = S.noteSev || 'info';
+    if (e) { e.note = t; await DB.put([{...toLog(e), note: t, timeline: toSrv}]); }
+    else await DB.put([{key: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), ts, kind: sev === 'info' ? 'note' : 'manual', severity: sev,
+      title: sev === 'info' ? 'Nota' : sev === 'warning' ? 'Evento (avviso)' : 'Evento (critico)', what: t, note: t, local: true, timeline: toSrv, synced: false}]);
+    closeSheet(); renderLog();
+    const r = await syncNow(true);
+    toast(!toSrv ? 'Salvato sul telefono' : r.ok ? 'Salvato e inviato al desktop' : 'Salvato sul telefono: parte verso il desktop appena il PC è raggiungibile', 3500);
+  };
+}
+
+// ---------- REGISTRO
+async function renderLog() {
+  const q = ($('#rg-q').value || '').toLowerCase().trim(), f = S.rgF;
+  const all = await DB.all();
+  await updatePending(); $('#rg-sync').innerHTML = syncLine();
+  const l = all.filter(x => (f === 'all' || (f === 'note' && x.note) || x.severity === f || (f === 'pbi' && isPbi(x.kind)))
+    && (!q || [x.title, x.what, x.note, x.kind].join(' ').toLowerCase().includes(q)));
+  let html = '', day = '';
+  for (const x of l.slice(0, 400)) {
+    const d = new Date(x.ts * 1000).toLocaleDateString('it-IT', {weekday: 'long', day: 'numeric', month: 'long'});
+    if (d !== day) { html += `<div class="day">${d}</div>`; day = d; }
+    html += `<div class="ev ${esc(x.severity)}" data-k="${esc(x.key)}"><div class="sv"></div><div class="main">
+      <div class="t">${esc(x.title)} <span class="tm">${hm(x.ts)}</span></div><div class="w">${esc(x.what)}</div>
+      ${x.note && !x.local ? `<div class="small" style="margin-top:4px">✎ ${esc(x.note)}</div>` : ''}
+      <div style="margin-top:4px;display:flex;gap:4px">${x.from ? `<span class="tag local">dal ${esc(x.from)}</span>` : x.local ? '<span class="tag local">registrato qui</span>' : ''}${x.local && !x.from && x.timeline !== false && !x.synced ? '<span class="tag" style="color:var(--warn)">da inviare</span>' : ''}${isPbi(x.kind) ? '<span class="tag pbi">Power BI</span>' : ''}${x.analysis ? '<span class="tag ai">analisi Claude</span>' : ''}</div></div></div>`;
+  }
+  $('#rglist').innerHTML = html || `<div class="empty">${all.length ? 'Nessun risultato' : 'Il registro si riempie man mano che arrivano eventi'}</div>`;
+  $('#rg-stats').innerHTML = `${all.length} eventi salvati su questo telefono (si tengono 90 giorni, le note per sempre). <a href="#" id="rg-clear">Svuota registro</a>`;
+  $('#rg-clear').onclick = async ev => { ev.preventDefault(); confirmSheet('Svuotare il registro del telefono?', 'Gli eventi restano sul server; perdi le note salvate solo qui.', async () => { await DB.clear(); renderLog(); }); };
+  $$('#rglist [data-k]').forEach(c => c.onclick = () => { const x = l.find(y => y.key === c.dataset.k); if (!x) return;
+    if (x.id) return openEvent(x.id);
+    sheet(`<h3>${esc(x.title)}</h3><div class="meta">${new Date(x.ts * 1000).toLocaleString('it-IT')}</div><p class="md">${esc(x.what)}</p><div class="btns"><button class="btn" onclick="closeSheet()">Chiudi</button></div>`); });
+}
+function confirmSheet(title, text, ok) {
+  sheet(`<h3>${esc(title)}</h3><p class="mut">${esc(text)}</p><div class="btns"><button class="btn" id="cf-x">Annulla</button><button class="btn d" id="cf-ok">Conferma</button></div>`);
+  $('#cf-x').onclick = closeSheet; $('#cf-ok').onclick = () => { closeSheet(); ok(); };
+}
+let rgT; $('#rg-q').oninput = () => { clearTimeout(rgT); rgT = setTimeout(renderLog, 200); };
+chips('#rg-f', v => { S.rgF = v; renderLog(); });
+$('#rg-note').onclick = () => noteSheet(null);
+$('#rg-sync-btn').onclick = async () => { const b = $('#rg-sync-btn'); b.disabled = true; const r = await syncNow(true); b.disabled = false;
+  toast(r.ok ? `Sincronizzato: ${r.sent} inviati, ${r.pulled} ricevuti dal desktop` : 'PC non raggiungibile: riprovo appena possibile', 3500); renderLog(); };
+$('#rg-export').onclick = async () => {
+  const all = await DB.all(); const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = '﻿' + ['data;gravita;tipo;titolo;descrizione;nota;analisi_claude'].concat(all.map(x =>
+    [new Date(x.ts * 1000).toLocaleString('it-IT'), x.severity, x.kind, x.title, x.what, x.note, x.analysis].map(q).join(';'))).join('\r\n');
+  const name = `qoa-registro-${new Date().toISOString().slice(0, 10)}.csv`;
+  const file = new File([csv], name, {type: 'text/csv'});
+  if (navigator.canShare && navigator.canShare({files: [file]})) { try { await navigator.share({files: [file], title: 'Registro QOA'}); return; } catch (_) {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+
+// ---------- sincronizzazione col desktop (diretta col PC di QOA, a due vie, ripetibile senza duplicati)
+async function deviceId() { let id = await DB.kv('device_id'); if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); await DB.kv('device_id', id); } return id; }
+async function deviceName() { return (await DB.kv('device_name')) || (/iphone/i.test(navigator.userAgent) ? 'iPhone' : /ipad/i.test(navigator.userAgent) ? 'iPad' : /android/i.test(navigator.userAgent) ? 'Android' : 'telefono'); }
+async function pendingItems() {
+  const out = [];
+  for (const x of await DB.all()) {
+    if (x.from) continue;
+    if (x.local) { if (!x.synced && x.timeline !== false) out.push({rec: x, item: {key: x.key, ts: x.ts, severity: x.severity, kind: x.kind, title: x.title, what: x.note || x.what, timeline: true}}); }
+    else if (x.note && x.timeline !== false && x.note_synced !== x.note)
+      out.push({rec: x, item: {key: 'sn' + x.id, ts: x.ts, severity: x.severity, kind: 'note', title: 'Nota: ' + x.title, what: x.note, ref_id: x.id, timeline: true}});
+  }
+  return out;
+}
+async function updatePending() { S.pending = (await pendingItems()).length; return S.pending; }
+async function syncNow(manual) {
+  if (S.syncing) return {ok: false, busy: true};
+  S.syncing = true;
+  try {
+    const pend = await pendingItems();
+    const since = (await DB.kv('lastSyncServer')) || 0;
+    const r = await api('/api/mobile/sync', {method: 'POST', body: {device_id: await deviceId(), device_name: await deviceName(), since, events: pend.map(p => p.item)}});
+    const ok = new Set(r.accepted || []);
+    const upd = [];
+    for (const p of pend) if (ok.has(p.item.key)) upd.push(p.rec.local ? {key: p.rec.key, synced: true} : {key: p.rec.key, note_synced: p.rec.note});
+    // le modifiche si fondono con quanto già salvato (put non perde le altre proprietà)
+    const d = await DB.open(); await new Promise(res => { const t = d.transaction('ev', 'readwrite'), s = t.objectStore('ev');
+      for (const u of upd) { const g = s.get(u.key); g.onsuccess = () => g.result && s.put({...g.result, ...u}); } t.oncomplete = res; t.onerror = res; });
+    const pull = [];
+    for (const n of r.desktop_notes || []) pull.push({key: 'a' + n.id, ts: n.ts, kind: 'note', severity: 'info', title: 'Nota dal desktop', what: n.text + (n.author ? ' — ' + n.author : ''), local: true, from: 'desktop', synced: true});
+    for (const n of r.other_devices || []) pull.push({key: 'o' + n.device_name + n.key, ts: n.ts, kind: 'note', severity: n.severity || 'info', title: n.title + ' (' + n.device_name + ')', what: n.what, local: true, from: 'altro telefono', synced: true});
+    if (pull.length) await DB.put(pull);
+    await DB.kv('lastSyncServer', r.server_now); await DB.kv('lastSyncOk', Date.now());
+    S.lastSync = Date.now(); S.syncErr = ''; await updatePending();
+    if ($('#tab-registro').classList.contains('on')) renderLog();
+    return {ok: true, sent: upd.length, pulled: pull.length};
+  } catch (e) {
+    if (e.message === 'login') return {ok: false};
+    S.syncErr = e.message; await updatePending(); if (manual && $('#tab-registro').classList.contains('on')) renderLog();
+    return {ok: false, error: e.message};
+  } finally { S.syncing = false; }
+}
+async function maybeSync() { const n = await updatePending(); const last = (await DB.kv('lastSyncOk')) || 0; if (n || Date.now() - last > 10 * 60 * 1000) syncNow(); }
+function syncLine() {
+  const n = S.pending || 0, t = S.lastSync;
+  return `${n ? `<b style="color:var(--warn)">${n} in attesa di essere inviati al desktop</b>` : '<span style="color:var(--ok)">Tutto sincronizzato col desktop</span>'}`
+    + `${t ? ' · ultima sincronizzazione ' + ago(t / 1000) : ' · mai sincronizzato'}${S.syncErr ? ' · <span class="mut">PC non raggiungibile</span>' : ''}`;
+}
+
+// ---------- notifiche push (registrazione del service worker dell'app, scope /m/)
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function swReg() { if (!('serviceWorker' in navigator)) return null; try { return await navigator.serviceWorker.register('/m/sw.js', {scope: '/m/'}); } catch (_) { return null; } }
+async function currentSub() { const r = await swReg(); return r && r.pushManager ? await r.pushManager.getSubscription() : null; }
+async function renderSettings() {
+  const st = $('#push-state'), on = $('#push-on');
+  const secure = window.isSecureContext, hasPush = 'PushManager' in window && 'serviceWorker' in navigator;
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let srv = {available: false};
+  try { srv = await api('/api/push/status'); } catch (_) {}
+  S.sub = await currentSub().catch(() => null);
+  S.prefs = S.sub ? await api('/api/push/prefs/get', {method: 'POST', body: {endpoint: S.sub.endpoint}}).catch(() => null) : null;
+  let why = '';
+  if (!secure) why = 'Il collegamento non è HTTPS: il telefono permette notifiche e installazione solo su HTTPS. Vedi «Installa sul telefono».';
+  else if (ios && !standalone) why = 'Su iPhone le notifiche funzionano solo dopo «Aggiungi alla schermata Home» (iOS 16.4 o successivo): apri l\'app dall\'icona.';
+  else if (!hasPush) why = 'Questo browser non supporta le notifiche push.';
+  else if (!srv.available) why = 'Notifiche non attive sul server: ' + (srv.reason || '');
+  else if (Notification.permission === 'denied') why = 'Hai bloccato le notifiche per questo sito: riattivale dalle impostazioni del browser.';
+  st.innerHTML = why ? `<div class="banner">${esc(why)}</div>` : (S.sub ? '<span style="color:var(--ok)">● Attive su questo telefono</span>' : 'Non attive su questo telefono');
+  on.disabled = !!why; on.checked = !!S.sub && !!(S.prefs && S.prefs.subscribed);
+  const sev = (S.prefs && S.prefs.min_severity) || 'warning';
+  $$('#push-sev button').forEach(b => { b.classList.toggle('on', b.dataset.v === sev); b.disabled = !S.sub; });
+  const muted = new Set((S.prefs && S.prefs.kinds) || []);
+  const kinds = Object.entries(S.kinds || {}).filter(([k]) => !['maintenance'].includes(k));
+  $('#push-kinds').innerHTML = kinds.map(([k, t]) => `<button class="chip ${muted.has(k) ? 'on' : ''}" data-k="${esc(k)}" ${S.sub ? '' : 'disabled'}>${esc(t)}</button>`).join('');
+  $$('#push-kinds .chip').forEach(c => c.onclick = () => { c.classList.toggle('on'); savePrefs(); });
+  $('#push-test').disabled = !S.sub;
+  renderInstall(secure, standalone, ios);
+  await updatePending(); $('#sync-state').innerHTML = syncLine(); $('#dev-name').value = await deviceName();
+  const s = S.sum || {};
+  $('#about').innerHTML = `Server <b>${esc(s.server || '?')}</b>${s.user ? ` · utente <b>${esc(s.user)}</b> (${esc(s.role)})` : ''}<br>QOA ${esc(S.version || '')} · app telefono<br>
+    <span class="mut">Indirizzo: ${esc(location.origin)}/m/</span>`;
+  $('#logout').style.display = S.auth ? '' : 'none';
+}
+async function savePrefs(sev) {
+  if (!S.sub) return;
+  sev = sev || ($('#push-sev button.on') || {}).dataset?.v || 'warning';
+  const kinds = $$('#push-kinds .chip.on').map(c => c.dataset.k);
+  try { S.prefs = await api('/api/push/prefs', {method: 'POST', body: {endpoint: S.sub.endpoint, device: 'phone', min_severity: sev, kinds}}); toast('Preferenze salvate'); } catch (e) { toast(e.message); }
+}
+$$('#push-sev button').forEach(b => b.onclick = () => { $$('#push-sev button').forEach(x => x.classList.toggle('on', x === b)); savePrefs(b.dataset.v); });
+$('#push-on').onchange = async ev => {
+  const on = ev.target.checked; ev.target.disabled = true;
+  try {
+    if (on) {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error('permesso negato');
+      const st = await api('/api/push/status'); const reg = await swReg(); await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64(st.public_key)});
+      await api('/api/push/subscribe', {method: 'POST', body: sub.toJSON()});
+      await api('/api/push/prefs', {method: 'POST', body: {endpoint: sub.endpoint, device: 'phone', min_severity: 'warning', kinds: []}});
+      toast('Notifiche attivate: avvisi e critici');
+    } else {
+      const sub = await currentSub();
+      if (sub) { await api('/api/push/unsubscribe', {method: 'POST', body: {endpoint: sub.endpoint}}).catch(() => {}); await sub.unsubscribe(); }
+      toast('Notifiche disattivate');
+    }
+  } catch (e) { toast('Non riuscito: ' + e.message, 4000); }
+  ev.target.disabled = false; renderSettings();
+};
+$('#dev-name').onchange = async e => { await DB.kv('device_name', e.target.value.trim().slice(0, 40) || 'telefono'); toast('Nome salvato'); };
+$('#sync-now').onclick = async () => { const r = await syncNow(true); toast(r.ok ? 'Sincronizzato' : 'PC non raggiungibile', 2500); renderSettings(); };
+$('#push-test').onclick = async () => { try { const r = await api('/api/push/device-test', {method: 'POST', body: {endpoint: S.sub.endpoint}}); toast(r.sent ? 'Inviata: arriva tra qualche secondo' : 'Invio non riuscito (il server non raggiunge il servizio push del telefono?)', 4000); } catch (e) { toast(e.message); } };
+function renderInstall(secure, standalone, ios) {
+  const el = $('#install');
+  if (standalone) { el.innerHTML = '<span style="color:var(--ok)">✓ App installata</span><p class="small mut">Le notifiche arrivano anche con l\'app chiusa, finché il telefono raggiunge il server (rete aziendale o VPN).</p>'; return; }
+  let h = '';
+  if (!secure) h += `<div class="banner bad">Stai usando HTTP. Per installare l'app e ricevere notifiche serve HTTPS (vedi README, «App telefono»: <code>make_cert.py</code>).</div>
+    <p class="small">Se hai creato il certificato con <code>make_cert.py</code>, prima <a href="/m/ca.crt">scarica il certificato QOA</a> e installalo sul telefono, poi apri <b>https://</b>…/m/.</p>`;
+  if (S.installEvt) h += `<button class="btn p" id="inst-btn" style="width:100%">📲 Installa l'app</button>`;
+  else if (ios) h += `<ol class="steps"><li>Apri questa pagina in <b>Safari</b></li><li>Tocca <b>Condividi</b> (quadrato con freccia)</li><li>Scegli <b>Aggiungi alla schermata Home</b></li><li>Apri QOA dall'icona e attiva le notifiche qui</li></ol>`;
+  else h += `<ol class="steps"><li>Apri il menu del browser (⋮)</li><li>Scegli <b>Installa app</b> o <b>Aggiungi a schermata Home</b></li><li>Apri QOA dall'icona</li></ol>`;
+  el.innerHTML = h;
+  const b = $('#inst-btn'); if (b) b.onclick = async () => { S.installEvt.prompt(); await S.installEvt.userChoice; S.installEvt = null; renderSettings(); };
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if ($('#tab-altro').classList.contains('on')) renderSettings(); });
+
+// messaggi dal service worker: notifica arrivata / toccata
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => {
+  const d = ev.data || {};
+  if (d.type === 'push' && d.data && d.data.anomaly_id) {
+    DB.put([{key: 's' + d.data.anomaly_id, id: d.data.anomaly_id, ts: Date.now() / 1000, kind: d.data.kind || '', severity: d.data.severity || 'info',
+      title: String(d.data.title || '').replace(/^⚠\s*[^:]*:\s*/, ''), what: d.data.body || ''}]);
+    loadSummary(); loadEvents(true);
+  }
+  if (d.type === 'open') { const m = /ev=(\d+)/.exec(d.url || ''); if (m) { go('eventi'); openEvent(+m[1]); } }
+});
+
+// ---------- aggiornamento
+let busy = false;
+async function refresh() { if (busy) return; busy = true; $('#hrefresh').innerHTML = '<span class="spin"></span>';
+  await Promise.all([loadSummary(), loadEvents(true)]); busy = false; $('#hrefresh').textContent = '⟳'; }
+$('#hrefresh').onclick = refresh;
+(() => { let y0 = null, dy = 0; const p = $('#ptr');
+  addEventListener('touchstart', e => { y0 = scrollY <= 0 && !$('#sheet').classList.contains('on') ? e.touches[0].clientY : null; dy = 0; }, {passive: true});
+  addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0; p.style.height = dy > 20 ? Math.min(40, dy / 3) + 'px' : '0'; }, {passive: true});
+  addEventListener('touchend', () => { if (y0 != null && dy > 110) refresh(); p.style.height = '0'; y0 = null; }); })();
+setInterval(() => { if (!document.hidden) { loadSummary(); if ($('#tab-eventi').classList.contains('on') || $('#tab-ora').classList.contains('on')) loadEvents(true); } }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+addEventListener('online', () => { refresh(); syncNow(); });
+
+(async () => {
+  try { const st = await api('/api/status'); S.version = st.version; S.auth = st.auth; } catch (_) {}
+  await refresh();
+  swReg(); DB.prune(); DB.kv('lastSyncOk').then(t => { S.lastSync = t || 0; });
+  const m = /ev=(\d+)/.exec(location.hash); if (m) { go('eventi'); openEvent(+m[1]); }
+})();
+</script>
+</body>
+</html>

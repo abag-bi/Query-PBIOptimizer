@@ -1,0 +1,7 @@
+{
+  "common": {"host": "127.0.0.1", "allow_kill": false, "claude_backend": "auto"},
+  "servers": [
+    {"name": "BI",  "server": "AMLSQLBI", "port": 8765},
+    {"name": "DWH", "server": "ALTROSERVER", "port": 8766}
+  ]
+}

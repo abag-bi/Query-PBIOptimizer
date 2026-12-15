@@ -1,0 +1,13 @@
+fastapi>=0.110
+uvicorn>=0.29
+pyodbc>=5.0
+mcp>=1.2
+pywebpush>=2.0
+# QR code della pagina guidata per il telefono (/m/setup)
+segno>=1.6
+requests>=2.31
+# Power BI (sezione PBI Monitor): login con account Microsoft
+msal>=1.28
+cryptography>=42
+# opzionale: backend API per "Chiedi a Claude" (alternativa alla CLI claude)
+# anthropic>=0.40

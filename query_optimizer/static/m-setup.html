@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Installa QOA sul telefono</title>
+<style>
+:root{--bg:#0f1419;--card:#1a212b;--line:#2b3442;--txt:#e6e9ee;--mut:#8b96a5;--acc:#3b82f6;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f9;--card:#fff;--line:#dde2ea;--txt:#18202b;--mut:#5d6878;--ok:#059669;--bad:#dc2626;--warn:#b45309}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,"Segoe UI",sans-serif;padding:24px 14px}
+.wrap{max-width:980px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}.mut{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+.card h2{font-size:16px;margin:0 0 10px}
+.chk{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.chk:first-of-type{border-top:0}
+.chk .i{width:22px;flex:none;font-weight:700}.chk.ok .i{color:var(--ok)}.chk.no .i{color:var(--bad)}.chk.opt .i{color:var(--warn)}
+.chk .f{font-size:13px;color:var(--mut);margin-top:2px}code{background:#0003;padding:1px 5px;border-radius:4px;font-size:13px}
+.qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.qr{text-align:center}.qr .box{background:#fff;border-radius:10px;padding:10px;display:inline-block}.qr svg,.qr img{width:240px;height:240px;display:block}
+.qr .n{display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-bottom:6px}
+.qr .u{word-break:break-all;font-size:12px;color:var(--mut);margin-top:6px}
+select{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font:inherit;max-width:100%}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}ol{margin:6px 0 0;padding-left:20px}li{margin:5px 0}
+.banner{padding:10px 12px;border-radius:10px;background:#fbbf2420;border-left:4px solid var(--warn);margin:10px 0;font-size:14px}
+a{color:var(--acc)}
+</style>
+</head>
+<body><div class="wrap">
+<h1>📱 Installa QOA sul telefono</h1>
+<div class="mut">Apri questa pagina sul PC di QOA e inquadra i codici col telefono (collegato al Wi-Fi aziendale o in VPN).</div>
+
+<div class="card"><h2>Prima di iniziare</h2><div id="checks" class="mut">Controllo…</div></div>
+
+<div class="card"><h2>Indirizzo con cui il telefono raggiunge questo PC</h2>
+  <select id="addr"></select>
+  <div class="mut" style="font-size:13px;margin-top:6px">Scegli il nome o l'IP che funziona dal telefono (di solito il nome del server). Se non c'è quello giusto, usa <code>python make_cert.py nome-giusto</code> e riavvia.</div></div>
+
+<div class="card" id="qrcard"><div class="qrs">
+  <div class="qr" id="qr1"><div class="n">1</div><div><b>Certificato</b> (una volta sola)</div><div class="box"><img id="img1" alt="QR certificato"></div><div class="u" id="u1"></div>
+    <div class="mut" style="font-size:13px;margin-top:6px">Si apre in HTTP semplice, senza avvisi di sicurezza: scarica il file e installalo (istruzioni sotto). Se il telefono non lo scarica, controlla che la porta indicata non sia bloccata dal firewall del PC.</div></div>
+  <div class="qr"><div class="n">2</div><div><b>App QOA</b></div><div class="box"><img id="img2" alt="QR app"></div><div class="u" id="u2"></div>
+    <div class="mut" style="font-size:13px;margin-top:6px">Accedi, poi «Installa app». Apri QOA dall'icona e attiva le notifiche in Impostazioni.</div></div>
+</div></div>
+
+<div class="card"><h2>Installare il certificato</h2><div class="cols">
+  <div><b>Android</b><ol><li>Apri il file scaricato, oppure Impostazioni → Sicurezza e privacy → Altre impostazioni → Crittografia e credenziali</li><li><b>Installa un certificato → Certificato CA</b></li><li>Conferma l'avviso e scegli <code>qoa-ca.crt</code></li><li>Poi apri il QR 2 con Chrome → menu ⋮ → <b>Installa app</b></li></ol></div>
+  <div><b>iPhone</b> (usa Safari)<ol><li>Apri il QR 1 e tocca <b>Consenti</b> per scaricare il profilo</li><li>Impostazioni → <b>Profilo scaricato</b> → Installa</li><li>Impostazioni → Generali → Info → <b>Impostazioni certificati attendibili</b> → attiva «QOA local CA»</li><li>Apri il QR 2 in Safari → Condividi → <b>Aggiungi alla schermata Home</b>. Le notifiche richiedono iOS 16.4 o successivo e l'app aperta dall'icona.</li></ol></div>
+</div></div>
+<div class="mut" style="font-size:13px">Con un certificato aziendale già attendibile sul telefono salta il QR 1.</div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null;
+function draw(){
+  const base=$('#addr').value; if(!base){$('#qrcard').innerHTML='<div class="banner">Nessun indirizzo di rete trovato su questo PC: collega il PC alla rete aziendale e ricarica la pagina.</div>';return}
+  const u1=(D.ca_http_port?base.replace(/^https:/,'http:').replace(/:\d+$/,':'+D.ca_http_port):base)+'/m/ca.crt',u2=base+'/m/';
+  $('#img1').src='/m/qr.svg?u='+encodeURIComponent(u1);$('#img2').src='/m/qr.svg?u='+encodeURIComponent(u2);
+  $('#u1').textContent=u1;$('#u2').textContent=u2;
+  $('#qr1').style.display=D.has_ca?'':'none';
+  for(const i of ['#img1','#img2'])$(i).onerror=e=>{e.target.replaceWith(Object.assign(document.createElement('div'),{className:'mut',textContent:'QR non disponibile (pip install segno): digita l\'indirizzo qui sotto.'}))};
+}
+fetch('/api/mobile/setup').then(r=>{if(r.status===401){location='/login?next=/m/setup';throw 0}return r.json()}).then(d=>{
+  D=d;
+  $('#checks').innerHTML=d.checks.map(c=>`<div class="chk ${c.ok?'ok':c.optional?'opt':'no'}"><div class="i">${c.ok?'✓':c.optional?'!':'✗'}</div><div>${esc(c.title)}${c.ok?'':`<div class="f">${esc(c.fix)}</div>`}</div></div>`).join('');
+  const a=$('#addr');a.innerHTML=d.addresses.map(x=>`<option>${esc(x)}</option>`).join('');a.onchange=draw;draw();
+}).catch(()=>{});
+</script>
+</body></html>

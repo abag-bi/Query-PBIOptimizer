@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Query Optimizer &amp; Analyzer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0f1419;--panel:#171d25;--line:#26303b;--txt:#d9e1ea;--mut:#8493a3;--ok:#3fb27f;--warn:#e0a526;--crit:#e5534b;--acc:#4f9cf9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.45 system-ui,Segoe UI,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:15px;margin:0;font-weight:600}.pill{padding:2px 9px;border-radius:99px;font-size:11px;background:var(--line);color:var(--mut)}
+.pill.ok{background:#173a2b;color:var(--ok)}.pill.bad{background:#451d1b;color:var(--crit)}.pill.demo{background:#3a2f12;color:var(--warn)}
+select{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+main{padding:16px 18px;display:grid;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi .l{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.04em}.kpi .v{font-size:24px;font-weight:600;margin-top:2px}
+.kpi.warn{border-color:var(--warn)}.kpi.crit{border-color:var(--crit)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px}.g4{grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.card h2{font-size:12px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;display:flex;justify-content:space-between;align-items:center}
+.chart{height:180px;position:relative}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--panel)}tr.blocked td{background:#2a1f12}tr.head td{background:#3a1c1b}
+.scroll{max-height:300px;overflow:auto}.mono{font-family:Consolas,monospace;font-size:11.5px;white-space:pre-wrap;word-break:break-word}
+.sev{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}.sev.info{background:var(--acc)}.sev.warning{background:var(--warn)}.sev.critical{background:var(--crit)}
+button{background:var(--line);color:var(--txt);border:0;border-radius:5px;padding:3px 9px;cursor:pointer;font-size:11px}button:hover{background:#34414f}
+.tree{margin-left:0}.tree .n{border-left:2px solid var(--line);margin:4px 0 4px 10px;padding:4px 0 4px 10px}.tree .n.h{border-color:var(--crit)}
+.mut{color:var(--mut)}.empty{color:var(--mut);padding:10px 0}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:10px;max-width:900px;width:92vw;max-height:85vh;overflow:auto}
+dialog::backdrop{background:#000a}
+aside#notif{position:fixed;top:0;right:0;height:100vh;width:430px;max-width:94vw;background:var(--panel);border-left:1px solid var(--line);z-index:20;display:none;flex-direction:column;box-shadow:-8px 0 24px #0008}
+aside#notif.open{display:flex}aside#notif header{position:static;justify-content:space-between}
+#nlist{overflow:auto;flex:1;padding:8px 12px}.nitem{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:var(--bg)}
+.nitem.unread{border-left:3px solid var(--warn)}.nitem.unread.critical{border-left-color:var(--crit)}.nitem.read{opacity:.6}.nitem.hl{outline:2px solid var(--acc)}
+.nitem .t{font-weight:600}.nitem .w{margin:4px 0}.nitem .h{color:var(--mut);font-size:12px}.nitem .sg{margin-top:6px;font-size:12px;color:var(--mut)}.act{margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px}.act pre{white-space:pre-wrap;margin:4px 0}.nitem .a{margin-top:6px;padding:6px 8px;border-radius:6px;background:#173a2b44;font-size:12px;white-space:pre-wrap}
+.nitem .btns{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.banner{padding:8px 18px;font-weight:600;display:none}.banner.crit{background:#451d1b;color:#ffb4ae;display:block}
+#replayBar{display:none;gap:10px;align-items:center;padding:8px 18px;background:#12263d;border-bottom:1px solid var(--acc);flex-wrap:wrap}
+#replayBar input[type=range]{flex:1;min-width:160px}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--mut);font-size:12px}
+input[type=text],input[type=search],input[type=number],input[type=password],input[type=datetime-local],textarea,#setDlg select{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--txt)}
+.gantt{position:relative}.glane{display:flex;align-items:center;height:22px;border-bottom:1px solid #1d2630}
+.glane .gl{width:210px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:8px;font-size:12px}
+.glane .gb{position:relative;flex:1;height:100%}.bar{position:absolute;top:4px;height:14px;border-radius:3px;background:#3fb27f;min-width:3px}
+.bar.run{background:var(--acc)}.bar.slow{background:var(--crit)}.overlap{position:absolute;top:0;bottom:0;background:#e0a52622;border-left:1px solid #e0a52655;border-right:1px solid #e0a52655;pointer-events:none}
+.share{display:inline-block;height:8px;border-radius:4px;background:var(--acc);vertical-align:middle}
+canvas{touch-action:pan-y}
+a{color:var(--acc)}
+dialog.dd{padding:0}.dpad{padding:6px 16px 16px}
+.dhead{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.dhead .x{background:var(--acc);color:#fff;padding:5px 14px;font-size:12px}
+.tabs{display:flex;gap:4px}.tabs button{background:transparent;border:1px solid var(--line);padding:4px 12px;font-size:12px;border-radius:6px}.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.rec{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}.rec.critical{border-left-color:var(--crit)}.rec.warning{border-left-color:var(--warn)}
+.rec .rt{font-weight:600}.rec .rw{margin:3px 0;color:var(--txt)}.rec .ra{color:var(--mut)}.tag{display:inline-block;padding:0 7px;border-radius:99px;background:var(--line);color:var(--mut);font-size:11px;margin-right:4px}
+.tag.save{background:#173a2b;color:var(--ok)}.tag.bad{background:#451d1b;color:var(--crit)}.tag.warn{background:#3a2f12;color:var(--warn)}
+tr.clk{cursor:pointer}tr.clk:hover td{background:#1d2630}.num{text-align:right;white-space:nowrap}
+#jaDlg,#incDlg{width:min(1100px,96vw);max-width:96vw}#jaDlg h3{margin:14px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.stat{display:inline-block;margin:0 16px 6px 0}.stat b{display:block;font-size:18px}.stat span{color:var(--mut);font-size:11px;text-transform:uppercase}
+.hrs{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:6px}.hrs div{height:34px;border-radius:3px;font-size:10px;text-align:center;color:#fff;display:flex;align-items:flex-end;justify-content:center}
+@media (max-width:760px){header{flex-wrap:wrap;gap:8px;padding:8px 10px}main{padding:10px}.kpi .v{font-size:19px}.glane .gl{width:110px}.chart{height:160px}th,td{padding:3px 5px}}
+header{flex-wrap:wrap;row-gap:6px;gap:8px 10px}header>*,header .tabs button,header .pill{white-space:nowrap}header h1{white-space:normal;line-height:1.15;max-width:150px}
+header label{display:flex;align-items:center;gap:6px;white-space:nowrap}header .pill{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.tabs{flex-wrap:nowrap}#upd{font-size:11px}
+@media (max-width:1500px){header .lbl{display:none}}
+.bar.srv{opacity:.7;background-image:repeating-linear-gradient(45deg,#ffffff22 0 4px,transparent 4px 8px)}
+.banner.good{display:block;background:#173a2b;color:var(--ok)}
+#hoverBar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:12px;box-shadow:0 4px 18px #0006;pointer-events:none;display:none;max-width:94vw}
+#hoverBar b{color:var(--txt)}#hoverBar .m{color:var(--warn)}
+.card.big{grid-column:1/-1}.card.big .chart{height:420px}
+.xbtn{padding:0 6px;font-size:13px;background:transparent;color:var(--mut)}.layers{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:var(--mut);margin:2px 0 6px}
+.layers i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+.pill.hl{cursor:pointer}.pill.hl.warn{background:#3a2f12;color:var(--warn)}.pill.hl.crit{background:#451d1b;color:var(--crit)}.pill.hl.okk{background:#173a2b;color:var(--ok)}
+:root[data-theme=light]{--bg:#f4f6f9;--panel:#ffffff;--line:#dde4ec;--txt:#1d2733;--mut:#5b6b7c;--ok:#1b8a5a;--warn:#a86f00;--crit:#c8362e;--acc:#2f7de1}
+[data-theme=light] button:hover{background:#cfd9e4}[data-theme=light] .banner.crit{background:#fde3e1;color:#9c2820}[data-theme=light] .banner.good{background:#dcf3e8}
+[data-theme=light] .tag.save{background:#dcf3e8}[data-theme=light] .tag.bad{background:#fde3e1}[data-theme=light] .tag.warn{background:#fbefcf}
+[data-theme=light] .pill.hl.warn{background:#fbefcf}[data-theme=light] .pill.hl.crit{background:#fde3e1}[data-theme=light] .pill.hl.okk{background:#dcf3e8}
+[data-theme=light] tr.clk:hover td{background:#eaf0f7}[data-theme=light] .glane{border-bottom-color:#e6ebf1}[data-theme=light] dialog::backdrop{background:#0007}
+[data-theme=light] #hoverBar{box-shadow:0 4px 18px #0002}
+[data-theme=light] .pill.ok{background:#dcf3e8}[data-theme=light] .pill.bad{background:#fde3e1}[data-theme=light] .pill.demo{background:#fbefcf}
+[data-theme=light] tr.blocked td{background:#fff3df}[data-theme=light] tr.head td{background:#fde8e6}[data-theme=light] #replayBar{background:#e3effd}
+
+/* v7 */
+body.v7{padding-left:208px}
+#side{position:fixed;left:0;top:0;bottom:0;width:208px;background:var(--panel);border-right:1px solid var(--line);padding:12px 8px;overflow:auto;z-index:6;display:flex;flex-direction:column;gap:2px}
+#side .sg{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);padding:8px 10px 2px}
+#side button{display:flex;align-items:center;gap:9px;background:transparent;border:0;border-radius:8px;padding:0 10px;min-height:32px;font-size:13px;color:var(--mut);text-align:left;width:100%}
+#side button:hover{background:var(--bg);color:var(--txt)}#side button.on{background:var(--bg);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line);font-weight:600}
+#side .ic{width:18px;text-align:center;opacity:.8}#side .kb{margin-left:auto;font-size:10px;opacity:.7}
+#side .bd{margin-left:auto;font-size:11px;font-weight:700;color:var(--crit)}#side .bd.warn{color:var(--warn)}
+body.v7 header .tabs{display:none}
+.light{width:44px;height:44px;border-radius:50%;background:var(--line);flex:none}.light.ok{background:var(--ok)}.light.warn{background:var(--warn)}.light.crit{background:var(--crit);animation:qpulse 1.6s infinite}
+@keyframes qpulse{0%{box-shadow:0 0 0 0 #e5534b88}70%{box-shadow:0 0 0 14px #e5534b00}100%{box-shadow:0 0 0 0 #e5534b00}}
+.hm-top{display:flex;gap:14px;flex-wrap:wrap}.hm-state{flex:1 1 300px;display:flex;align-items:center;gap:16px}.hm-state .w{font-size:28px;font-weight:700}
+#hmKpis{flex:2 1 460px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+#palList button{display:flex;justify-content:space-between;width:100%;min-height:38px;align-items:center;background:transparent;font-size:13px;padding:0 10px;border-radius:6px}#palList button.on{background:var(--acc);color:#fff}#palList button.on .mut{color:#fff}
+#palQ{width:100%;min-height:40px;font-size:14px;margin-bottom:8px}
+body.sala{padding-left:0;font-size:18px}body.sala #side,body.sala header,body.sala .tools,body.sala #stale{display:none}
+body.sala #mainHOME{padding:28px 36px}body.sala .kpi .v{font-size:56px}body.sala .light{width:72px;height:72px}body.sala .hm-state .w{font-size:48px}
+#salaBar{display:none;justify-content:space-between;align-items:center}body.sala #salaBar{display:flex}
+@media(max-width:860px){body.v7{padding-left:0;padding-top:46px}#side{position:fixed;top:0;bottom:auto;width:100%;height:46px;flex-direction:row;align-items:center;overflow-x:auto;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line)}#side .sg{display:none}#side button{width:auto;white-space:nowrap}header{top:46px}}
+
+@keyframes qdash{to{stroke-dashoffset:-24}}.qflow{stroke-dasharray:6 6;animation:qdash 1s linear infinite}
+.bn div:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bn{position:absolute;width:220px;height:68px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);cursor:pointer;overflow:hidden}.bn.qpulse{border-width:2px}
+button.on{background:var(--acc);color:#fff}
+#clp{position:fixed;right:0;top:0;bottom:0;width:360px;max-width:96vw;background:var(--panel);border-left:1px solid var(--line);z-index:7;display:none;flex-direction:column;gap:8px;padding:12px;overflow:auto}
+body.clp-open #clp{display:flex}body.clp-open.v7{padding-right:360px}
+#clp .ch{display:flex;gap:8px;align-items:center}#clp .ch button{margin-left:auto}#clp .up{font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+#clp .ex{padding:10px;border-radius:8px;background:var(--bg);font-size:13px}#clpAsks{display:flex;flex-direction:column;gap:4px}#clpAsks button{text-align:left;min-height:34px;padding:4px 10px;font-size:12px}
+#clp .cf{display:flex;gap:6px;margin-top:auto}#clp textarea{flex:1;min-width:0;font:inherit;font-size:13px}#clp .msg{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;background:var(--bg);font-size:13px}#clp .msg .q{font-weight:600;margin-bottom:4px}
+.kpis{margin-bottom:0}
+@media print{body.v7{padding:0}#side,header,#clp,.noprint,.tools button,#stale{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #ccc;break-inside:avoid}}
+@media(max-width:860px){body.clp-open.v7{padding-right:0}#clp{width:100%}main{padding:10px}.kpis{grid-template-columns:repeat(2,1fr)}.card{overflow-x:auto}}
+main.v7v input:not([type=range]):not([type=checkbox]),main.v7v textarea,#clp input,#pal input{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+main.v7v input:focus,main.v7v textarea:focus{outline:1px solid var(--acc)}
+main.v7v .card{overflow-wrap:anywhere}
+</style>
+
+<style id="v84css">
+header .qlogo{display:flex;align-items:center;gap:7px;text-decoration:none;color:inherit;font-size:15px;letter-spacing:.02em}header .qlogo svg{width:24px;height:24px}
+header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size:10.5px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--mut)}
+.umenu{position:relative}.umenu .av{width:26px;height:26px;border-radius:50%;background:#2a3f66;color:#e6e9ee;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+#umPop{display:none;position:absolute;right:0;top:calc(100% + 8px);min-width:270px;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px #000a;padding:8px;flex-direction:column;gap:2px}
+#umPop.open{display:flex}#umPop .umhead{padding:6px 10px;font-weight:600}#umPop .umstat{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+#umPop button,#umPop a{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:8px 10px;color:inherit;text-decoration:none;font-size:13px;cursor:pointer;box-sizing:border-box}
+#umPop button:hover,#umPop a:hover{background:var(--bg)}#umPop .umrow{display:flex;align-items:center;justify-content:space-between;padding:2px 10px}#umPop .umrow button{width:auto}
+@media (max-width:860px){header .hbtn .lbl,header kbd{display:none}}
+/* impostazioni */
+#setDlg{width:min(1060px,96vw);height:min(760px,92vh);max-height:92vh;padding:0;border-radius:14px}
+#setDlg .sn{display:flex;flex-direction:column;gap:2px;min-width:250px;max-width:250px;border-right:1px solid var(--line);padding:14px 10px;overflow:auto;background:var(--panel);box-sizing:border-box}
+#setDlg .sn h2{margin:0 6px 10px;font-size:17px}#setQ{width:100%;box-sizing:border-box;margin:0 0 8px}
+#setDlg .sn{scrollbar-width:none}#setDlg .sn::-webkit-scrollbar{display:none}#setDlg .si{padding:6px 10px}#setBody{scrollbar-width:thin}
+#setDlg .sg{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);padding:12px 10px 4px}
+#setDlg .si{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13.5px;color:var(--mut)}
+#setDlg .si:hover{background:var(--bg)}#setDlg .si.on{background:rgba(79,156,249,.16);color:inherit;font-weight:600}#setDlg .si .dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+#setBody{padding:26px 36px;overflow:auto;flex:1}#setBody h3{margin:0 0 4px;font-size:21px}#setBody .sd{color:var(--mut);margin:0 0 18px}
+.scard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 18px;margin-bottom:16px;max-width:820px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,300px);gap:22px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.srow:first-child{border-top:0}
+.srow.full{grid-template-columns:1fr}.srow .sl{font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.srow .sh{color:var(--mut);font-size:12.5px;margin-top:2px}
+.srow input[type=text],.srow input[type=number],.srow input[type=password],.srow select,.srow textarea{width:100%;box-sizing:border-box}
+.srow .sc{display:flex;justify-content:flex-end}.srow.full .sc{justify-content:stretch}
+.chg{font-size:10.5px;background:rgba(79,156,249,.18);color:var(--acc);border-radius:5px;padding:1px 6px;font-weight:500;display:none}.srow.mod .chg{display:inline}
+.swt{position:relative;display:inline-block;width:46px;height:26px;flex:none}.swt input{opacity:0;width:0;height:0}.swt span{position:absolute;inset:0;background:var(--line);border-radius:13px;cursor:pointer;transition:.15s}
+.swt span::before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}.swt input:checked+span{background:var(--acc)}.swt input:checked+span::before{transform:translateX(20px)}
+.swt input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+#setBar button:disabled{opacity:.4;cursor:default}#setBar{padding:12px 24px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;background:var(--panel)}
+#setBar .sm{flex:1;color:var(--mut)}#setBar.dirty .sm{color:inherit}#setBar.dirty .sm::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5b041;margin-right:8px}
+</style>
+</head>
+<body>
+<header>
+  <a href="/?scegli=1" class="qlogo" title="Query Optimizer &amp; Analyzer · torna alla scelta dello strumento"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><polyline points="6,13 9,13 11,8 14,16 16,12 18,12"/></svg><b>QOA</b></a>
+  <div id="toolSwitch" data-active="sql"></div>
+  <nav class="tabs"><button id="tabRT" class="on" onclick="showTab('rt')">⚡ Tempo reale</button><button id="tabJA" onclick="showTab('ja')">🗂 Analisi job</button><button id="tabINC" onclick="showTab('inc')">🚨 Incidenti</button><button id="tabDEP" onclick="showTab('dep')">🕸 Dipendenze</button><button id="tabCAP" onclick="showTab('cap')">🧮 Capacità e what-if</button><button id="tabPLN" onclick="showTab('pln')">🧬 Piani e indici</button><button id="tabSRV" onclick="showTab('srv')">🌐 Server</button></nav>
+  <span id="health" class="pill hl" onclick="healthDlg()" title="Stato in un colpo d'occhio">…</span>
+  <span style="flex:1"></span>
+  <button id="palBtn2" class="hbtn" onclick="v7.palette()" title="Cerca sezioni, job e azioni (Ctrl+K)">⌕ Cerca <kbd>Ctrl K</kbd></button>
+  <button id="bell" onclick="toggleNotif()" title="Notifiche" style="position:relative;font-size:15px;padding:3px 10px">🔔<span id="badge" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--crit);color:#fff;border-radius:99px;font-size:10px;padding:1px 6px"></span></button>
+  <label class="mut">Intervallo
+    <select id="range"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">1 ora</option>
+      <option value="360">6 ore</option><option value="1440">24 ore</option><option value="10080">7 giorni</option></select></label>
+  <span class="mut" id="upd"></span>
+  <div class="umenu"><button id="umBtn" class="hbtn" onclick="toggleUm(event)" aria-haspopup="true" aria-expanded="false" title="Impostazioni, report, tema, stato del sistema"><span id="umAv" class="av">QOA</span><span aria-hidden="true">▾</span></button>
+    <div id="umPop" role="menu">
+      <div class="umhead" id="umWho">Menu</div>
+      <div class="umstat"><span id="srv" class="pill">…</span><span id="ver" class="pill" title="Versione in esecuzione"></span><span id="cl" class="pill">Claude…</span><span id="conn" class="pill">…</span><span id="peers"></span></div>
+      <button role="menuitem" onclick="closeUm();openSettings()">⚙ Impostazioni</button>
+      <button role="menuitem" onclick="location='/api/export/report?hours=24'" title="Report in Markdown delle ultime 24 ore">📄 Report 24 h</button>
+      <div class="umrow"><span>Tema <span class="mut" style="font-size:11px">(tasto T)</span></span><button id="themeBtn" onclick="cycleTheme()" title="Scuro / chiaro / automatico">🌙</button></div>
+      <button id="pushBtn" role="menuitem" onclick="enablePush()" style="display:none">🔔 Attiva notifiche</button>
+      <a role="menuitem" href="/m/setup" target="_blank">📱 Installa sul telefono</a>
+      <a id="logout" role="menuitem" href="/logout" style="display:none">Esci</a>
+    </div></div>
+</header>
+<div id="stale" class="banner"></div>
+<div id="hoverBar"></div>
+<div id="replayBar"><b>⏪ Stai rivedendo <span id="rpTime"></span></b>
+  <button onclick="stepReplay(-60)">−1 min</button><input type="range" id="rpSlider" oninput="slideReplay(this.value)"><button onclick="stepReplay(60)">+1 min</button>
+  <button onclick="exitReplay()" style="background:var(--acc);color:#fff">Torna a live</button></div>
+<main id="mainHOME" style="display:none">
+  <div id="salaBar"><b style="font-size:26px">AMLSQLBI · Sala controllo</b><span><span id="salaClock" style="font-family:Consolas,monospace;font-size:26px;margin-right:16px"></span><button onclick="v7.sala(false)">Esci</button></span></div>
+  <section class="hm-top">
+    <div class="card hm-state"><span id="hmLight" class="light"></span><div><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em">Stato del server</div><div id="hmWord" class="w">…</div><div id="hmHead" class="mut"></div></div></div>
+    <div id="hmKpis"></div>
+  </section>
+  <section class="grid2">
+    <div class="card"><h2>Cosa richiede attenzione <span class="mut" id="hmUpd" style="text-transform:none"></span></h2><div id="hmItems" class="scroll" style="max-height:420px"></div></div>
+    <div class="card"><h2>Incidenti aperti</h2><div id="hmInc" class="scroll" style="max-height:420px"></div></div>
+  </section>
+  <section class="card"><h2>CPU SQL, ultime 8 ore <button onclick="showTab('rt')">Apri il tempo reale</button></h2><div class="chart"><canvas id="hmChart"></canvas></div></section>
+</main>
+<main id="mainRT">
+  <section class="kpis" id="kpis"></section>
+  <div class="tools"><span><b>Trascina</b> su un grafico per ingrandire · <b>doppio clic</b> per tornare · <b>clic</b> per rivedere quell'istante · <b>Maiusc+trascina</b> per analizzare il tratto · <span style="color:#e5534b">▮</span> blocchi, <span style="color:#e0a526">┆</span> anomalie</span>
+    <span id="zoomBox" style="display:none">🔍 <b id="zoomLbl"></b> <button onclick="zoomBy(2)">− zoom out</button> <button onclick="panZoom(-1)">◀</button><button onclick="panZoom(1)">▶</button> <button onclick="resetZoom()">Reimposta</button></span>
+    <button onclick="periodDlg(SR[0],SR[1])">📊 Analizza periodo visibile</button> <button onclick="noteDlg()" title="Segna un evento (deploy, modifica orari…) sui grafici">📌 Annota</button>
+    <label><input type="checkbox" id="cmp" onchange="loadSeries()"> confronta con ieri / settimana scorsa / tipico</label><span id="cmpHint"></span>
+    <button onclick="copyView()" title="Copia il link di questa vista (intervallo incluso)">🔗 Copia link vista</button></div>
+  <div class="layers"><b>Sui grafici:</b>
+    <label><input type="checkbox" data-layer="band" onchange="setLayer(this)"> <i style="background:#3fb27f55"></i>fascia normale (baseline per giorno e ora)</label>
+    <label><input type="checkbox" data-layer="incidents" onchange="setLayer(this)"> <i style="background:#e0a52655"></i>incidenti</label>
+    <label><input type="checkbox" data-layer="blocks" onchange="setLayer(this)"> <i style="background:#e5534b55"></i>blocchi</label>
+    <label><input type="checkbox" data-layer="anoms" onchange="setLayer(this)"> <i style="background:#e0a526"></i>avvisi</label>
+    <label><input type="checkbox" data-layer="notes" onchange="setLayer(this)"> <i style="background:#9b7cf6"></i>note, deploy e azioni</label>
+    <span>· tasti: <b>+ −</b> zoom · <b>← →</b> sposta · <b>0</b> intero · <b>Ctrl+clic</b> su un incidente per aprirlo · <b>⤢</b> ingrandisce un grafico</span></div>
+  <section class="grid2 g4">
+    <div class="card"><h2>CPU SQL Server (%)</h2><div class="chart"><canvas id="cCpu"></canvas></div></div>
+    <div class="card"><h2>Batch requests / sec</h2><div class="chart"><canvas id="cBatch"></canvas></div></div>
+    <div class="card"><h2>Sessioni bloccate &amp; richieste attive</h2><div class="chart"><canvas id="cBlk"></canvas></div></div>
+    <div class="card"><h2>Page life expectancy (s)</h2><div class="chart"><canvas id="cPle"></canvas></div></div>
+  </section>
+  <section class="grid2 g4">
+    <div class="card"><h2>Memoria server (GB)</h2><div class="chart"><canvas id="cMem"></canvas></div></div>
+    <div class="card"><h2>Wait nel tempo (ms di attesa / s, top 5)</h2><div class="chart"><canvas id="cWaitT"></canvas></div></div>
+    <div class="card"><h2>Disco: MB/s e latenza scrittura (ms)</h2><div class="chart"><canvas id="cDisk"></canvas></div></div>
+    <div class="card"><h2>Log transazioni (% db più pieno)</h2><div class="chart"><canvas id="cLog"></canvas></div></div>
+    <div class="card"><h2>tempdb (MB totali sessioni)</h2><div class="chart"><canvas id="cTemp"></canvas></div></div>
+    <div class="card"><h2>Transazione aperta più vecchia (min)</h2><div class="chart"><canvas id="cTx"></canvas></div></div>
+  </section>
+  <section class="grid2">
+    <div class="card"><h2>Blocchi in corso</h2><div id="chains" class="scroll"></div></div>
+    <div class="card"><h2>Top wait nel periodo</h2><div class="chart"><canvas id="cWaits"></canvas></div></div>
+  </section>
+  <section class="card"><h2>Fine stimata di job e query in corso <span class="mut" style="text-transform:none">dallo storico (condizionato a quanto è già durata) e dai numeri attuali; l'intervallo è dal 10° al 90° percentile</span></h2><div id="etaBox" class="scroll" style="max-height:340px"></div></section>
+  <section class="card"><h2>Anomalie <span><button onclick="loadAnom()">aggiorna</button></span></h2><div id="anoms" class="scroll"></div></section>
+  <section class="card"><h2><span id="reqTitle">Richieste attive</span>
+    <span class="tools"><input type="search" id="rq" placeholder="filtra utente, db, programma, query…" oninput="renderReqs()" size="30">
+    <button onclick="location='/api/export/requests.csv?minutes='+Math.min(1440,+$('range').value)">CSV</button></span></h2>
+    <div id="reqs" class="scroll" style="max-height:380px"></div></section>
+  <section class="card"><h2>Job nel tempo <span class="mut" style="text-transform:none">blu = in corso · rosso = più lungo del solito · fascia gialla = job in parallelo</span></h2><div id="gantt" class="scroll" style="max-height:340px"></div></section>
+  <section class="card"><h2>Consumo per
+      <select id="bymode" onchange="loadByUser()"><option value="user">utente</option><option value="program">applicazione / job</option><option value="db">database</option></select>
+      <span class="mut" style="text-transform:none">nell'intervallo (max 24 h)</span></h2><div id="byuser" class="scroll"></div></section>
+  <section class="grid2">
+    <div class="card"><h2>Job in esecuzione vs storico</h2><div id="jobs"></div><h2 style="margin-top:14px">Job falliti (recenti)</h2><div id="fails"></div></div>
+    <div class="card"><h2>Risorse <span class="mut" id="resAge"></span></h2><div id="res"></div></div>
+  </section>
+  <section class="grid2">
+    <div class="card"><h2>Top query nella finestra
+      <select id="qorder"><option value="cpu">CPU</option><option value="reads">letture</option><option value="elapsed">durata</option></select></h2>
+      <div id="topq" class="scroll"></div></div>
+    <div class="card"><h2>Latenza I/O per database (intervallo selezionato)</h2><div id="io"></div>
+      <h2 style="margin-top:14px">Deadlock recenti</h2><div id="dl"></div></div>
+  </section>
+  <section class="grid2">
+    <div class="card"><h2>Problemi ricorrenti <span class="mut" style="text-transform:none">ultimi 7 giorni</span></h2><div id="recur" class="scroll"></div></div>
+    <div class="card"><h2>Manutenzione e salute</h2><div id="maint" class="scroll"></div></div>
+  </section>
+  <section class="card" id="ssasCard" style="display:none"><h2>SSAS <span class="mut" style="text-transform:none">sessioni, comandi e processing</span></h2><div id="ssas"></div></section>
+  <section class="card"><h2>Storico blocchi</h2><div id="hist" class="scroll"></div></section>
+</main>
+<main id="mainINC" style="display:none">
+  <div class="tools"><b>Incidenti e previsioni</b><span>avvisi correlati raggruppati con la probabile causa; le azioni partono solo dopo la tua conferma</span>
+    <label>Periodo <select id="incDays" onchange="incLoad()"><option value="3">3 giorni</option><option value="14" selected>14 giorni</option><option value="60">60 giorni</option></select></label><button onclick="incLoad()">↻ Aggiorna</button></div>
+  <div id="incBase" style="margin:4px 0 8px"></div>
+  <section class="card"><h2>Job in corso: fine prevista <span class="mut" style="text-transform:none">stima dalle durate passate dello stesso giorno e ora</span></h2><div id="incFc" class="scroll" style="max-height:340px"></div></section>
+  <section class="card"><h2>Incidenti <span class="mut" style="text-transform:none">clic per la catena degli eventi, la memoria dei casi simili e le azioni</span></h2><div id="incList" class="scroll" style="max-height:480px"></div></section>
+  <section class="card"><h2>Problemi ricorrenti <span class="mut" style="text-transform:none">stesso schema di incidente che torna: meglio una correzione strutturale</span></h2><div id="incPat" class="scroll" style="max-height:300px"></div></section>
+  <section class="card"><h2>Registro delle azioni (audit)</h2><div id="incLog" class="scroll" style="max-height:260px"></div></section>
+</main>
+<main id="mainDEP" style="display:none">
+  <div class="tools"><b>Mappa delle dipendenze</b><span>job → procedure/pacchetti → tabelle → cubi: cosa usa un oggetto e chi viene colpito se si ferma</span>
+    <input id="depQ" placeholder="Cerca job, procedura, tabella, cubo…" oninput="depLoad()" style="min-width:260px"> <select id="depKind" onchange="depLoad()"><option value="">tutti i tipi</option><option value="job">job</option><option value="procedure">procedure</option><option value="table">tabelle</option><option value="view">viste</option><option value="package">pacchetti SSIS</option><option value="cube">cubi</option></select></div>
+  <div id="depSum" class="mut" style="margin:4px 0 8px"></div>
+  <section class="grid2"><div class="card"><h2>Oggetti</h2><div id="depList" class="scroll" style="max-height:560px"></div></div>
+  <div class="card"><h2>Impatto <span class="mut" style="text-transform:none">scegli un oggetto a sinistra</span></h2><div id="depImpact" class="scroll" style="max-height:560px"><div class="empty">Nessun oggetto selezionato.</div></div></div></section>
+</main>
+<main id="mainCAP" style="display:none">
+  <div class="tools"><b>Capacità e what-if sugli orari</b><span>simulazione sul giorno tipico dallo storico: nulla viene modificato</span><button onclick="capLoad()">↻ Aggiorna</button></div>
+  <section class="card"><h2>E se spostassi un job?</h2><div class="tools"><label>Job <select id="wiJob"></select></label> <label>Nuovo orario <input id="wiTo" type="time" value="03:00"></label>
+    <button onclick="wiRun()" style="background:var(--acc);color:#fff">Simula</button> <button onclick="wiSuggest()">Suggerisci l'orario migliore</button></div><div id="wiOut"></div></section>
+  <section class="grid2"><div class="card"><h2>Job che crescono <span class="mut" style="text-transform:none">tendenza delle durate settimanali, proiezione a 90 giorni</span></h2><div id="capGrow" class="scroll" style="max-height:380px"></div></div>
+  <div class="card"><h2>Carico per ora del giorno <span class="mut" style="text-transform:none">job in esecuzione (feriali) e CPU media</span></h2><div id="capProf"></div></div></section>
+</main>
+<main id="mainPLN" style="display:none">
+  <div class="tools"><b>Piani di esecuzione e indici</b><span>perché una query è peggiorata, quali indici non servono o mancano: solo suggerimenti da rivedere, nulla viene eseguito</span><button onclick="plLoad()">↻ Aggiorna</button></div>
+  <section class="card"><h2>Query peggiorate <span class="mut" style="text-transform:none">piano attuale contro il migliore degli ultimi 14 giorni (Query Store)</span></h2><div id="plReg" class="scroll" style="max-height:420px"></div></section>
+  <section class="grid2"><div class="card"><h2>Indici mai usati <span class="mut" style="text-transform:none">costano a ogni scrittura</span></h2><div id="plUnused" class="scroll" style="max-height:380px"></div></div>
+  <div class="card"><h2>Indici ridondanti <span class="mut" style="text-transform:none">la chiave è la parte iniziale di un altro indice</span></h2><div id="plRed" class="scroll" style="max-height:380px"></div></div></section>
+  <section class="card"><h2>Indici mancanti <span class="mut" style="text-transform:none">dai suggerimenti del motore, per impatto</span></h2><div id="plMiss" class="scroll" style="max-height:300px"></div></section>
+</main>
+<main id="mainSRV" style="display:none">
+  <div class="tools"><b>Tutti i server</b><span>le istanze elencate in «Altre istanze» (Impostazioni → Accesso e rete), con stato, incidenti aperti e freschezza dei dati</span><button onclick="srvLoad()">↻ Aggiorna</button></div>
+  <div id="srvBox"></div>
+</main>
+<main id="mainJA" style="display:none">
+  <div class="tools"><b>Analisi job</b><span>sullo storico dei job del server (copiato da msdb e conservato dal monitor), non in tempo reale</span>
+    <label>Periodo <select id="jaDays" onchange="jaLoad()"><option value="7">7 giorni</option><option value="14">14 giorni</option><option value="30" selected>30 giorni</option><option value="90">90 giorni</option><option value="180">180 giorni</option></select></label>
+    <input type="search" id="jaFilter" placeholder="filtra job…" oninput="jaRenderTable()"><label><input type="checkbox" id="jaOnly" onchange="jaRenderTable()"> solo job con proposte</label><button onclick="jaCsv()" title="Esporta la classifica in CSV">⬇ CSV</button><button onclick="jaLoad()">aggiorna</button><span id="jaSync"></span></div>
+  <section class="card"><h2>Cosa si può migliorare <span class="mut" style="text-transform:none">ordinato per risparmio atteso (minuti a settimana)</span></h2><div id="jaRecs" class="scroll" style="max-height:520px"></div></section>
+  <section class="card"><h2>Classifica job <span class="mut" style="text-transform:none">clic su una riga per il dettaglio</span></h2><div id="jaTable" class="scroll" style="max-height:560px"></div></section>
+  <section class="card"><h2>Carico per ora del giorno <span class="mut" style="text-transform:none">job in esecuzione (media) e CPU: le fasce chiare sono le più libere</span></h2><div id="jaProfile"></div></section>
+</main>
+<dialog id="incDlg" class="dd"><div class="dhead"><b id="incTitle"></b><span style="flex:1"></span><button class="x" onclick="incDlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="incBody" class="dpad"></div></dialog>
+<dialog id="jaDlg" class="dd"><div class="dhead"><button id="jaBack" onclick="jaBack()" style="display:none">← Indietro</button><b id="jaTitle"></b><span style="flex:1"></span><button class="x" onclick="jaDlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="jaBody" class="dpad"></div></dialog>
+<aside id="notif">
+  <header><h1>Notifiche</h1>
+    <span><select id="nsev" onchange="loadNotifs()"><option value="warning">Avvisi e gravi</option><option value="critical">Solo gravi</option><option value="info">Tutte</option></select>
+    <button onclick="toggleNotif()">✕</button></span></header>
+  <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><label title="Se attivo, Claude analizza da solo job/richieste molto lenti e blocchi gravi (con limite orario). Spento di default."><input type="checkbox" id="autoAn" onchange="setAuto(this.checked)"> 🧠 Analisi automatica dei casi lenti</label>
+    <div class="mut" id="autoHint" style="font-size:12px"></div></div>
+  <div id="nlist"></div>
+  <div id="mlistBox" style="padding:8px 12px;border-top:1px solid var(--line);display:none"><b class="mut">📱 Registrato dal telefono</b><div id="mlist"></div></div>
+  <div style="padding:8px 12px;border-top:1px solid var(--line)"><b class="mut">🔕 Avvisi silenziati</b><div id="slist" class="mut"></div></div>
+  <div style="padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between">
+    <button onclick="readAll()">Segna tutto come letto</button><button onclick="testPush()">Invia notifica di prova</button></div>
+</aside>
+<dialog id="setDlg"><div style="display:flex;height:100%">
+  <nav id="setNav" class="sn" aria-label="Sezioni delle impostazioni"></nav>
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0"><div id="setBody"></div>
+    <div id="setBar"><span id="setMsg" class="sm">Nessuna modifica</span><button id="setCancel" onclick="setCancel()" style="display:none">Annulla modifiche</button><button id="setSave" style="background:var(--acc);color:#fff" onclick="setSave()" disabled>Salva</button><button onclick="setClose()">Chiudi</button></div></div></div></dialog>
+<dialog id="dlg" class="dd"><div class="dhead"><b id="dlgTitle"></b><span style="flex:1"></span><button class="x" onclick="dlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="dlgBody" class="dpad"></div></dialog>
+<script src="/static/chart.umd.js"></script>
+<script>
+function toggleUm(e){e&&e.stopPropagation();const p=document.getElementById('umPop'),o=!p.classList.contains('open');p.classList.toggle('open',o);document.getElementById('umBtn').setAttribute('aria-expanded',o)}
+function closeUm(){document.getElementById('umPop').classList.remove('open');document.getElementById('umBtn').setAttribute('aria-expanded','false')}
+document.addEventListener('click',e=>{if(!e.target.closest('.umenu'))closeUm()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeUm()});
+fetch('/api/me').then(r=>r.json()).then(m=>{const n=(m.user||'').trim();if(n){document.getElementById('umAv').textContent=n.split(/[\\ ._@-]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'QOA';document.getElementById('umWho').textContent=n+' · '+m.role}else document.getElementById('umWho').textContent='Menu'}).catch(()=>{});
+</script>
+<script src="/static/toolswitch.js"></script>
+<script>
+const $=id=>document.getElementById(id), dlg=$('dlg');
+// close detail panels with a click on the dark backdrop (Esc already works on <dialog>)
+document.addEventListener('click',e=>{const d=e.target;if(d&&d.tagName==='DIALOG'&&d.id!=='setDlg'){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&notifOpen&&!document.querySelector('dialog[open]'))toggleNotif()});
+const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtT=t=>new Date(t*1000).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const fmtD=ms=>{ms=ms||0;const s=ms/1000;if(s<60)return s.toFixed(0)+'s';if(s<3600)return (s/60).toFixed(1)+'m';return (s/3600).toFixed(1)+'h'};
+const fmtN=n=>n==null?'–':Number(n).toLocaleString('it-IT',{maximumFractionDigits:1});
+let ALLOW_KILL=false;
+const get=async u=>{const r=await fetch(u);if(r.status===401){location='/login';throw new Error('login')}if(!r.ok)throw new Error(u+' '+r.status);return r.json()};
+Chart.defaults.animation=false;
+const TH={dark:{txt:'#8493a3',grid:'#26303b',grid2:'#1d2630'},light:{txt:'#5b6b7c',grid:'#dde4ec',grid2:'#e8edf3'}};
+let THEME_PREF='dark';try{THEME_PREF=localStorage.getItem('qoaTheme')||'dark'}catch(e){}
+const themeNow=()=>THEME_PREF==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):THEME_PREF;
+function applyTheme(){
+  const t=themeNow(),c=TH[t];document.documentElement.setAttribute('data-theme',t);
+  Chart.defaults.color=c.txt;Chart.defaults.borderColor=c.grid;
+  $('themeBtn')&&($('themeBtn').textContent=THEME_PREF==='auto'?'🌓':t==='light'?'☀️':'🌙');
+  Object.values(charts||{}).forEach(ch=>{for(const k in ch.options.scales||{}){const sc=ch.options.scales[k];if(sc.grid&&sc.grid.drawOnChartArea!==false)sc.grid.color=c.grid2}ch.update('none')});
+}
+function cycleTheme(){THEME_PREF=({dark:'light',light:'auto',auto:'dark'})[THEME_PREF]||'dark';try{localStorage.setItem('qoaTheme',THEME_PREF)}catch(e){}applyTheme()}
+matchMedia('(prefers-color-scheme: light)').addEventListener&&matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>THEME_PREF==='auto'&&applyTheme());
+let LAYERS={band:false,incidents:true,blocks:true,anoms:true,notes:true},BAND={},HOVER_T=null;
+try{Object.assign(LAYERS,JSON.parse(localStorage.getItem('qoaLayers')||'{}'))}catch(e){}
+function setLayer(el){LAYERS[el.dataset.layer]=el.checked;try{localStorage.setItem('qoaLayers',JSON.stringify(LAYERS))}catch(e){}
+  if(el.dataset.layer==='band')loadSeries();else Object.values(charts).forEach(c=>c.$time&&c.draw())}
+const UNITS={cCpu:'%',cBatch:'/s',cMem:' GB',cPle:' s',cDisk:'',cLog:'%',cTemp:' MB',cTx:' min'};
+var charts={}; let ZOOM=null, BASE=[0,0], SR=[0,0], SNOW=0, MARKS={blocks:[],anoms:[],notes:[],incidents:[]}, REPLAY=null, RPDATA=null, CMP=null, LASTREQS=[], SORT={k:'total_elapsed_time',d:-1};
+const fmtDT=t=>new Date(t*1000).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const tickT=v=>{const d=new Date(v*1000);return (SR[1]-SR[0]>86400?d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})+' ':'')+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
+const Q=()=>ZOOM?`t0=${ZOOM[0].toFixed(1)}&t1=${ZOOM[1].toFixed(1)}`:'minutes='+$('range').value;
+const PAL=['#4f9cf9','#e0a526','#e5534b','#3fb27f','#9b7cf6','#8493a3'];
+const KIND_COL={kill:'#e5534b',action:'#3fb27f',deploy:'#4f9cf9'};
+const overlayPlugin={id:'overlay',beforeDatasetsDraw(ch){
+  const x=ch.scales.x,a=ch.chartArea;if(!x||!ch.$time)return;const c=ch.ctx;c.save();
+  if(LAYERS.incidents)for(const b of MARKS.incidents){const x0=Math.max(a.left,x.getPixelForValue(b.first_ts)),x1=Math.min(a.right,x.getPixelForValue(b.last_ts));
+    if(x1>=x0&&x1>a.left&&x0<a.right){c.fillStyle=b.severity==='critical'?'#e5534b1f':'#e0a5261f';c.fillRect(x0,a.top,Math.max(3,x1-x0),a.bottom-a.top);
+      c.fillStyle=b.severity==='critical'?'#e5534b':'#e0a526';c.font='bold 10px system-ui';c.fillText('#'+b.id,Math.min(x0+3,a.right-24),a.bottom-4)}}
+  if(LAYERS.blocks)for(const b of MARKS.blocks){const x0=Math.max(a.left,x.getPixelForValue(b.t0)),x1=Math.min(a.right,x.getPixelForValue(b.t1));
+    if(x1>=x0&&x1>a.left&&x0<a.right){c.fillStyle='#e5534b26';c.fillRect(x0,a.top,Math.max(2,x1-x0),a.bottom-a.top)}}
+  c.setLineDash([3,3]);c.lineWidth=1;
+  if(LAYERS.anoms)for(const n of MARKS.anoms){const px=x.getPixelForValue(n.t);if(px<a.left||px>a.right)continue;
+    c.strokeStyle=n.sev==='critical'?'#e5534b':n.sev==='warning'?'#e0a526':'#4f9cf9';c.beginPath();c.moveTo(px,a.top);c.lineTo(px,a.bottom);c.stroke()}
+  c.setLineDash([]);c.font='10px system-ui';
+  if(LAYERS.notes)for(const n of MARKS.notes){const px=x.getPixelForValue(n.t);if(px<a.left||px>a.right)continue;
+    c.strokeStyle=KIND_COL[n.kind]||'#9b7cf6';c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(px,a.top);c.lineTo(px,a.bottom);c.stroke();
+    c.fillText((n.kind==='action'?'⚙ ':n.kind==='kill'?'✖ ':'📌 ')+n.text.slice(0,28),Math.min(px+3,a.right-100),a.top+10)}
+  c.restore()},
+  afterDraw(ch){const x=ch.scales.x,a=ch.chartArea;if(!x||!ch.$time)return;const c=ch.ctx;c.save();
+    if(REPLAY){const px=x.getPixelForValue(REPLAY);if(px>=a.left&&px<=a.right){c.strokeStyle='#4f9cf9';c.lineWidth=2;c.beginPath();c.moveTo(px,a.top);c.lineTo(px,a.bottom);c.stroke()}}
+    if(HOVER_T!=null){const px=x.getPixelForValue(HOVER_T);if(px>=a.left&&px<=a.right){c.strokeStyle=themeNow()==='light'?'#00000055':'#ffffff55';c.lineWidth=1;c.setLineDash([2,2]);c.beginPath();c.moveTo(px,a.top);c.lineTo(px,a.bottom);c.stroke();c.setLineDash([])}}
+    if(ch.$sel){c.fillStyle='#4f9cf933';c.strokeStyle='#4f9cf9';const l=Math.min(ch.$sel.a,ch.$sel.b),w=Math.abs(ch.$sel.b-ch.$sel.a);c.fillRect(l,a.top,w,a.bottom-a.top);c.strokeRect(l,a.top,w,a.bottom-a.top)}
+    c.restore()}};
+Chart.register(overlayPlugin);
+function attachSel(ch){
+  const cv=ch.canvas;let st=null,shift=false;cv.style.userSelect='none';
+  cv.addEventListener('mousedown',e=>{const r=cv.getBoundingClientRect();st=e.clientX-r.left;shift=e.shiftKey;ch.$sel=null});
+  cv.addEventListener('mousemove',e=>{if(st==null)return;const r=cv.getBoundingClientRect();ch.$sel={a:st,b:e.clientX-r.left};ch.draw()});
+  cv.addEventListener('dblclick',()=>{clearTimeout(ch.$clk);resetZoom()});
+  let raf=0;
+  cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),t=ch.scales.x.getValueForPixel(e.clientX-r.left);HOVER_T=t;
+    if(!raf)raf=requestAnimationFrame(()=>{raf=0;Object.values(charts).forEach(c=>c.$time&&c.draw());hoverBar(HOVER_T)})});
+  cv.addEventListener('mouseleave',()=>{HOVER_T=null;$('hoverBar').style.display='none';Object.values(charts).forEach(c=>c.$time&&c.draw())});
+  window.addEventListener('mouseup',e=>{if(st==null)return;const sel=ch.$sel,x0=st,sh=shift;st=null;ch.$sel=null;const sc=ch.scales.x;
+    if(sel&&Math.abs(sel.b-sel.a)>6){const a=sc.getValueForPixel(Math.min(sel.a,sel.b)),b=sc.getValueForPixel(Math.max(sel.a,sel.b));sh?periodDlg(a,b):setZoom(a,b)}
+    else{const r=cv.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right){const t=sc.getValueForPixel(x0);
+      if(e.ctrlKey||e.metaKey){const inc=MARKS.incidents.find(b=>t>=b.first_ts-30&&t<=b.last_ts+30);if(inc){showTab('inc');incOpen(inc.id);ch.draw();return}}clearTimeout(ch.$clk);ch.$clk=setTimeout(()=>setReplay(t),260)}}ch.draw()});
+}
+// ---- zoom (applies to every time chart, the job timeline and the wait/resource series)
+function setZoom(a,b){
+  a=Math.max(a,BASE[0]);b=Math.min(b,BASE[1]);
+  if(b-a<30){const c=(a+b)/2;a=c-15;b=c+15}
+  ZOOM=(a<=BASE[0]+1&&b>=BASE[1]-1)?null:[a,b];reloadAll();
+}
+function resetZoom(){if(ZOOM){ZOOM=null;reloadAll()}}
+function zoomBy(f){const w=(SR[1]-SR[0])*f/2,c=(SR[0]+SR[1])/2;setZoom(Math.max(BASE[0],c-w),Math.min(BASE[1],c+w))}
+function panZoom(d){if(!ZOOM)return;const w=ZOOM[1]-ZOOM[0];let a=ZOOM[0]+d*w/2;a=Math.min(Math.max(a,BASE[0]),BASE[1]-w);setZoom(a,a+w)}
+function zoomUi(){
+  $('zoomBox').style.display=ZOOM?'inline':'none';
+  try{if($('mainRT').style.display!=='none'&&(!location.hash||/^#z=/.test(location.hash)))history.replaceState(null,'',ZOOM?'#z='+ZOOM.map(x=>x.toFixed(0)).join(','):location.pathname+location.search)}catch(e){}
+  if(ZOOM)$('zoomLbl').textContent=fmtDT(ZOOM[0])+' → '+fmtDT(ZOOM[1])+' ('+fmtD((ZOOM[1]-ZOOM[0])*1000)+')';
+}
+// time-series line chart on a linear (epoch seconds) x axis; sets: {label,data|pts,...}; o: {y1:true, stacked:true, ymax}
+function line(id,ts,sets,o={}){
+  const ds=sets.map(({data,pts,...r})=>({tension:.25,pointRadius:0,borderWidth:1.6,fill:false,parsing:false,...r,data:pts||ts.map((t,i)=>({x:t,y:data[i]}))}));
+  const xs={type:'linear',min:SR[0],max:SR[1],ticks:{maxTicksLimit:8,callback:tickT},grid:{color:TH[themeNow()].grid2}};
+  const ys={beginAtZero:true,stacked:!!o.stacked,...(o.ymax?{max:o.ymax}:{})};
+  const scales={x:xs,y:ys,...(o.y1?{y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false}}}:{})};
+  if(charts[id]){const ch=charts[id];ch.data.datasets=ds;ch.options.scales.x.min=SR[0];ch.options.scales.x.max=SR[1];ch.update('none');return}
+  const ch=charts[id]=new Chart($(id),{type:'line',data:{datasets:ds},options:{maintainAspectRatio:false,parsing:false,animation:false,interaction:{mode:'index',axis:'x',intersect:false},
+    plugins:{legend:{display:sets.length>1,labels:{boxWidth:10,filter:(it,d)=>!d.datasets[it.datasetIndex].$hide}},
+      tooltip:{filter:it=>!it.dataset.$band,itemSort:(a,b)=>b.parsed.y-a.parsed.y,callbacks:{title:it=>it.length?fmtDT(it[0].parsed.x):'',
+        label:c=>`${c.dataset.label}: ${fmtN(c.parsed.y)}${UNITS[c.chart.canvas.id]||''}`,footer:it=>it.length?marksNear(it[0].parsed.x).map(m=>'• '+m):[]}},decimation:{enabled:false}},scales}});
+  ch.$time=true;attachSel(ch);
+}
+function bar(id,labels,vals){
+  const data={labels,datasets:[{data:vals,backgroundColor:'#4f9cf9aa'}]};
+  if(charts[id]){charts[id].data=data;charts[id].update('none');return}
+  charts[id]=new Chart($(id),{type:'bar',data,options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+}
+function kpi(l,v,cls=''){return `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div></div>`}
+async function refresh(){
+  const m=+$('range').value;
+  try{
+    const [st,live,met,waits]=await Promise.all([get('/api/status'),get('/api/live'),get('/api/metrics?'+Q()),get('/api/waits?'+Q())]);
+    ALLOW_KILL=!!st.allow_kill; $('logout').style.display=st.auth?'':'none';$('ver').textContent='v'+st.version;$('ver').title='In esecuzione da: '+st.root;$('peers').innerHTML=(st.peers||[]).map(p=>`<a href="${esc(p.url)}" target="_blank" style="font-size:12px;margin-left:6px">↗ ${esc(p.name)}</a>`).join(''); SNOW=st.now; BASE=[SNOW-m*60,SNOW]; SR=ZOOM||BASE; zoomUi();
+    $('srv').textContent=st.server; $('srv').className='pill'+(st.demo?' demo':'');
+    $('conn').textContent=st.last_error?'errore collector':'collector attivo'; $('conn').className='pill '+(st.last_error?'bad':'ok');
+    $('conn').title=st.last_error||''; $('upd').textContent='agg. '+new Date().toLocaleTimeString('it-IT');
+    const age=st.last_ok?st.now-st.last_ok:null, stale=!st.demo&&(age==null||age>Math.max(30,st.poll_interval_sec*6));
+    const sb=$('stale');sb.className='banner'+(stale?' crit':'');
+    const booting=stale&&age==null&&!st.last_error&&st.started&&(st.now-st.started)<180;
+    if(booting){sb.className='banner';sb.textContent='⏳ Prima lettura dal server in corso… (avviato '+fmtD((st.now-st.started)*1000)+' fa)';}
+    else if(stale)sb.textContent='⚠ Dati non aggiornati'+(age!=null?' da '+fmtD(age*1000):'')+' - il monitor non riesce a leggere dal server'+(st.last_error?': '+st.last_error.slice(0,200):'');
+    const lm=(REPLAY&&RPDATA?RPDATA.metrics:live.metrics)||{};
+    $('kpis').innerHTML=
+      kpi('CPU SQL',fmtN(lm.cpu_sql)+'%',lm.cpu_sql>=90?'crit':lm.cpu_sql>=70?'warn':'')+
+      kpi('Batch/s',fmtN(lm.batch_per_sec))+
+      kpi('PLE (s)',fmtN(lm.ple),lm.ple!=null&&lm.ple<300?'warn':'')+
+      kpi('Memoria (GB)',lm.memory_gb!=null?fmtN(lm.memory_gb)+(lm.target_gb?' / '+fmtN(lm.target_gb):''):'–',lm.grants_pending>0?'warn':'')+
+      kpi('Connessioni',fmtN(lm.user_connections))+
+      kpi('Richieste attive',fmtN(lm.active_requests))+
+      kpi('Sessioni bloccate',fmtN(lm.blocked_processes),lm.blocked_processes>0?'crit':'')+
+      kpi('Job in esecuzione',fmtN(lm.running_jobs));
+    const T=met.map(r=>r.ts), cmp=$('cmp').checked&&CMP;
+    const extra=(key,lab)=>!cmp?[]:[
+      ...(CMP.yesterday.length?[{label:'ieri',pts:CMP.yesterday.map(r=>({x:r.ts,y:r[key]})),borderColor:'#9b7cf6',borderDash:[5,4],borderWidth:1.2}]:[]),
+      ...((CMP.lastweek||[]).length?[{label:'settimana scorsa',pts:CMP.lastweek.map(r=>({x:r.ts,y:r[key]})),borderColor:'#3fb27f',borderDash:[8,3],borderWidth:1.2}]:[]),
+      ...(CMP.days_available>=2?[{label:'tipico ('+CMP.days_available+' gg)',pts:CMP.typical.map(r=>({x:r.ts,y:r[key]})),borderColor:'#e0a526',borderDash:[2,3],borderWidth:1.2}]:[])];
+    const aggr=met.some(r=>r.cpu_max!=null);
+    line('cCpu',T,[...bandSets('cpu_sql'),{label:aggr?'SQL (media)':'SQL',data:met.map(r=>r.cpu_sql),borderColor:'#4f9cf9',backgroundColor:'#4f9cf922',fill:true},
+                   ...(aggr?[{label:'SQL (picco)',data:met.map(r=>r.cpu_max),borderColor:'#e5534b99',borderWidth:1}]:[]),
+                   {label:'Idle',data:met.map(r=>r.cpu_idle),borderColor:'#3fb27f'},...extra('cpu')],{ymax:100});
+    line('cBatch',T,[...bandSets('batch_per_sec'),{label:aggr?'batch/s (media)':'batch/s',data:met.map(r=>r.batch_per_sec),borderColor:'#e0a526'},
+                   ...(aggr?[{label:'batch/s (picco)',data:met.map(r=>r.batch_max),borderColor:'#e5534b99',borderWidth:1}]:[]),...extra('batch')]);
+    line('cBlk',T,[...bandSets('blocked_processes'),{label:'bloccate',data:met.map(r=>r.blocked_processes),borderColor:'#e5534b',stepped:true},
+                   {label:'attive',data:met.map(r=>r.active_requests),borderColor:'#8493a3'}]);
+    line('cPle',T,[{label:'PLE',data:met.map(r=>r.ple),borderColor:'#9b7cf6'}]);
+    line('cMem',T,[{label:'totale',data:met.map(r=>r.memory_gb),borderColor:'#4f9cf9',backgroundColor:'#4f9cf922',fill:true},
+                   {label:'target',data:met.map(r=>r.target_gb),borderColor:'#8493a3',borderDash:[4,3]},
+                   {label:'grant in attesa',data:met.map(r=>r.grants_pending),borderColor:'#e5534b',yAxisID:'y1',stepped:true}],{y1:true});
+    bar('cWaits',waits.map(w=>w.wait_type),waits.map(w=>Math.round(w.total_ms/1000)));
+    const view=REPLAY&&RPDATA?RPDATA:live;
+    renderChains(view.chains||[]); renderReqs(view.requests||[]);
+    Object.values(charts).forEach(c=>{if(c.$time)c.draw()});
+  }catch(e){$('conn').textContent='API non raggiungibile';$('conn').className='pill bad';const sb=$('stale');sb.className='banner crit';sb.textContent='⚠ La dashboard non raggiunge il programma di monitoraggio (è ancora in esecuzione?)'}
+}
+// ---- additional time series (waits, disk, log, tempdb, open tx) + comparison with previous days
+async function loadNotes(){
+  try{const n=await get('/api/annotations?'+Q());MARKS.notes=n.map(x=>({t:x.ts,text:x.text,kind:x.kind}));
+    if(SR[1]>SR[0])MARKS.incidents=await get('/api/incidents-range?t0='+SR[0].toFixed(0)+'&t1='+SR[1].toFixed(0));
+    Object.values(charts).forEach(ch=>{if(ch.$time)ch.draw()})}catch(e){}
+}
+function noteDlg(){
+  const t=REPLAY||Date.now()/1000;
+  $('dlgBody').innerHTML=`<h3>📌 Annotazione sui grafici</h3><p class="mut">Esempi: «deploy procedura X», «cambiato orario job Y», «riavvio server».</p>
+   <p><input id="noteTxt" maxlength="200" style="width:100%" placeholder="Testo"></p>
+   <p>Quando: <input type="datetime-local" id="noteWhen" value="${new Date((t-new Date().getTimezoneOffset()*60)*1000).toISOString().slice(0,16)}"></p>
+   <p><button style="background:var(--acc);color:#fff" onclick="noteSave()">Salva</button></p>
+   <div id="noteList" class="mut"></div>`;
+  dlg.showModal();noteList();
+}
+async function noteSave(){
+  const text=$('noteTxt').value.trim();if(!text)return;
+  const ts=new Date($('noteWhen').value).getTime()/1000;
+  await fetch('/api/annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,ts})});
+  $('noteTxt').value='';loadNotes();noteList();
+}
+async function noteList(){
+  const n=await get('/api/annotations?minutes=10080');
+  $('noteList').innerHTML=n.length?'<b>Ultimi 7 giorni</b><table>'+n.slice(-12).reverse().map(x=>`<tr><td>${fmtDT(x.ts)}</td><td>${esc(x.text)}</td><td><button onclick="noteDel(${x.id})">✕</button></td></tr>`).join('')+'</table>':'';
+}
+async function noteDel(id){await fetch('/api/annotations/'+id,{method:'DELETE'});loadNotes();noteList()}
+async function loadRecurring(){
+  try{
+    const r=await get('/api/recurring?days=7');
+    $('recur').innerHTML=(r.blocking.length||r.slow_jobs.length)?
+      r.blocking.map(b=>`<div class="act"><b>${b.count}× blocco</b> · ${esc(b.head)} → ${esc(b.victims.join(', ')||'?')} <span class="mut">(ultimo: ${fmtDT(b.last_seen)})</span>
+        <div>💡 ${esc(b.suggestion)}</div>${b.root_cause?`<div class="mut">Causa nota: ${esc(b.root_cause)}${b.resolution?' · Soluzione: '+esc(b.resolution):''}</div>`:''}
+        <button onclick="eventDetail(${b.event_id})">Apri ultimo</button></div>`).join('')+
+      r.slow_jobs.map(j=>`<div class="act"><b>${j.count}× job lento</b> · ${esc(j.job)}<div>💡 ${esc(j.suggestion)}</div></div>`).join(''):
+      '<div class="empty">Nessun problema ricorrente negli ultimi 7 giorni ✔</div>';
+  }catch(e){}
+}
+let SET=null,SETG='conn',SETDIRTY={};
+async function openSettings(){
+  SET=await get('/api/settings');SETDIRTY={};SETQ='';setDlg.showModal();renderSetNav();renderSet()
+}
+const SETMENU=[['Monitor',['conn','alerts','jobs','inc','history','ssas']],['Accesso e avvisi',['web','users','pwd','usr','notify','slack']],['Integrazioni',['claude','pbi','tel','kill']],['Sistema',['adv','svc']]];
+const SETEXTRA={pwd:'🔑 Password',usr:'👥 Utenti e ruoli',svc:'🛠 Servizio e info',tel:'📱 App telefono'};
+let SETQ='';
+function setTitle(id){const g=SET.groups.find(x=>x.id===id);return g?g.title:SETEXTRA[id]||id}
+function setGroupDirty(id){const g=SET.groups.find(x=>x.id===id);return !!g&&g.fields.some(f=>f.key in SETDIRTY)}
+function renderSetNav(){
+  const q=$('setQ');const keep=q?q.value:SETQ;
+  $('setNav').innerHTML=`<h2>Impostazioni</h2><input id="setQ" type="search" placeholder="Cerca un'impostazione…" value="${esc(keep)}" oninput="setSearch(this.value)" aria-label="Cerca nelle impostazioni">`
+   +SETMENU.map(([t,ids])=>`<div class="sg">${t}</div>`+ids.map(id=>`<div class="si ${id===SETG&&!SETQ?'on':''}" role="button" tabindex="0" onclick="SETQ='';SETG='${id}';renderSetNav();renderSet()" onkeydown="if(event.key==='Enter')this.click()">${esc(setTitle(id))}${setGroupDirty(id)?'<span class="dot" title="modifiche non salvate"></span>':''}</div>`).join('')).join('');
+  if(keep){const e=$('setQ');e.focus();e.setSelectionRange(keep.length,keep.length)}
+}
+function setSearch(v){SETQ=v.trim().toLowerCase();renderSetNav();renderSet()}
+function setClose(){if(Object.keys(SETDIRTY).length&&!confirm('Ci sono modifiche non salvate. Chiudere comunque?'))return;setDlg.close()}
+async function setCancel(){SETDIRTY={};SET=await get('/api/settings');renderSetNav();renderSet();setBarUpdate()}
+function setBarUpdate(){
+  const n=Object.keys(SETDIRTY).length,bar=$('setBar');bar.classList.toggle('dirty',n>0);
+  $('setSave').disabled=!n;$('setCancel').style.display=n?'':'none';
+  const rst=SET.groups.flatMap(g=>g.fields).filter(f=>f.restart&&f.key in SETDIRTY).length;
+  $('setMsg').innerHTML=n?`${n} modifica/he non salvata/e`+(rst?` · <span class="mut">${rst} richiede il riavvio</span>`:''):'Nessuna modifica';
+}
+function fieldHtml(f){
+  const v=SET.values[f.key],id='f_'+f.key,ch=`onchange="setChanged('${f.key}',this)" oninput="setChanged('${f.key}',this)"`;
+  let inp;
+  if(f.type==='bool')inp=`<label class="swt"><input type="checkbox" id="${id}" ${v?'checked':''} ${ch}><span></span></label>`;
+  else if(f.type==='choice')inp=`<select id="${id}" ${ch}>${f.choices.map(c=>`<option value="${esc(c)}" ${c===v?'selected':''}>${esc(c||'(vuoto)')}</option>`).join('')}</select>`;
+  else if(f.type==='list')inp=`<textarea id="${id}" rows="3" style="width:100%" ${ch}>${esc((v||[]).join('\n'))}</textarea>`;
+  else if(f.type==='json')inp=`<textarea id="${id}" rows="3" class="mono" style="width:100%" ${ch}>${esc(JSON.stringify(v||[],null,1))}</textarea>`;
+  else if(f.type==='secret')inp=`<input type="password" id="${id}" placeholder="${v&&v.set?'●●●●●●●● (impostato: scrivi per cambiare)':'non impostato'}" style="width:100%" ${ch}> ${v&&v.set?`<label class="mut"><input type="checkbox" onchange="setChanged('${f.key}',this,true)"> rimuovi</label>`:''}`;
+  else inp=`<input id="${id}" type="${f.type==='str'?'text':'number'}" ${f.type==='float'?'step="0.1"':''} ${f.min!==undefined?`min="${f.min}"`:''} ${f.max!==undefined?`max="${f.max}"`:''} value="${esc(v??'')}" style="width:100%" ${ch}>`;
+  const wide=f.type==='list'||f.type==='json'||f.type==='secret';
+  return `<div class="srow ${wide?'full':''} ${f.key in SETDIRTY?'mod':''}" id="r_${f.key}"><div><label for="${id}" class="sl">${esc(f.label)}<span class="chg">modificata</span>${f.restart?' <span class="pill demo" title="Si applica al riavvio">riavvio</span>':''}</label>${f.help?`<div class="sh">${esc(f.help)}</div>`:''}</div><div class="sc">${inp}</div></div>`;
+}
+function setCard(fields){return `<div class="scard">${fields.map(fieldHtml).join('')}</div>`}
+function renderSet(){
+  const b=$('setBody');const noSave=(!SETQ&&(SETG==='pwd'||SETG==='svc'||SETG==='usr'||SETG==='tel'));$('setBar').style.display=noSave?'none':'';
+  if(SETQ){
+    const hits=SET.groups.map(g=>({g,fs:g.fields.filter(f=>(f.label+' '+(f.help||'')+' '+f.key).toLowerCase().includes(SETQ))})).filter(x=>x.fs.length);
+    b.innerHTML=`<h3>Risultati per «${esc(SETQ)}»</h3><p class="sd">${hits.reduce((a,x)=>a+x.fs.length,0)} impostazioni trovate.</p>`+(hits.map(x=>`<div class="mut" style="margin:8px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em">${esc(x.g.title)}</div>`+setCard(x.fs)).join('')||'<div class="empty">Nessuna impostazione corrisponde.</div>');
+    setBarUpdate();return}
+  if(SETG==='tel'){
+    b.innerHTML=`<h3>📱 App telefono</h3><p class="sd">Installa QOA sul telefono e consulta eventi, blocchi e job anche fuori sede.</p><div class="scard"><div class="srow full"><div><div class="sl">Installazione guidata</div><div class="sh">Una pagina con i controlli (rete, password, HTTPS, certificato) e due QR code da inquadrare col telefono.</div></div><div class="sc" style="justify-content:flex-start"><a href="/m/setup" target="_blank"><button style="background:var(--acc);color:#fff">Apri la guida con i QR</button></a></div></div></div><p class="mut">Rete, password e HTTPS si impostano in «Accesso e rete». Le notifiche si regolano da ogni telefono (Impostazioni dell'app).</p>`;return}
+  if(SETG==='usr'){usrRender();return}
+  if(SETG==='pwd'){
+    b.innerHTML=`<h3>🔑 Password della dashboard</h3><p class="mut">Stato: <b>${SET.auth.password?'password impostata':'nessuna password (accesso libero da questo PC)'}</b>. Viene salvato solo l'hash.</p>
+     ${SET.auth.password?'<p>Password attuale<br><input type="password" id="pwCur" style="width:100%"></p>':''}
+     <p>Nuova password (min. 8 caratteri)<br><input type="password" id="pwNew" style="width:100%"></p><p>Ripeti<br><input type="password" id="pwNew2" style="width:100%"></p>
+     <p><button style="background:var(--acc);color:#fff" onclick="pwSave()">${SET.auth.password?'Cambia password':'Imposta password'}</button>
+     ${SET.auth.password?' <button style="color:var(--crit)" onclick="pwRemove()">Rimuovi password</button>':''}</p><div id="pwMsg"></div>`;return}
+  if(SETG==='svc'){
+    b.innerHTML=`<h3>🛠 Servizio e info</h3><table><tr><td>Versione</td><td><b>${esc(SET.version)}</b></td></tr><tr><td>Cartella in esecuzione</td><td class="mono">${esc(SET.root)}</td></tr>
+     <tr><td>File di configurazione</td><td class="mono">${esc(SET.config_path)}</td></tr><tr><td>Avviato dal servizio</td><td>${SET.supervised?'sì (può riavviarsi da qui)':'no (riavvio manuale)'}</td></tr></table>
+     <p><button onclick="testSql()">🔌 Prova connessione SQL Server</button> <button onclick="testNotify()">📣 Invia avviso di prova (Teams/email)</button> <button onclick="testSlack()">💬 Invia prova a Slack</button> <button onclick="testPush()">🔔 Notifica push di prova</button></p>
+     <p><button onclick="restartMon()" style="color:var(--crit)">↻ Riavvia il monitor</button></p><div id="svcMsg"></div><div id="updBox" style="margin-top:14px"></div>
+     <p class="mut">Tutto questo si gestisce anche da riga di comando con <code>python manage.py</code> (stesso file di configurazione).</p>`;updRender();return}
+  const g=SET.groups.find(x=>x.id===SETG);
+  b.innerHTML=`<h3>${esc(g.title)}</h3><p class="sd">${g.fields.length} impostazioni${g.fields.some(f=>f.restart)?' · quelle con «riavvio» si applicano dopo il riavvio':''}.</p>`+setCard(g.fields)+(SETG==='history'?'<div id="histBox" style="margin-top:14px"></div>':'');
+  if(SETG==='history')histRender();setBarUpdate();
+}
+function setChanged(k,el,clear){
+  const f=SET.groups.flatMap(g=>g.fields).find(x=>x.key===k);
+  SETDIRTY[k]=clear?{clear:el.checked}:(f.type==='bool'?el.checked:el.value);
+  const row=$('r_'+k);if(row)row.classList.add('mod');
+  setBarUpdate();renderSetNavDots();
+}
+function renderSetNavDots(){document.querySelectorAll('#setNav .si').forEach(el=>{const m=/SETG='([^']+)'/.exec(el.getAttribute('onclick')||'');if(!m)return;const d=setGroupDirty(m[1]),has=el.querySelector('.dot');if(d&&!has){const s=document.createElement('span');s.className='dot';el.appendChild(s)}else if(!d&&has)has.remove()})}
+async function setSave(){
+  const r=await fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(SETDIRTY)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('setMsg').innerHTML=`<span style="color:var(--crit)">${esc(j.detail||'Errore')}</span>`;return}
+  SETDIRTY={};SET=await get('/api/settings');renderSetNav();renderSet();
+  $('setMsg').innerHTML=j.changed.length?`✔ Salvato (${j.changed.length}).`+(j.restart_required.length?` <b>Per applicare: ${j.restart_required.join(', ')} serve il riavvio</b> (⚙ → Servizio e info).`:' Applicato subito.'):'Nessuna modifica.';
+  loadSlow();refresh();
+}
+async function pwSave(){
+  const n=$('pwNew').value;if(n!==$('pwNew2').value){$('pwMsg').innerHTML='<span style="color:var(--crit)">Le due password non coincidono.</span>';return}
+  const r=await fetch('/api/settings/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:$('pwCur')?$('pwCur').value:'',new:n})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('pwMsg').innerHTML=`<span style="color:var(--crit)">${esc(j.detail||'Errore')}</span>`;return}
+  SET=await get('/api/settings');renderSet();$('pwMsg').textContent='✔ Password salvata.';
+}
+async function pwRemove(){
+  if(!confirm('Rimuovere la password? La dashboard sarà accessibile senza login da questo PC.'))return;
+  const r=await fetch('/api/settings/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:$('pwCur').value,remove:true})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('pwMsg').innerHTML=`<span style="color:var(--crit)">${esc(j.detail||'Errore')}</span>`;return}
+  SET=await get('/api/settings');renderSet();$('pwMsg').textContent='Password rimossa.';
+}
+async function svcCall(url,label){$('svcMsg').textContent=label+'…';
+  const r=await fetch(url,{method:'POST'});const j=await r.json().catch(()=>({detail:'errore'}));
+  $('svcMsg').innerHTML=`<span style="color:${j.ok===false||!r.ok?'var(--crit)':'var(--ok,#3fb27f)'}">${esc(j.detail||JSON.stringify(j.result||j))}</span>`;return j}
+const testSql=()=>svcCall('/api/settings/test-sql','Provo la connessione');
+const testNotify=()=>svcCall('/api/notify/test','Invio');
+const testSlack=()=>svcCall('/api/notify/slack/test','Invio Slack');
+async function restartMon(){const j=await svcCall('/api/settings/restart','Riavvio');if(j.ok)setTimeout(function w(){fetch('/api/health').then(r=>r.ok?location.reload():setTimeout(w,2000)).catch(()=>setTimeout(w,2000))},3500)}
+async function loadSsas(){
+  try{
+    const m=await get('/api/ssas');if(!m.servers||!m.servers.length){$('ssasCard').style.display='none';return}
+    $('ssasCard').style.display='';
+    $('ssas').innerHTML=m.servers.map(s=>`<h2 style="margin-top:8px">${esc(s.name)} ${s.ok?'<span class="pill ok">ok</span>':'<span class="pill bad">non raggiungibile</span>'}</h2>`+
+      (s.error?`<div class="mut">${esc(s.error)}</div>`:`<b>Comandi in corso</b>`+((s.commands||[]).length?'<table><tr><th>sessione</th><th>durata</th><th>CPU</th><th>comando</th></tr>'+s.commands.map(c=>`<tr><td>${esc(c.SESSION_SPID)}</td><td>${fmtD(c.COMMAND_ELAPSED_TIME_MS)}</td><td>${fmtD(c.COMMAND_CPU_TIME_MS)}</td><td class="mono">${esc((c.COMMAND_TEXT||'').slice(0,140))}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuno</div>')+
+      `<b>Sessioni</b> <span class="mut">${(s.sessions||[]).length}</span>`+((s.jobs||[]).length?'<b>Job di processing</b><table>'+s.jobs.map(j=>`<tr><td>${esc(j.JOB_DESCRIPTION||'')}</td><td>${esc(j.JOB_START_TIME||'')}</td></tr>`).join('')+'</table>':'')+
+      ((s.warnings||[]).length?`<div class="mut">${esc(s.warnings.join(' · '))}</div>`:''))).join('');
+  }catch(e){}
+}
+async function loadMaint(){
+  try{
+    const m=await get('/api/maintenance');
+    if(!m.ts){$('maint').innerHTML='<div class="empty">Primo controllo in arrivo (alcuni minuti dall\'avvio, poi ogni 6 ore)…</div>';return}
+    const old=d=>d?Math.floor((Date.now()-new Date(d.replace(' ','T')))/86400000)+' g fa':'<span class="pill bad">mai</span>';
+    $('maint').innerHTML=`<div class="mut">Controllo del ${fmtDT(m.ts)}</div><b>Backup</b><table><tr><th>DB</th><th>recovery</th><th>ultimo full</th><th>ultimo log</th><th>Query Store</th></tr>`+
+      (m.databases||[]).map(d=>`<tr><td>${esc(d.db)}</td><td>${esc(d.recovery)}</td><td>${old(d.last_full)}</td><td>${d.recovery==='FULL'?old(d.last_log):'–'}</td><td>${d.query_store?'✔':'–'}</td></tr>`).join('')+`</table>
+      <b>Statistiche obsolete</b>`+((m.stale_stats||[]).length?'<table><tr><th>tabella</th><th>righe</th><th>modifiche</th><th>agg.</th></tr>'+m.stale_stats.slice(0,8).map(x=>`<tr><td>${esc(x.db)}.${esc(x.tbl)}</td><td>${fmtN(x.rows)}</td><td>${fmtN(x.mods)}</td><td>${esc(x.last_updated||'mai')}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna ✔</div>')+
+      `<b>Indici mancanti (dal server, da valutare)</b>`+((m.missing_indexes||[]).length?'<table><tr><th>tabella</th><th>colonne</th><th>impatto</th><th>usi</th></tr>'+m.missing_indexes.slice(0,6).map(x=>`<tr><td>${esc(x.tbl)}</td><td class="mono">${esc(x.equality_columns||x.inequality_columns||'')}</td><td>${(x.impact_pct||0).toFixed(0)}%</td><td>${fmtN(x.uses)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuno</div>')+
+      (Object.keys(m.errors||{}).length?`<div class="mut">Non verificabile: ${esc(Object.keys(m.errors).join(', '))} (permessi?)</div>`:'');
+  }catch(e){}
+}
+async function loadSeries(){
+  const m=+$('range').value;
+  try{
+    const span=(SR[1]-SR[0])/60;
+    const [w,r,c]=await Promise.all([get('/api/series/waits?'+Q()+'&top=5'),get('/api/series/resources?'+Q()),
+      $('cmp').checked&&span<=1440?get('/api/metrics/compare?'+Q()):Promise.resolve(null)]);
+    CMP=c; $('cmpHint').textContent=c?(c.days_available?'dati di '+c.days_available+' giorno/i precedente/i':'non ci sono ancora dati dei giorni precedenti'):($('cmp').checked&&span>1440?'confronto disponibile fino a 24 h':'');
+    line('cWaitT',w.ts,Object.entries(w.series).map(([k,v],i)=>({label:k,data:v,borderColor:PAL[i%6],backgroundColor:PAL[i%6]+'55',fill:true,borderWidth:1})),{stacked:true});
+    line('cDisk',r.ts,[{label:'lettura MB/s',data:r.mb_r,borderColor:'#4f9cf9'},{label:'scrittura MB/s',data:r.mb_w,borderColor:'#3fb27f'},
+                       {label:'latenza scrittura ms',data:r.lat_w,borderColor:'#e5534b',yAxisID:'y1',borderDash:[4,3]}],{y1:true});
+    line('cLog',r.ts,[{label:'% log usato',data:r.log_pct,borderColor:'#e0a526',backgroundColor:'#e0a52622',fill:true}],{ymax:100});
+    line('cTemp',r.ts,[{label:'tempdb MB',data:r.tempdb_mb,borderColor:'#9b7cf6',backgroundColor:'#9b7cf622',fill:true}]);
+    line('cTx',r.ts,[{label:'min',data:r.open_tx_min,borderColor:'#e5534b',stepped:true}]);
+    await loadBand();
+    Object.values(charts).forEach(ch=>{if(ch.$time)ch.draw()});
+    refresh();
+  }catch(e){}
+}
+function nodeHtml(n,head){
+  const who=n.job_name||n.program_name||n.login_name||'';
+  return `<div class="n ${head?'h':''}"><b>sid ${n.session_id}</b> <span class="mut">${esc(n.status)} · ${esc(n.command||'')} · ${esc(who)} · ${esc(n.db||'')}</span>
+    ${n.wait_type?`<br><span class="pill">${esc(n.wait_type)} ${fmtD(n.wait_time_ms)}</span> <span class="mut">${esc(n.wait_resource||'')}</span>`:''}
+    ${n.idle_blocker?`<br><span class="pill bad">idle con ${n.open_transaction_count} transazioni aperte</span>`:''}
+    <div class="mono mut">${esc((n.stmt||'').slice(0,220))}</div>
+    <button onclick="sessionDetail(${n.session_id})">analizza</button> ${killBtn(n.session_id)}${n.children.map(c=>nodeHtml(c,false)).join('')}</div>`;
+}
+function renderChains(ch){
+  $('chains').innerHTML=ch.length?ch.map(c=>`<div class="tree">${nodeHtml(c.head,true)}
+    <div class="mut" style="margin:0 0 8px 10px">${c.blocked_count} bloccate · attesa max ${fmtD(c.max_wait_ms)}</div></div>`).join(''):'<div class="empty">Nessun blocco in corso ✔</div>';
+}
+function killBtn(sid){
+  const off=!ALLOW_KILL||REPLAY;
+  return `<button class="killbtn" style="color:var(--crit)" ${off?'disabled':''} title="${REPLAY?'Non disponibile durante il replay':ALLOW_KILL?'Termina la sessione (richiede conferma)':'Disabilitato: imposta allow_kill=true in config.json'}" onclick="killStart(${sid})">⛔ kill</button>`;
+}
+async function killStart(sid){
+  const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()};
+  $('dlgBody').innerHTML='<p>Verifica sessione '+sid+'…</p>';dlg.showModal();
+  const r=await post('/api/kill/request',{session_id:sid,reason:'Richiesto dalla dashboard'});
+  if(!r.ok){
+    const big=r.log_mb?`<p><button style="color:var(--crit)" onclick="killForce(${sid})">Forza comunque</button></p>`:'';
+    $('dlgBody').innerHTML=`<h3>⛔ Kill sessione ${sid} non eseguibile</h3><p>${esc(r.reason||r.error)}</p>${big}`;return}
+  const t=r.target;
+  window._killTok=r.token;
+  $('dlgBody').innerHTML=`<h3>⛔ Terminare la sessione ${sid}?</h3>
+   <table><tr><td>Utente</td><td><b>${esc(t.login_name)}</b> @ ${esc(t.host_name)}</td></tr>
+   <tr><td>Programma</td><td>${esc(t.job_name||t.program_name||'')}</td></tr><tr><td>Database</td><td>${esc(t.db||'')}</td></tr>
+   <tr><td>Stato / comando</td><td>${esc(t.status)} ${esc(t.command||'')}</td></tr>
+   <tr><td>Impatto</td><td>${esc(r.impact)}</td></tr><tr><td>Rollback</td><td>${esc(r.rollback_estimate)}</td></tr></table>
+   <p class="mut">La conferma scade tra ${r.expires_in_sec}s. L'azione viene registrata nell'audit.</p>
+   <p><button style="color:var(--crit)" id="killGo" onclick="killConfirm(${sid})">Conferma KILL ${sid}</button></p>`;
+}
+async function killForce(sid){
+  const r=await (await fetch('/api/kill/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,reason:'Richiesto dalla dashboard (forzato)',force:true})})).json();
+  if(!r.ok){$('dlgBody').innerHTML='<p>'+esc(r.reason||r.error)+'</p>';return}
+  window._killTok=r.token;$('dlgBody').innerHTML=`<h3>⛔ Forza KILL ${sid}</h3><p>${esc(r.rollback_estimate)}</p><p><button style="color:var(--crit)" onclick="killConfirm(${sid})">Conferma KILL ${sid}</button></p>`;
+}
+async function killConfirm(sid){
+  $('killGo')&&($('killGo').disabled=true);
+  const r=await (await fetch('/api/kill/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:window._killTok})})).json();
+  $('dlgBody').innerHTML=r.ok?`<h3>✔ Sessione ${sid} terminata</h3><p class="mut">${esc(r.note||'')}</p>`:`<h3>Kill non eseguito</h3><p>${esc(r.reason||r.error)}</p>`;
+  setTimeout(()=>{typeof refresh==='function'&&refresh()},1500);
+}
+const RCOLS=[['session_id','sid'],['login_name','utente'],['status','stato'],['command','cmd'],['total_elapsed_time','durata'],['cpu_time','CPU s'],
+  ['logical_reads','logical reads'],['wait_time','wait'],['blocking_session_id','blocca'],['db','db'],['job_name','job / programma'],['stmt','statement']];
+function sortReq(k){SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:-1};renderReqs()}
+function renderReqs(rs){
+  if(rs)LASTREQS=rs; rs=[...LASTREQS];
+  const q=($('rq').value||'').toLowerCase().trim();
+  if(q)rs=rs.filter(r=>[r.session_id,r.login_name,r.host_name,r.program_name,r.job_name,r.db,r.obj,r.command,r.stmt,r.wait_type].join(' ').toLowerCase().includes(q));
+  const v=r=>SORT.k==='job_name'?(r.job_name||r.obj||r.program_name||''):r[SORT.k];
+  rs.sort((a,b)=>{const x=v(a),y=v(b);return (x==null?-1:y==null?1:x>y?1:x<y?-1:0)*SORT.d});
+  const blockers=new Set(LASTREQS.map(r=>r.blocking_session_id).filter(x=>x>0));
+  $('reqTitle').textContent=REPLAY?'Richieste attive (replay)':'Richieste attive'+(rs.length!==LASTREQS.length?` (${rs.length}/${LASTREQS.length})`:'');
+  $('reqs').innerHTML=rs.length?`<table><tr>`+RCOLS.map(([k,l])=>`<th class="sortable" onclick="sortReq('${k}')">${l}${SORT.k===k?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')+`<th></th></tr>`+
+   rs.map(r=>`<tr class="${r.blocking_session_id>0?'blocked':blockers.has(r.session_id)?'head':''}"><td>${r.session_id}</td><td title="${esc(r.login_name||'')} @ ${esc(r.host_name||'')}">${esc(r.login_name||'')}<div class="mut">${esc(r.host_name||'')}</div></td><td>${esc(r.status)}</td><td>${esc(r.command)}</td>
+   <td>${fmtD(r.total_elapsed_time)}</td><td>${fmtN((r.cpu_time||0)/1000)}</td><td>${fmtN(r.logical_reads)}</td><td>${esc(r.wait_type||'')} ${r.wait_time?fmtD(r.wait_time):''}</td>
+   <td>${r.blocking_session_id>0?r.blocking_session_id:''}</td><td>${esc(r.db)}</td><td>${esc(r.job_name||r.obj||r.program_name)}</td>
+   <td class="mono">${esc((r.stmt||'').slice(0,140))}</td><td>${REPLAY?'':`<button onclick="sessionDetail(${r.session_id})">dettaglio</button> `}${killBtn(r.session_id)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna richiesta'+(q?' corrispondente al filtro':' attiva')+'</div>';
+}
+// ---- replay of a past moment
+async function setReplay(ts){
+  try{RPDATA=await get('/api/replay?ts='+ts)}catch(e){return}
+  REPLAY=RPDATA.ts;$('replayBar').style.display='flex';
+  const sl=$('rpSlider');sl.min=SR[0];sl.max=SR[1];sl.step=5;sl.value=REPLAY;
+  $('rpTime').textContent=fmtDT(REPLAY);refresh();
+}
+let _rpT=null;
+function slideReplay(v){clearTimeout(_rpT);$('rpTime').textContent=fmtDT(+v);_rpT=setTimeout(()=>setReplay(+v),150)}
+function stepReplay(d){if(REPLAY)setReplay(REPLAY+d)}
+function exitReplay(){REPLAY=null;RPDATA=null;$('replayBar').style.display='none';refresh()}
+// ---- selected period
+async function periodDlg(t0,t1){
+  if(t1-t0<5)return;
+  $('dlgBody').innerHTML='<p>Carico…</p>';dlg.showModal();
+  const d=await get('/api/requests/period?t0='+t0+'&t1='+t1), m=d.metrics||{};
+  const rows=d.requests.map(r=>`<tr><td>${r.session_id}</td><td>${esc(r.login_name||'')}<div class="mut">${esc(r.host_name||'')}</div></td><td>${esc(r.job_name||r.program_name||'')}</td><td>${esc(r.db||'')}</td>
+    <td>${fmtD(r.elapsed_ms)}</td><td>${fmtN((r.cpu_time||0)/1000)}</td><td>${fmtN(r.reads)}</td><td>${r.blocked_ticks?'<span class="pill bad">'+r.blocked_ticks+' campioni</span>':''}</td><td class="mut">${esc(r.waits||'')}</td><td class="mono">${esc((r.stmt||'').slice(0,110))}</td></tr>`).join('');
+  $('dlgBody').innerHTML=`<h3>Periodo ${fmtDT(t0)} → ${fmtDT(t1)}</h3>
+   <p class="mut">CPU media ${fmtN(m.cpu_avg)}% (max ${fmtN(m.cpu_max)}%) · batch/s medio ${fmtN(m.batch_avg)} · sessioni bloccate max ${fmtN(m.blocked_max)} · PLE min ${fmtN(m.ple_min)}</p>
+   <p><button onclick="dlg.close();setReplay(${(t0+t1)/2})">⏪ Rivedi il centro del periodo</button></p>
+   ${d.blocking.length?'<h4>Blocchi</h4><table>'+d.blocking.map(b=>`<tr><td>#${b.id}</td><td>sessione ${b.head_session} <span class="mut">${esc(b.head_program||b.head_login||'')}</span></td><td>${b.max_blocked} bloccate</td><td><button onclick="eventDetail(${b.id})">apri</button></td></tr>`).join('')+'</table>':''}
+   ${d.anomalies.length?'<h4>Anomalie</h4><table>'+d.anomalies.map(a=>`<tr><td>${fmtT(a.ts)}</td><td><span class="sev ${a.severity}"></span>${esc(a.kind)}</td><td>${esc(a.message)}</td></tr>`).join('')+'</table>':''}
+   <h4>Richieste nel periodo (${d.requests.length})</h4>${rows?`<div class="scroll"><table><tr><th>sid</th><th>utente</th><th>job / programma</th><th>db</th><th>durata</th><th>CPU s</th><th>letture</th><th>bloccata</th><th>wait</th><th>statement</th></tr>${rows}</table></div>`:'<div class="empty">Nessuna richiesta registrata.</div>'}`;
+}
+function renderJobs(js){}
+async function loadAnom(){
+  const a=await get('/api/anomalies?minutes='+$('range').value);
+  MARKS.anoms=a.filter(x=>x.severity!=='info').map(x=>({t:x.ts,sev:x.severity,text:x.message||x.kind,kind:x.kind}));
+  $('anoms').innerHTML=a.length?'<table><tr><th>quando</th><th>tipo</th><th>messaggio</th><th></th></tr>'+a.map(x=>`<tr style="${x.acknowledged?'opacity:.45':''}">
+   <td>${new Date(x.ts*1000).toLocaleString('it-IT')}</td><td><span class="sev ${x.severity}"></span>${esc(x.kind)}</td><td>${esc(x.message)}${x.analysis?`<div class="mono mut" style="margin-top:4px">🧠 ${esc(x.analysis)}</div>`:''}</td>
+   <td>${x.blocking_event_id?`<button onclick="eventDetail(${x.blocking_event_id})">evento</button> `:''}
+   ${x.analysis?'':`<button onclick="analyze('${x.blocking_event_id?'blocking':'anomaly'}',${x.blocking_event_id||x.id})">🧠 analizza</button>`}
+   <button onclick="copyPrompt(${x.id},'${x.kind}',${x.blocking_event_id||0})">copia prompt</button>
+   <button onclick="silenceDlg('${x.kind}','${esc((x.details&&(x.details.job||x.details.head_program||x.details.db))||'').replace(/'/g,'')}')">🔕</button>
+   ${x.acknowledged?'':`<button onclick="ack(${x.id})">ok</button>`}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna anomalia nel periodo</div>';
+  const h=await get('/api/blocking?minutes='+$('range').value);
+  MARKS.blocks=h.map(x=>({t0:x.first_seen,t1:x.resolved_at||x.last_seen}));
+  Object.values(charts).forEach(c=>{if(c.$time)c.draw()});
+  $('hist').innerHTML=h.length?'<table><tr><th>#</th><th>inizio</th><th>durata</th><th>head</th><th>bloccate</th><th>ricorrenze</th><th>diagnosi</th><th></th></tr>'+h.map(x=>`<tr><td>${x.id}</td><td>${new Date(x.first_seen*1000).toLocaleTimeString('it-IT')}</td>
+   <td>${fmtD(((x.resolved_at||x.last_seen)-x.first_seen)*1000)}${x.resolved_at?'':' ⏳'}</td><td>${x.head_session} <span class="mut">${esc(x.head_program||x.head_login)}</span></td><td>${x.max_blocked}</td>
+   <td>${x.seen_before?`<span class="pill">già visto ${x.seen_before}×</span>`:'<span class="mut">nuovo</span>'}</td>
+   <td>${x.has_analysis?`<span class="pill ok" title="${esc(x.root_cause||'')}">✔ Claude</span>`:'<span class="mut">–</span>'}</td>
+   <td><button onclick="eventDetail(${x.id})">apri</button></td></tr>`).join('')+'</table>':'<div class="empty">Nessun blocco registrato</div>';
+}
+async function ack(id){await fetch('/api/anomalies/'+id+'/ack',{method:'POST'});loadAnom()}
+function copyPrompt(id,kind,ev){
+  const t=ev?`Analizza il blocco #${ev} con il tool analyze_blocking_event del server MCP "query-optimizer": identifica la causa radice, la sessione head blocker, e proponi una soluzione.`
+            :`Analizza l'anomalia #${id} (${kind}) con i tool del server MCP "query-optimizer" (get_anomaly, get_live_snapshot, get_metrics_history) e spiegami cosa sta succedendo.`;
+  navigator.clipboard.writeText(t).then(()=>alert('Prompt copiato: incollalo in Claude'));
+}
+async function eventDetail(id){
+  const [e,sim]=await Promise.all([get('/api/blocking/'+id),get('/api/blocking/'+id+'/similar')]);
+  const ch=e.worst_chain;
+  const diag=e.analysis?`<div class="card" style="margin:10px 0"><h2>🧠 Diagnosi Claude <span class="mut">${new Date(e.analyzed_at*1000).toLocaleString('it-IT')} · ${esc(e.analysis_source||'')}</span></h2>
+     ${e.root_cause?`<p><b>Causa:</b> ${esc(e.root_cause)}</p>`:''}${e.resolution?`<p><b>Soluzione:</b> ${esc(e.resolution)}</p>`:''}
+     <div class="mono">${esc(e.analysis)}</div>${actionsHtml(e.actions)}</div>`:'<p class="mut">Nessuna diagnosi salvata. <button id="anaBtn" onclick="analyze(\'blocking\','+e.id+')">🧠 Analizza con Claude</button> <span id="anaMsg"></span></p>';
+  const similar=sim.length?`<h4>Episodi simili (${sim.length})</h4><table><tr><th>#</th><th>quando</th><th>durata</th><th>causa</th><th>soluzione</th></tr>`+
+     sim.map(x=>`<tr><td>${x.id}</td><td>${new Date(x.first_seen*1000).toLocaleString('it-IT')}</td><td>${fmtD(((x.resolved_at||x.first_seen)-x.first_seen)*1000)}</td><td>${esc(x.root_cause||'')}</td><td>${esc(x.resolution||'')}</td></tr>`).join('')+'</table>':'';
+  $('dlgBody').innerHTML=`<h3>Blocco #${e.id}</h3><p class="mut">Dal ${new Date(e.first_seen*1000).toLocaleString('it-IT')} · ${e.resolved_at?'risolto':'ancora attivo'} · attesa max ${fmtD(e.max_wait_ms)} · ${e.max_blocked} sessioni bloccate</p>
+   <p class="mut mono">${esc(e.signature||'')}</p>${diag}
+   <div class="tree">${nodeHtml(ch.head,true)}</div>${similar}
+   <p><button onclick="navigator.clipboard.writeText('/diagnose_blocking ${e.id}')">copia comando per Claude</button> <button onclick="location='/api/export/incident/${e.id}'">📄 Esporta incidente (.md)</button> <button onclick="dlg.close();setReplay(${e.first_seen+30})">⏪ Rivedi il momento</button></p>`;
+  dlg.showModal();
+}
+async function sessionDetail(sid){
+  let d;try{d=await get('/api/session/'+sid)}catch(e){$('dlgBody').innerHTML='<p>Dettaglio live non disponibile ('+esc(e.message)+')</p>';dlg.showModal();return}
+  const tbl=rows=>rows&&rows.length?'<div class="scroll"><table><tr>'+Object.keys(rows[0]).map(k=>`<th>${esc(k)}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+Object.values(r).map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')+'</table></div>':'<div class="empty">–</div>';
+  $('dlgBody').innerHTML=`<h3>Sessione ${sid}</h3>${tbl(d.session)}<h4>Richiesta</h4>${tbl(d.request)}<h4>Input buffer</h4><div class="mono">${esc((d.input_buffer[0]||{}).event_info||'')}</div><h4>Lock</h4>${tbl(d.locks)}`;
+  dlg.showModal();
+}
+async function loadSlow(){
+  const m=+$('range').value;
+  try{
+    get('/api/analyzer').then(renderClaude).catch(()=>{});
+    const [j,res,io,dl,tq]=await Promise.all([get('/api/jobs'),get('/api/resources'),get('/api/io?minutes='+m),get('/api/deadlocks'),get('/api/top-queries/window?minutes='+Math.max(m,15)+'&order='+$('qorder').value)]);
+    $('jobs').innerHTML=j.running.length?'<table><tr><th>Job</th><th>In corso da</th><th>Mediana</th><th>p90</th><th>×mediana</th></tr>'+j.running.map(r=>{
+      const cls=r.ratio_vs_median>=2?'crit':r.ratio_vs_median>=1.3?'warn':'';
+      return `<tr><td><a href="#" onclick='openJobAnalysis(${JSON.stringify(r.job).replace(/'/g,"&#39;")});return false' title="Apri nell'Analisi job">${esc(r.job)}</a></td><td>${fmtD(r.elapsed_s*1000)}</td><td>${r.median_s?fmtD(r.median_s*1000):'–'}</td><td>${r.p90_s?fmtD(r.p90_s*1000):'–'}</td>
+      <td>${r.ratio_vs_median?`<span class="pill ${cls=='crit'?'bad':cls=='warn'?'demo':'ok'}">${r.ratio_vs_median.toFixed(1)}×</span>`:'–'}</td></tr>`}).join('')+'</table>':'<div class="empty">Nessun job in esecuzione</div>';
+    $('fails').innerHTML=j.failures.length?'<table><tr><th>Job</th><th>Avvio</th></tr>'+j.failures.slice(0,6).map(f=>`<tr><td>${esc(f.job)}</td><td>${esc(f.run_start)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessun fallimento ✔</div>';
+    $('resAge').textContent=res.ts?'agg. '+fmtT(res.ts):'';
+    const bar=(p)=>`<div style="background:#26303b;border-radius:4px;height:8px;width:120px;display:inline-block;vertical-align:middle"><div style="width:${Math.min(p,100)}%;height:8px;border-radius:4px;background:${p>=95?'#e5534b':p>=85?'#e0a526':'#3fb27f'}"></div></div>`;
+    const reuse=Object.fromEntries((res.log_reuse||[]).map(x=>[x.db,x.wait]));
+    $('res').innerHTML=res.ts?`<b>Log transazioni (top)</b><table>`+(res.log_pct||[]).sort((a,b)=>b.pct_log_used-a.pct_log_used).slice(0,5).map(x=>`<tr><td>${esc(x.db)}</td><td>${bar(x.pct_log_used)} ${x.pct_log_used}%</td><td class="mut">${esc(reuse[x.db]||'')}</td></tr>`).join('')+`</table>
+      <b>tempdb per sessione</b>`+((res.tempdb||[]).length?'<table>'+res.tempdb.slice(0,4).map(t=>`<tr><td>sid ${t.session_id}</td><td>${fmtN(t.tempdb_mb)} MB</td></tr>`).join('')+'</table>':'<div class="empty">–</div>')+
+      `<b>Transazioni aperte</b>`+((res.open_tx||[]).length?'<table>'+res.open_tx.slice(0,4).map(t=>`<tr><td>sid ${t.session_id}</td><td>${esc(t.status)}</td><td>${fmtD(t.age_s*1000)}</td><td class="mut">${esc(t.program_name||t.login_name)}</td></tr>`).join('')+'</table>':'<div class="empty">–</div>')+
+      `<b>Memory grant in attesa:</b> ${(res.mem_grants||[]).length} · <b>Version store:</b> ${fmtN(res.version_store_mb)} MB`:'<div class="empty">In attesa del primo campione…</div>';
+    $('io').innerHTML=io.length?'<table><tr><th>DB</th><th>lettura ms</th><th>scrittura ms</th><th>picco scr. ms</th><th>I/O</th></tr>'+io.slice(0,8).map(x=>`<tr><td>${esc(x.db)}</td><td>${x.avg_read_ms.toFixed(1)}</td>
+      <td><span class="${x.avg_write_ms>=100?'pill bad':''}">${x.avg_write_ms.toFixed(1)}</span></td><td>${x.peak_interval_write_ms.toFixed(0)}</td><td class="mut">${fmtN(x.reads+x.writes)}</td></tr>`).join('')+'</table>':'<div class="empty">Dati I/O in raccolta…</div>';
+    const fl=(res.io_files||[]).filter(f=>f.writes>=100).slice(0,6);
+    if(fl.length)$('io').innerHTML+='<b>Per file (ultimo intervallo)</b><table><tr><th>file</th><th>tipo</th><th>scritture</th><th>ms/scr.</th><th>KB/scr.</th></tr>'+fl.map(f=>`<tr><td>${esc(f.db)}.${esc(f.file)} <span class="mut">${esc(f.drive||'')}</span></td><td>${esc(f.ftype||'')}</td><td>${fmtN(f.writes)}</td><td><span class="${f.avg_write_ms>=100?'pill bad':''}">${f.avg_write_ms.toFixed(0)}</span></td><td>${f.avg_write_kb.toFixed(0)}</td></tr>`).join('')+'</table><div class="mut">Log lento = problema vero; file dati lento a raffiche = di solito checkpoint.</div>';
+    $('dl').innerHTML=dl.length?'<table>'+dl.map(d=>`<tr><td>${esc(d.ts)}</td><td class="mono">${esc((d.summary||'').slice(0,200))}</td></tr>`).join('')+'</table>':'<div class="empty">Nessun deadlock ✔</div>';
+    $('topq').innerHTML=tq.length?'<table><tr><th>oggetto</th><th>esec.</th><th>CPU s</th><th>letture</th><th>statement</th></tr>'+tq.map(q=>`<tr><td>${esc(q.obj||q.db)}</td><td>${fmtN(q.executions)}</td><td>${fmtN(q.cpu_ms/1000)}</td><td>${fmtN(q.logical_reads)}</td><td class="mono">${esc((q.stmt||'').slice(0,120))}</td></tr>`).join('')+'</table>':'<div class="empty">Servono almeno 2 campioni (ogni 5 min)</div>';
+  }catch(e){}
+}
+$('qorder').onchange=loadSlow;
+async function loadGantt(){
+  const M=Math.max(+$('range').value,60), R1=ZOOM?ZOOM[1]:(SNOW||Date.now()/1000), R0=ZOOM?ZOOM[0]:R1-M*60;
+  try{
+    const tl=await get('/api/jobs/timeline?'+(ZOOM?Q():'minutes='+M));
+    if(!tl.length){$('gantt').innerHTML='<div class="empty">Nessun job registrato nell\'intervallo</div>';return}
+    const byJob={};tl.forEach(t=>(byJob[t.job]=byJob[t.job]||[]).push(t));
+    const pos=t=>Math.min(100,Math.max(0,(t-R0)/(R1-R0)*100));
+    const ev=[];tl.forEach(t=>{ev.push([Math.max(t.start,R0),1],[t.end,-1])});ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    let cur=0,st=null;const over=[];ev.forEach(([t,d])=>{const was=cur;cur+=d;if(was<2&&cur>=2)st=t;if(was>=2&&cur<2&&st!=null){over.push([st,t]);st=null}});
+    const ov=over.filter(o=>o[1]-o[0]>30).map(o=>`<div class="overlap" style="left:${pos(o[0])}%;width:${Math.max(.3,pos(o[1])-pos(o[0]))}%" title="più job in parallelo"></div>`).join('');
+    $('gantt').innerHTML='<div class="gantt">'+Object.entries(byJob).map(([j,ts])=>`<div class="glane"><div class="gl" title="${esc(j)}">${esc(j)}</div><div class="gb">${ov}`+
+      ts.map(t=>`<div class="bar ${t.slow?'slow':t.running?'run':''}${t.from_server?' srv':''}" style="left:${pos(t.start)}%;width:${Math.max(.3,pos(t.end)-pos(t.start))}%" title="${esc(j)} · ${t.from_server?'storico del server':'sid '+t.session_id} · ${t.failed?'FALLITO · ':''} ${fmtD(t.duration_s*1000)}${t.median_s?' (mediana '+fmtD(t.median_s*1000)+')':''}"></div>`).join('')+'</div></div>').join('')+
+      `<div class="glane"><div class="gl mut">${fmtT(R0)}</div><div class="gb mut" style="text-align:right">${fmtT(R1)}</div></div></div>`;
+  }catch(e){}
+}
+async function loadByUser(){
+  const m=Math.min(+$('range').value,1440);
+  try{
+    const u=await get('/api/by-user?minutes='+m+'&by='+$('bymode').value), tot=u.reduce((a,x)=>a+(x.cpu_ms||0),0)||1;
+    $('byuser').innerHTML=u.length?'<table><tr><th>chi</th><th>CPU</th><th>CPU s</th><th>letture</th><th>sessioni</th><th>attivo</th><th>campioni in attesa di lock</th><th>richiesta più lunga</th></tr>'+u.map(x=>`<tr><td>${esc(x.who)}<div class="mut">${esc(x.host||'')}</div></td>
+      <td style="width:130px"><span class="share" style="width:${Math.round((x.cpu_ms||0)/tot*120)}px"></span> ${Math.round((x.cpu_ms||0)/tot*100)}%</td><td>${fmtN((x.cpu_ms||0)/1000)}</td><td>${fmtN(x.reads)}</td><td>${x.sessions}</td>
+      <td>${fmtD(x.active_s*1000)}</td><td>${x.blocked_pct?x.blocked_pct+'%':''}</td><td>${fmtD(x.longest_ms)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessun dato</div>';
+  }catch(e){}
+}
+
+// ---------------- notifications panel ----------------
+let notifOpen=false, pushOn=false, lastNotified=+(localStorage.getItem('qoa_last_notified')||0), firstNotifLoad=true, hlId=null;
+const timeAgo=t=>{const s=Date.now()/1000-t;return s<90?'adesso':s<3600?Math.round(s/60)+' min fa':s<86400?Math.round(s/3600)+' h fa':new Date(t*1000).toLocaleDateString('it-IT')};
+function toggleNotif(){notifOpen=!notifOpen;$('notif').classList.toggle('open',notifOpen);if(notifOpen)loadNotifs()}
+async function loadNotifs(){
+  try{
+    const sev=$('nsev').value;
+    const n=await get('/api/notifications?min_severity='+sev);
+    const b=$('badge');b.style.display=n.unread?'':'none';b.textContent=n.unread>99?'99+':n.unread;
+    document.title=(n.unread?'('+n.unread+') ':'')+'Query Optimizer & Analyzer';
+    localNotify(n.items);
+    if(notifOpen){renderNotifs(n.items);loadSilences();loadPhoneEvents()}
+  }catch(e){}
+}
+async function loadPhoneEvents(){
+  try{
+    const m=await get('/api/mobile/events?minutes=10080&limit=50');
+    $('mlistBox').style.display=m.length?'':'none';
+    $('mlist').innerHTML=m.map(i=>`<div class="nitem read ${esc(i.severity)}"><div class="t"><span class="sev ${esc(i.severity)}"></span>${esc(i.title)} <span class="mut" style="font-weight:400">· ${timeAgo(i.ts)} · ${esc(i.device_name)}</span></div>
+      <div class="w">${esc(i.what)}</div>${i.received-i.ts>600?`<div class="h">Registrato sul telefono ${timeAgo(i.ts)}, sincronizzato ${timeAgo(i.received)}.</div>`:''}</div>`).join('');
+  }catch(e){}
+}
+function renderNotifs(items){
+  $('nlist').innerHTML=items.length?items.map(i=>{
+    const asking=i.analysis_state==='queued'||i.analysis_state==='running';
+    return `<div class="nitem ${i.read?'read':'unread'} ${i.severity} ${hlId===i.id?'hl':''}" id="n${i.id}">
+      <div class="t"><span class="sev ${i.severity}"></span>${esc(i.title)} <span class="mut" style="font-weight:400">· ${timeAgo(i.ts)}</span></div>
+      <div class="w">${esc(i.what)}</div><div class="h">${esc(i.hint)}</div>
+      ${(i.suggestions||[]).length?`<div class="sg">💡 ${i.suggestions.map(esc).join('<br>💡 ')}</div>`:''}
+      ${i.analysis?`<div class="a">🧠 ${esc(i.analysis)}</div>`:''}${actionsHtml(i.actions)}
+      ${i.analysis_state==='error'?`<div class="h" style="color:var(--crit)">Claude: ${esc(i.analysis_error||'errore')}</div>`:''}
+      <div class="btns">
+        <button onclick="askClaude('${i.ask_kind}',${JSON.stringify(i.ask_id).replace(/"/g,'&quot;')})" ${asking?'disabled':''}>${asking?'⏳ Claude sta analizzando…':i.analysis?'🧠 Richiedi di nuovo':'🧠 Chiedi a Claude'}</button>
+        ${i.blocking_event_id?`<button onclick="eventDetail(${i.blocking_event_id})">Dettagli blocco</button>`:''}
+        <button onclick="copyPrompt(${i.id},'${i.kind}',${i.blocking_event_id||0})">Copia prompt</button>
+        <button onclick="silenceDlg('${i.kind}','${esc(i.silence_match||'').replace(/'/g,'')}')">🔕 Silenzia</button>
+        ${i.read?'':`<button onclick="markRead(${i.id})">Letto</button>`}</div></div>`}).join(''):'<div class="empty">Nessuna notifica ✔</div>';
+  if(hlId){const el=$('n'+hlId);if(el)el.scrollIntoView({block:'center'})}
+}
+function actionsHtml(acts){
+  if(!acts||!acts.length)return '';
+  return '<div class="sg">Azioni proposte da Claude (nessuna viene eseguita da sola):</div>'+acts.map((a,ix)=>{
+    const why=a.why?`<div class="mut">${esc(a.why)}</div>`:'';
+    if(a.type==='kill_session')return `<div class="act">⛔ <b>${esc(a.label)}</b> (sessione ${a.session_id})${why}<button class="killbtn" style="color:var(--crit)" ${(!ALLOW_KILL||REPLAY)?'disabled':''} onclick="killStart(${a.session_id})">Prepara kill (con conferma)</button></div>`;
+    if(a.type==='sql')return `<div class="act">🧾 <b>${esc(a.label)}</b>${why}<pre class="mono">${esc(a.sql)}</pre><button onclick="navigator.clipboard.writeText(${esc(JSON.stringify(a.sql)).replace(/'/g,'&#39;')});this.textContent='Copiato ✔'">Copia SQL</button> <span class="mut">da eseguire a mano in SSMS</span></div>`;
+    return `<div class="act">📝 <b>${esc(a.label)}</b>${why}</div>`}).join('');
+}
+async function setAuto(on){const st=await (await fetch('/api/auto_analyze?enabled='+on,{method:'POST'})).json();renderClaude(st)}
+function silenceDlg(kind,match){
+  $('dlgBody').innerHTML=`<h3>🔕 Silenzia avvisi</h3><p>Tipo: <b>${esc(kind)}</b>${match?` · solo se contiene <b>${esc(match)}</b>`:' · <b>tutti</b> gli avvisi di questo tipo'}</p>
+   <p>Per <select id="silH"><option value="1">1 ora</option><option value="8">8 ore</option><option value="24" selected>24 ore</option><option value="168">7 giorni</option></select>
+   <span class="mut">Gli eventi restano registrati ma senza notifiche (push, webhook) e senza contare come non letti.</span></p>
+   <p><button style="background:var(--acc);color:#fff" onclick="silenceGo('${kind}','${match.replace(/'/g,'')}')">Silenzia</button></p>`;
+  dlg.showModal();
+}
+async function silenceGo(kind,match){
+  await fetch('/api/silences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,match,hours:+$('silH').value})});
+  dlg.close();loadSilences();loadNotifs();loadAnom();loadHealth();
+}
+async function loadSilences(){
+  try{const l=await get('/api/silences');
+    $('slist').innerHTML=l.length?l.map(x=>`<div>${esc(x.kind)}${x.match?' · '+esc(x.match):''} <span class="mut">fino a ${fmtDT(x.until)}</span> <button onclick="unsilence(${x.id})">✕</button></div>`).join(''):'<div>Nessuno</div>'}catch(e){}
+}
+async function unsilence(id){await fetch('/api/silences/'+id,{method:'DELETE'});loadSilences()}
+async function askClaude(kind,id){
+  await analyze(kind,id);          // starts the job (see analyze) and polls the analyzer
+  loadNotifs();
+}
+async function markRead(id){await fetch('/api/anomalies/'+id+'/ack',{method:'POST'});loadNotifs();loadAnom()}
+async function readAll(){await fetch('/api/notifications/read_all',{method:'POST'});loadNotifs();loadAnom()}
+
+// ---------------- browser push / local notifications ----------------
+function localNotify(items){
+  const ids=items.filter(i=>!i.read).map(i=>i.id);
+  if(firstNotifLoad){firstNotifLoad=false;if(ids.length)lastNotified=Math.max(lastNotified,...ids);localStorage.setItem('qoa_last_notified',lastNotified);return}
+  const fresh=items.filter(i=>!i.read&&i.id>lastNotified&&i.severity==='critical');
+  if(ids.length)lastNotified=Math.max(lastNotified,...ids);
+  localStorage.setItem('qoa_last_notified',lastNotified);
+  if(pushOn||!('Notification' in window)||Notification.permission!=='granted')return;   // real push already covers it
+  for(const i of fresh.reverse()){const n=new Notification('⚠ '+i.title,{body:i.what,tag:'a'+i.id,requireInteraction:true});
+    n.onclick=()=>{window.focus();openNotif(i.id)}}
+}
+function openNotif(id){hlId=id;notifOpen=true;$('notif').classList.add('open');loadNotifs()}
+const b64=s=>{const p='='.repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+async function pushState(){
+  const btn=$('pushBtn');
+  if(!('Notification' in window)){return}
+  let sub=null;
+  if('serviceWorker' in navigator){try{const reg=await navigator.serviceWorker.getRegistration('/');sub=reg&&await reg.pushManager.getSubscription()}catch(e){}}
+  pushOn=!!sub&&Notification.permission==='granted';
+  btn.style.display=(Notification.permission==='granted'&&(pushOn||!window.isSecureContext))?'none':Notification.permission==='denied'?'none':'';
+}
+async function enablePush(){
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){alert('Notifiche non consentite dal browser (controlla le impostazioni del sito).');pushState();return}
+  try{
+    const st=await get('/api/push/status');
+    if(st.available&&'serviceWorker' in navigator){
+      const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});await navigator.serviceWorker.ready;
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(st.public_key)});
+      await fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)});
+      alert('Notifiche push attive: arriveranno anche con la scheda chiusa (finché il browser è aperto).');
+    }else alert('Notifiche attive solo a scheda aperta. '+(st.reason||''));
+  }catch(e){alert('Impossibile attivare le push: '+e.message+'\nRestano attive le notifiche a scheda aperta.')}
+  pushState();
+}
+async function testPush(){
+  const r=await (await fetch('/api/push/test',{method:'POST'})).json();
+  if(!r.sent&&Notification.permission==='granted')new Notification('✅ Test notifica',{body:'Notifica locale (nessuna iscrizione push attiva).'});
+  else if(!r.sent)alert('Abilita prima le notifiche con il pulsante in alto.');
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-notification'){const m=/notif=(\d+)/.exec(e.data.url||'');if(m)openNotif(+m[1])}});
+{const m=/notif=(\d+)/.exec(location.hash);if(m)setTimeout(()=>openNotif(+m[1]),600)}
+pushState();loadNotifs();setInterval(loadNotifs,5000);
+let pending=new Set();
+async function analyze(kind,id){
+  const r=await fetch(kind==='job'?`/api/jobanalysis/analyze?job=${encodeURIComponent(id)}`:`/api/analyze?kind=${kind}&id=${id}`,{method:'POST'});
+  if(!r.ok){const e=await r.json().catch(()=>({detail:r.status}));alert('Claude non disponibile: '+(e.detail||e.error));return}
+  pending.add(kind+':'+id);
+  const b=$('anaBtn'); if(b){b.disabled=true;b.textContent='⏳ Claude sta analizzando…'}
+  pollAnalyzer();
+}
+async function pollAnalyzer(){
+  try{
+    const st=await get('/api/analyzer'); renderClaude(st);
+    const done=[...pending].filter(k=>{const j=st.jobs.find(x=>x.key===k);return j&&(j.status==='done'||j.status==='error')});
+    for(const k of done){pending.delete(k);const j=st.jobs.find(x=>x.key===k);
+      if(j.status==='error'){const m=$('anaMsg');if(m)m.textContent='Errore: '+j.error;const b=$('anaBtn');if(b){b.disabled=false;b.textContent='🧠 Riprova'}}
+      else if(j.kind==='blocking'&&dlg.open){eventDetail(j.id)}}
+    if(done.length){loadAnom();loadNotifs()}
+  }catch(e){}
+  if(pending.size)setTimeout(pollAnalyzer,3000);
+}
+function renderClaude(st){
+  const el=$('cl');
+  if(!st.backend){el.textContent='Claude: non configurato';el.className='pill demo';el.title=st.detail;return}
+  const run=st.jobs.filter(j=>j.status==='running'||j.status==='queued').length;
+  if(st.mcp&&!st.mcp.ok){el.textContent='Claude: dati non raggiungibili';el.className='pill bad';el.title='Il server MCP non risponde: '+st.mcp.error+'. '+(st.mcp.hint||'')+(st.mcp.stderr?'\n'+st.mcp.stderr:'');return}
+  el.textContent='Claude: '+st.backend.toUpperCase()+(st.auto?' · auto':'')+(run?' · '+run+' in corso':'');
+  const ck=$('autoAn');if(ck){ck.checked=!!st.auto;$('autoHint').textContent=st.auto?`Attiva: max ${st.auto_per_hour} analisi/ora, solo job lenti, richieste lunghe e blocchi gravi.`:'Spenta: Claude viene chiamato solo con i tuoi bottoni.'}
+  el.className='pill ok';el.title=st.detail;
+}
+// ---- v5.5: baseline band, hover readout, health, shortcuts, share, expand
+function bandSets(metric){
+  const b=LAYERS.band&&BAND[metric];if(!b||!b.some(p=>p.hi!=null))return [];
+  return [{label:'fascia normale',pts:b.map(p=>({x:p.ts,y:p.hi})),borderWidth:0,backgroundColor:'#3fb27f26',fill:'+1',$band:true,tension:0,order:9},
+          {label:'',pts:b.map(p=>({x:p.ts,y:p.lo})),borderWidth:0,fill:false,$band:true,$hide:true,tension:0,order:9}];
+}
+async function loadBand(){
+  BAND={};if(!LAYERS.band||SR[1]-SR[0]>8*86400)return;
+  try{for(const m of ['cpu_sql','batch_per_sec','blocked_processes'])BAND[m]=await get(`/api/baselines/band?metric=${m}&t0=${SR[0].toFixed(0)}&t1=${SR[1].toFixed(0)}`)}catch(e){BAND={}}
+}
+function marksNear(t){
+  const tol=(SR[1]-SR[0])*0.012,out=[];
+  if(LAYERS.incidents)MARKS.incidents.filter(b=>t>=b.first_ts-tol&&t<=b.last_ts+tol).forEach(b=>out.push(`incidente #${b.id}: ${b.title}`));
+  if(LAYERS.notes)MARKS.notes.filter(n=>Math.abs(n.t-t)<=tol).forEach(n=>out.push(n.text));
+  if(LAYERS.anoms)MARKS.anoms.filter(n=>Math.abs(n.t-t)<=tol).forEach(n=>out.push(n.text||n.kind||'avviso'));
+  if(LAYERS.blocks&&MARKS.blocks.some(b=>t>=b.t0&&t<=b.t1))out.push('blocco in corso');
+  return out.slice(0,5);
+}
+function hoverBar(t){
+  const el=$('hoverBar');if(t==null){el.style.display='none';return}
+  const val=(id,i=0)=>{const ch=charts[id];if(!ch)return null;const ds=ch.data.datasets.filter(d=>!d.$band)[i];if(!ds)return null;
+    let best=null,bd=1e18;for(const p of ds.data){if(p.y==null)continue;const d=Math.abs(p.x-t);if(d<bd){bd=d;best=p.y}}return best};
+  const f=(l,v,u)=>v==null?'':`${l} <b>${fmtN(v)}${u}</b>`;
+  const parts=[f('CPU',val('cCpu'),'%'),f('batch',val('cBatch'),'/s'),f('bloccate',val('cBlk'),''),f('PLE',val('cPle'),' s'),f('mem',val('cMem'),' GB')].filter(Boolean);
+  const mk=marksNear(t);
+  el.innerHTML=`📍 <b>${fmtDT(t)}</b> · ${parts.join(' · ')}`+(mk.length?`<br><span class="m">${mk.map(esc).join(' · ')}</span>`:'');
+  el.style.display='block';
+}
+async function loadHealth(){
+  try{const h=await get('/api/health/summary');const el=$('health');HEALTH=h;
+    el.className='pill hl '+({ok:'okk',info:'okk',warn:'warn',crit:'crit'}[h.level]);
+    el.textContent=({ok:'🟢',info:'🟢',warn:'🟠',crit:'🔴'}[h.level])+' '+h.headline;el.title=h.items.map(i=>i.text).join('\n')||'Nessun problema rilevato'}catch(e){}
+  if(window.toolSwitchRefresh)window.toolSwitchRefresh();
+}
+let HEALTH=null;
+function healthDlg(){
+  const h=HEALTH;if(!h)return;
+  $('dlgTitle').textContent='Stato in breve';
+  const hid=h.hidden||[];
+  $('dlgBody').innerHTML=`<h3>${esc(h.headline)}</h3>`+(h.items.length?h.items.map((i,ix)=>`<div class="rec"><span class="tag ${i.level==='crit'?'bad':i.level==='warn'?'warn':''}">${i.level==='crit'?'grave':i.level==='warn'?'attenzione':'nota'}</span> ${esc(i.text)}
+    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${i.target!=='rt'?`<button onclick="dlg.close();showTab('${i.target}')">Apri</button>`:''}
+    <button onclick="healthSnooze(${ix},4)" title="Nasconde questa voce; ricompare se succede qualcosa di nuovo">🔕 4 h</button><button onclick="healthSnooze(${ix},24)">🔕 24 h</button><button onclick="healthSnooze(${ix},168)">🔕 7 giorni</button></div></div>`).join(''):'<p class="mut">Nessun incidente in corso, nessun job a rischio, nessun errore recente.</p>')
+    +(hid.length?`<p class="mut" style="margin-top:12px">${hid.length} voce/i nascoste (${hid.filter(x=>x.silenced).length?'alcune già coperte da un silenzio, ':''}ricompaiono da sole se succede qualcosa di nuovo). <button onclick="healthRestore()">Mostra di nuovo tutto</button></p>`:'');
+  dlg.showModal();
+}
+async function healthSnooze(ix,hours){const i=HEALTH.items[ix];if(!i)return;
+  await post('/api/health/snooze',{key:i.key,marker:i.marker||0,hours,label:i.text});await loadHealth();healthDlg()}
+async function healthRestore(){await post('/api/health/restore',{});await loadHealth();healthDlg()}
+function copyView(){
+  const u=location.origin+location.pathname+(ZOOM?'#z='+ZOOM.map(x=>x.toFixed(0)).join(','):'');
+  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{$('cmpHint').textContent='✔ link copiato'},()=>{prompt('Copia il link:',u)});
+}
+document.addEventListener('keydown',e=>{
+  const t=e.target;if(/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&!/^(checkbox|radio|button)$/.test(t.type))||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;
+  if(e.key==='t'||e.key==='T')return cycleTheme();
+  if($('mainRT').style.display==='none')return;
+  if(e.key==='+'||e.key==='=')zoomBy(0.5);else if(e.key==='-')zoomBy(2);else if(e.key==='ArrowLeft')panZoom(-1);else if(e.key==='ArrowRight')panZoom(1);else if(e.key==='0')resetZoom();
+});
+function initCharts(){
+  document.querySelectorAll('#mainRT .card').forEach(card=>{const h=card.querySelector(':scope>h2');if(!h||!card.querySelector('.chart canvas')||h.querySelector('.xbtn'))return;
+    const b=document.createElement('button');b.className='xbtn';b.textContent='⤢';b.title='Ingrandisci / riduci questo grafico';
+    b.onclick=()=>{card.classList.toggle('big');Object.values(charts).forEach(c=>c.resize&&c.resize())};h.appendChild(b)});
+  document.querySelectorAll('[data-layer]').forEach(el=>el.checked=!!LAYERS[el.dataset.layer]);
+  const m=/^#z=(\d+),(\d+)$/.exec(location.hash);if(m){ZOOM=[+m[1],+m[2]]}
+  applyTheme();
+}
+const reloadAll=()=>{loadHealth();refresh().then(()=>{loadSeries();loadGantt();loadByUser();loadNotes()});loadAnom();loadSlow();loadRecurring();loadMaint();loadSsas()};
+$('range').onchange=()=>{ZOOM=null;reloadAll()};
+initCharts();setInterval(loadHealth,20000);
+reloadAll();setInterval(refresh,4000);setInterval(loadAnom,15000);setInterval(()=>{loadSlow();loadSeries();loadGantt();loadByUser();loadNotes()},15000);setInterval(()=>{loadRecurring();loadMaint()},120000);setInterval(loadSsas,30000);
+</script>
+<script src="/static/jobs.js"></script>
+<script src="/static/incidents.js"></script>
+<script src="/static/v6.js"></script>
+<script src="/static/v7.js"></script>
+<script src="/static/v7views.js"></script>
+</body>
+</html>

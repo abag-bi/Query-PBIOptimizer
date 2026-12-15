@@ -1,0 +1,47 @@
+# Compila QOA.exe e QOA-Setup-<versione>.exe su Windows, senza Python sul tuo PC.
+# Uso: metti il contenuto di questa cartella (qoa) in un repository GitHub privato, poi
+#   Actions -> "Build QOA" -> Run workflow   (oppure crea un tag v8.5.7 e trovi i file nella Release).
+# Se la cartella qoa è dentro il repository (non alla radice) copia questa cartella .github alla radice del repository: il workflow trova da solo build_exe.py.
+name: Build QOA
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Trova la cartella di QOA
+        shell: pwsh
+        run: |
+          $d = (Get-ChildItem -Recurse -Filter build_exe.py | Select-Object -First 1).DirectoryName
+          "QOA_DIR=$d" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Installa Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Compila QOA.exe e il Setup
+        shell: pwsh
+        working-directory: ${{ env.QOA_DIR }}
+        run: python build_exe.py --installer --keep-legacy
+      - name: Prova rapida dell'exe
+        shell: pwsh
+        working-directory: ${{ env.QOA_DIR }}
+        run: ./QOA.exe version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QOA-windows
+          path: |
+            ${{ env.QOA_DIR }}/QOA.exe
+            ${{ env.QOA_DIR }}/dist/QOA-Setup-*.exe
+      - name: Release (solo con tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.QOA_DIR }}/QOA.exe
+            ${{ env.QOA_DIR }}/dist/QOA-Setup-*.exe
