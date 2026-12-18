@@ -43,8 +43,8 @@
       }, 2500);
     };
   }
-  async function tick() {
-    if (open) return;
+  async function tick(force) {
+    if (open && !force) return;
     try {
       if (admin === null) { const me = await j('/api/me'); admin = me.role === 'admin' || !me.auth; }
       if (!admin) return;
@@ -56,6 +56,7 @@
         info('<span class="e">Aggiornamento a ' + esc(lr.version) + ' non riuscito: ' + esc(lr.error || '') + '.</span> ' + (lr.restored ? 'Ho rimesso la versione precedente, che è quella in uso.' : '') + ' Dettagli in data\\updates\\setup.log.');
         return;
       }
+      if (force && s.available && !s.skipped) { show(s); return; }
       if (s.show_popup) { show(s); post('/api/update/gh/prompted', {version: s.latest}).catch(() => 0); }
     } catch (e) { /* offline o non configurato: niente popup */ }
   }
@@ -75,5 +76,9 @@
       return s;
     } catch (e) { info('Non riesco a controllare gli aggiornamenti (serve un account amministratore).'); return null; }
   };
-  setTimeout(tick, 4000); setInterval(tick, 5 * 60 * 1000);
+  // v9.2: aperta dalla notifica push «nuova versione» (?aggiorna=1): mostra subito l'avviso anche se era già stato visto
+  const fromPush = /[?&]aggiorna=1/.test(location.search);
+  if (fromPush) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* niente */ }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'open-notification' && /aggiorna=1/.test(e.data.url || '')) tick(true); });
+  setTimeout(() => tick(fromPush), fromPush ? 800 : 4000); setInterval(tick, 5 * 60 * 1000);
 })();

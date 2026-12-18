@@ -38,6 +38,7 @@ class Config:
     update_repo: str = "abag-bi/Query-PBIOptimizer"
     update_token: str = ""             # token GitHub di sola lettura (serve se il repository è privato)
     update_interval_hours: int = 6
+    update_push: bool = True           # v9.2: notifica push (telefono e browser) quando esce una nuova versione, una volta per versione
 
     peers: list = field(default_factory=list)   # other instances shown as links in the header: [{"name": "..", "url": "http://host:8766"}]
 

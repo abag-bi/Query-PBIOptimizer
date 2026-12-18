@@ -191,6 +191,56 @@ def ack_result() -> None:
         _save(st)
 
 
+def _first_line(notes: str) -> str:
+    for ln in (notes or "").splitlines():
+        ln = ln.strip()
+        if ln.startswith("#"):      # titoli della Release: meglio la prima novità vera
+            continue
+        ln = ln.lstrip("*-• ").strip()
+        if ln:
+            return ln[:160]
+    return ""
+
+
+def push_new_version(cfg, db, push) -> dict | None:
+    """v9.2: una notifica push per ogni nuova versione (telefoni e browser iscritti). Non per una versione saltata
+    né mentre l'avviso è rinviato; ignora la soglia di gravità ma rispetta «Non avvisarmi per» del dispositivo.
+    Ricorda la versione notificata nel database dell'istanza (con più server ognuna avvisa i propri iscritti)."""
+    if push is None or not getattr(cfg, "update_push", True) or not push.available:
+        return None
+    s = status(cfg)
+    lv = s.get("latest") or ""
+    if not s.get("available") or s.get("skipped") or s.get("snoozed") or db.get_kv("update_pushed") == lv:
+        return None
+    first = _first_line(s.get("notes", ""))
+    payload = {"title": f"QOA {lv} disponibile", "tag": "qoa-update", "kind": "update", "severity": "info",
+               "body": f"Stai usando la {s.get('current')}." + (f" Novità: {first.rstrip('.')}." if first else "")
+               + (" Apri QOA per installarla." if s.get("installable") else " Scaricala dalla pagina della Release."),
+               "url": "/sql?aggiorna=1", "murl": "/m/"}
+    res = push.send(payload, lambda sub: not push._muted(sub, "update"))
+    if res.get("sent"):
+        db.set_kv("update_pushed", lv)
+        db.audit("monitor", "update_push", None, {"version": lv, "sent": res["sent"]})
+    return res
+
+
+def start_push_watch(cfg, db, push, stop: threading.Event, every_sec: int = 1800) -> threading.Thread:
+    """Controlla ogni mezz'ora (GitHub viene interrogato solo ogni update_interval_hours, vedi status)."""
+    def run():
+        if stop.wait(60):          # lascia partire prima il resto
+            return
+        while True:
+            try:
+                push_new_version(cfg, db, push)
+            except Exception:  # noqa: BLE001
+                pass
+            if stop.wait(every_sec):
+                return
+    t = threading.Thread(target=run, name="qoa-update-push", daemon=True)
+    t.start()
+    return t
+
+
 def mark_prompted(version: str) -> None:
     """Chi mostra il popup (dashboard o icona) lo segna: per un'ora l'altro non lo ripete."""
     st = _load()

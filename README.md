@@ -11,6 +11,26 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.2: Tempo reale ridisegnato, menu a 12 voci
+- **Tempo reale**: una sola barra con periodo (spostato dall'intestazione), confronto (nessuno, ieri, settimana scorsa, tipico) e livelli
+  come chip. I 10 grafici restano tutti: si filtrano per gruppo (Carico, Memoria, Attese, Disco e log), mostrano il valore attuale e hanno
+  un menu ⋯ (ingrandisci, fissa in alto, esporta CSV, nascondi). CPU e Sessioni bloccate sono fissati in alto, più grandi.
+  «Opzioni grafici» apre un pannello con viste rapide, grafici mostrati e ordine (trascina o frecce), colonne, altezza e scorciatoie;
+  «Salva come vista» mette la disposizione nel link. Le sezioni sotto i grafici sono in tre schede: Adesso, Nel periodo, Problemi e storico.
+- **Menu da 23 a 12 voci**: le pagine simili sono schede della stessa voce (Riepilogo e report, Carico e orari, Cambiamenti,
+  Blocchi con Playbook, Incidenti con Bacheca, Server e manutenzione). Viste salvate e le pagine accorpate si trovano anche con Ctrl K;
+  l'Audit di Claude si apre dal pannello Claude.
+- **Intestazione**: niente più Intervallo globale né la pillola duplicata «cose da guardare»; ricerca e Claude come pulsanti.
+  Il pannello Claude si apre sopra la pagina senza spostarla. Tutte le pagine hanno titolo e descrizione nello stesso stile.
+- **Stato di salute**: le voci uguali diventano una riga con «× N»; a destra i job in corso e quelli in arrivo nelle prossime 8 ore
+  (`/api/upcoming`, orario da msdb o stimato dalla pianificazione).
+- **Analisi job**: una riga per proposta con i dettagli a richiesta. Pagine vuote (Deploy, Viste, Audit, Heatmap) spiegano cosa fare.
+- **Notifica push per le nuove versioni**: quando GitHub ha una Release più nuova, QOA manda una sola notifica per versione ai telefoni
+  e ai browser iscritti alle notifiche, anche con la soglia «solo critici». Toccandola sul PC si apre la dashboard con l'avviso
+  Installa / Più tardi / Salta; sul telefono si apre l'app. Niente notifica per una versione saltata o mentre l'avviso è rinviato.
+  Si spegne in Impostazioni → Aggiornamenti («Notifica push quando esce una nuova versione») o, per un solo telefono,
+  da «Non avvisarmi per» → «Nuova versione di QOA».
+
 ## v9.1.1: deadlock senza query pesanti
 - Il ring buffer di system_health (CAST a xml + shred) costava minuti e milioni di letture a ogni controllo. Ora QOA legge prima il contatore cumulativo «Number of Deadlocks» e apre il buffer solo se è cambiato.
 

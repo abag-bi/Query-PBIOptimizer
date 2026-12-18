@@ -54,7 +54,18 @@ function jaRenderRecs() {
   const f = ($('jaFilter').value || '').toLowerCase();
   const list = it.filter(r => !f || r.job.toLowerCase().includes(f));
   if (!list.length) { $('jaRecs').innerHTML = '<div class="empty">' + (it.length ? 'Nessun risultato per il filtro.' : 'Nessuna proposta: nel periodo scelto non emergono problemi evidenti (o lo storico è ancora corto).') + '</div>'; return; }
-  $('jaRecs').innerHTML = list.slice(0, 60).map((r, i) => recHtml(r, true)).join('');
+  $('jaRecs').innerHTML = list.slice(0, 60).map((r, i) => recRow(r, i)).join('');
+}
+
+// v9.2: nella lista una riga per proposta, i dettagli si aprono a richiesta
+function recRow(r, i) {
+  const gain = r.saving_min_week >= 1 ? (r.saving_min_week >= 90 ? (r.saving_min_week / 60).toFixed(1).replace('.', ',') + ' h' : r.saving_min_week.toFixed(0) + ' min') + ' / sett.' : '';
+  const j = JSON.stringify(r.job).replace(/"/g, '&quot;');
+  return `<details class="recrow ${r.severity}"${i === 0 ? ' open' : ''}><summary><span class="tag ${r.severity === 'critical' ? 'bad' : r.severity === 'warning' ? 'warn' : ''}">${esc(KIND[r.kind] || r.kind)}</span>
+    <b>${esc(r.job)}</b><span class="rs">${esc(r.title)}</span>${gain ? `<span class="rg">≈ ${gain}</span>` : ''}<span class="rx" aria-hidden="true"></span></summary>
+    <div class="rd"><div class="rw">${esc(r.why)}</div><div class="ra">Cosa fare: ${esc(r.action)}</div>
+    ${r.sql ? `<details><summary class="mut">SQL proposto (da eseguire a mano)</summary><pre class="mono">${esc(r.sql)}</pre><button onclick="navigator.clipboard.writeText(${JSON.stringify(r.sql).replace(/"/g, '&quot;')})">copia</button></details>` : ''}
+    <div style="margin-top:6px"><button onclick="jaOpen(${j})">Apri il job</button></div></div></details>`;
 }
 
 function recHtml(r, withJob) {

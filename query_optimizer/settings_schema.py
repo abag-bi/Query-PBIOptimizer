@@ -179,6 +179,7 @@ GROUPS: list[dict] = [
         {"key": "update_repo", "label": "Repository GitHub", "type": "str", "help": "owner/nome, per esempio abag-bi/Query-PBIOptimizer."},
         {"key": "update_token", "label": "Token GitHub (sola lettura)", "type": "secret", "help": "Serve perché il repository è privato: fine-grained token con permesso Contents: Read-only (e Metadata) su questo solo repository."},
         {"key": "update_interval_hours", "label": "Controlla ogni (ore)", "type": "int", "min": 1, "max": 168},
+        {"key": "update_push", "label": "Notifica push quando esce una nuova versione", "type": "bool", "help": "Una sola notifica per versione, sui telefoni e browser iscritti alle notifiche (anche se la soglia è «solo critici»). Non arriva per una versione saltata o mentre l'avviso è rinviato. Su un telefono si può spegnere da Impostazioni → «Non avvisarmi per»."},
     ]},
     {"id": "adv", "title": "Avanzate", "fields": [
         {"key": "maintenance_databases", "label": "Database da controllare (vuoto = tutti)", "type": "list"},

@@ -147,6 +147,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
 #setBar button:disabled{opacity:.4;cursor:default}#setBar{padding:12px 24px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;background:var(--panel)}
 #setBar .sm{flex:1;color:var(--mut)}#setBar.dirty .sm{color:inherit}#setBar.dirty .sm::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5b041;margin-right:8px}
 </style>
+<link rel="stylesheet" href="/static/v92.css">
 </head>
 <body>
 <header>
@@ -155,11 +156,9 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <nav class="tabs"><button id="tabRT" class="on" onclick="showTab('rt')">⚡ Tempo reale</button><button id="tabJA" onclick="showTab('ja')">🗂 Analisi job</button><button id="tabINC" onclick="showTab('inc')">🚨 Incidenti</button><button id="tabDEP" onclick="showTab('dep')">🕸 Dipendenze</button><button id="tabCAP" onclick="showTab('cap')">🧮 Capacità e what-if</button><button id="tabPLN" onclick="showTab('pln')">🧬 Piani e indici</button><button id="tabSRV" onclick="showTab('srv')">🌐 Server</button></nav>
   <span id="health" class="pill hl" onclick="healthDlg()" title="Stato in un colpo d'occhio">…</span>
   <span style="flex:1"></span>
-  <button id="palBtn2" class="hbtn" onclick="v7.palette()" title="Cerca sezioni, job e azioni (Ctrl+K)">⌕ Cerca <kbd>Ctrl K</kbd></button>
-  <button id="bell" onclick="toggleNotif()" title="Notifiche" style="position:relative;font-size:15px;padding:3px 10px">🔔<span id="badge" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--crit);color:#fff;border-radius:99px;font-size:10px;padding:1px 6px"></span></button>
-  <label class="mut">Intervallo
-    <select id="range"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">1 ora</option>
-      <option value="360">6 ore</option><option value="1440">24 ore</option><option value="10080">7 giorni</option></select></label>
+  <button id="palBtn2" class="hbtn hsearch" onclick="v7.palette()" title="Cerca sezioni, job, viste salvate e azioni (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="hlbl">Cerca pagine, job, viste…</span><kbd>Ctrl K</kbd></button>
+  <button id="clpBtn" class="hbtn hclaude" onclick="v7.claude()" title="Pannello Claude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span class="hlbl">Claude</span></button>
+  <button id="bell" class="ibtn" onclick="toggleNotif()" title="Notifiche" aria-label="Notifiche" style="position:relative"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span id="badge" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--crit);color:#fff;border-radius:99px;font-size:10px;padding:1px 6px"></span></button>
   <span class="mut" id="upd"></span>
   <div class="umenu"><button id="umBtn" class="hbtn" onclick="toggleUm(event)" aria-haspopup="true" aria-expanded="false" title="Impostazioni, report, tema, stato del sistema"><span id="umAv" class="av">QOA</span><span aria-hidden="true">▾</span></button>
     <div id="umPop" role="menu">
@@ -181,79 +180,93 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <button onclick="exitReplay()" style="background:var(--acc);color:#fff">Torna a live</button></div>
 <main id="mainHOME" style="display:none">
   <div id="salaBar"><b style="font-size:26px">AMLSQLBI · Sala controllo</b><span><span id="salaClock" style="font-family:Consolas,monospace;font-size:26px;margin-right:16px"></span><button onclick="v7.sala(false)">Esci</button></span></div>
+  <div class="phead"><div class="pt"><h1>Stato di salute</h1><p>Cosa sta succedendo adesso sul server e cosa ti serve guardare.</p></div></div>
   <section class="hm-top">
     <div class="card hm-state"><span id="hmLight" class="light"></span><div><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em">Stato del server</div><div id="hmWord" class="w">…</div><div id="hmHead" class="mut"></div></div></div>
     <div id="hmKpis"></div>
   </section>
   <section class="grid2">
-    <div class="card"><h2>Cosa richiede attenzione <span class="mut" id="hmUpd" style="text-transform:none"></span></h2><div id="hmItems" class="scroll" style="max-height:420px"></div></div>
-    <div class="card"><h2>Incidenti aperti</h2><div id="hmInc" class="scroll" style="max-height:420px"></div></div>
+    <div class="card"><h2>Cosa richiede attenzione <span class="mut" style="text-transform:none">voci uguali raggruppate · <span id="hmUpd"></span></span></h2><div id="hmItems" class="scroll" style="max-height:420px"></div></div>
+    <div class="card"><h2>Prossime ore <span class="mut" style="text-transform:none">job in corso e in arrivo</span></h2><div id="hmInc" class="scroll" style="max-height:420px"></div></div>
   </section>
   <section class="card"><h2>CPU SQL, ultime 8 ore <button onclick="showTab('rt')">Apri il tempo reale</button></h2><div class="chart"><canvas id="hmChart"></canvas></div></section>
 </main>
 <main id="mainRT">
+  <div class="phead rtbar">
+    <div class="pt"><h1>Tempo reale</h1><p><span class="rtdot"></span><span id="rtLive">In diretta</span> <span id="cmpHint"></span></p></div>
+    <div class="pc">
+      <div class="seg" id="rtPer" role="group" aria-label="Periodo"></div>
+      <select id="range" hidden aria-hidden="true"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">1 ora</option>
+        <option value="360">6 ore</option><option value="1440">24 ore</option><option value="10080">7 giorni</option></select>
+      <span class="mut seglbl">Confronta</span><div class="seg" id="rtCmp" role="group" aria-label="Confronta con"></div>
+      <input type="checkbox" id="cmp" hidden>
+      <button class="primary" id="rtOptBtn" onclick="rtOpt(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Opzioni grafici</button>
+    </div>
+  </div>
   <section class="kpis" id="kpis"></section>
-  <div class="tools"><span><b>Trascina</b> su un grafico per ingrandire · <b>doppio clic</b> per tornare · <b>clic</b> per rivedere quell'istante · <b>Maiusc+trascina</b> per analizzare il tratto · <span style="color:#e5534b">▮</span> blocchi, <span style="color:#e0a526">┆</span> anomalie</span>
+  <div class="rtfilter">
+    <div class="chips" id="rtGroups" role="group" aria-label="Gruppi di grafici"></div>
+    <div class="chips" id="rtLayers" role="group" aria-label="Livelli sui grafici"><span class="mut">Sui grafici</span></div>
+  </div>
+  <div class="tools rttools"><span>Trascina su un grafico per ingrandire · Maiusc+trascina per analizzare il tratto · clic per rivedere quell'istante</span>
+    <button class="lnk" onclick="rtOpt(true)">Tutte le scorciatoie</button>
     <span id="zoomBox" style="display:none">🔍 <b id="zoomLbl"></b> <button onclick="zoomBy(2)">− zoom out</button> <button onclick="panZoom(-1)">◀</button><button onclick="panZoom(1)">▶</button> <button onclick="resetZoom()">Reimposta</button></span>
-    <button onclick="periodDlg(SR[0],SR[1])">📊 Analizza periodo visibile</button> <button onclick="noteDlg()" title="Segna un evento (deploy, modifica orari…) sui grafici">📌 Annota</button>
-    <label><input type="checkbox" id="cmp" onchange="loadSeries()"> confronta con ieri / settimana scorsa / tipico</label><span id="cmpHint"></span>
-    <button onclick="copyView()" title="Copia il link di questa vista (intervallo incluso)">🔗 Copia link vista</button></div>
-  <div class="layers"><b>Sui grafici:</b>
-    <label><input type="checkbox" data-layer="band" onchange="setLayer(this)"> <i style="background:#3fb27f55"></i>fascia normale (baseline per giorno e ora)</label>
-    <label><input type="checkbox" data-layer="incidents" onchange="setLayer(this)"> <i style="background:#e0a52655"></i>incidenti</label>
-    <label><input type="checkbox" data-layer="blocks" onchange="setLayer(this)"> <i style="background:#e5534b55"></i>blocchi</label>
-    <label><input type="checkbox" data-layer="anoms" onchange="setLayer(this)"> <i style="background:#e0a526"></i>avvisi</label>
-    <label><input type="checkbox" data-layer="notes" onchange="setLayer(this)"> <i style="background:#9b7cf6"></i>note, deploy e azioni</label>
-    <span>· tasti: <b>+ −</b> zoom · <b>← →</b> sposta · <b>0</b> intero · <b>Ctrl+clic</b> su un incidente per aprirlo · <b>⤢</b> ingrandisce un grafico</span></div>
-  <section class="grid2 g4">
-    <div class="card"><h2>CPU SQL Server (%)</h2><div class="chart"><canvas id="cCpu"></canvas></div></div>
-    <div class="card"><h2>Batch requests / sec</h2><div class="chart"><canvas id="cBatch"></canvas></div></div>
-    <div class="card"><h2>Sessioni bloccate &amp; richieste attive</h2><div class="chart"><canvas id="cBlk"></canvas></div></div>
-    <div class="card"><h2>Page life expectancy (s)</h2><div class="chart"><canvas id="cPle"></canvas></div></div>
+    <span style="flex:1"></span>
+    <button onclick="periodDlg(SR[0],SR[1])">Analizza periodo visibile</button><button onclick="noteDlg()" title="Segna un evento (deploy, modifica orari…) sui grafici">Annota</button><button onclick="copyView()" title="Copia il link di questa vista (intervallo incluso)">Copia link vista</button></div>
+  <section id="rtCharts" class="rtgrid">
+    <div class="card rtc" data-c="cCpu" data-g="Carico"><div class="rth"><div class="rtt"><small>Carico<span class="pinb">fissato</span></small><h2>CPU SQL Server (%)</h2></div><div class="rtv"><b id="v-cCpu">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cCpu')">⋯</button></div><div class="chart"><canvas id="cCpu"></canvas></div></div>
+    <div class="card rtc" data-c="cBatch" data-g="Carico"><div class="rth"><div class="rtt"><small>Carico<span class="pinb">fissato</span></small><h2>Batch requests / s</h2></div><div class="rtv"><b id="v-cBatch">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cBatch')">⋯</button></div><div class="chart"><canvas id="cBatch"></canvas></div></div>
+    <div class="card rtc" data-c="cBlk" data-g="Carico"><div class="rth"><div class="rtt"><small>Carico<span class="pinb">fissato</span></small><h2>Sessioni bloccate e richieste attive</h2></div><div class="rtv"><b id="v-cBlk">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cBlk')">⋯</button></div><div class="chart"><canvas id="cBlk"></canvas></div></div>
+    <div class="card rtc" data-c="cMem" data-g="Memoria"><div class="rth"><div class="rtt"><small>Memoria<span class="pinb">fissato</span></small><h2>Memoria server (GB)</h2></div><div class="rtv"><b id="v-cMem">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cMem')">⋯</button></div><div class="chart"><canvas id="cMem"></canvas></div></div>
+    <div class="card rtc" data-c="cPle" data-g="Memoria"><div class="rth"><div class="rtt"><small>Memoria<span class="pinb">fissato</span></small><h2>Page life expectancy (s)</h2></div><div class="rtv"><b id="v-cPle">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cPle')">⋯</button></div><div class="chart"><canvas id="cPle"></canvas></div></div>
+    <div class="card rtc" data-c="cWaitT" data-g="Attese"><div class="rth"><div class="rtt"><small>Attese<span class="pinb">fissato</span></small><h2>Wait nel tempo (ms di attesa / s, top 5)</h2></div><div class="rtv"><b id="v-cWaitT">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cWaitT')">⋯</button></div><div class="chart"><canvas id="cWaitT"></canvas></div></div>
+    <div class="card rtc" data-c="cTx" data-g="Attese"><div class="rth"><div class="rtt"><small>Attese<span class="pinb">fissato</span></small><h2>Transazione aperta più vecchia (min)</h2></div><div class="rtv"><b id="v-cTx">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cTx')">⋯</button></div><div class="chart"><canvas id="cTx"></canvas></div></div>
+    <div class="card rtc" data-c="cDisk" data-g="Disco e log"><div class="rth"><div class="rtt"><small>Disco e log<span class="pinb">fissato</span></small><h2>Disco: MB/s e latenza scrittura (ms)</h2></div><div class="rtv"><b id="v-cDisk">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cDisk')">⋯</button></div><div class="chart"><canvas id="cDisk"></canvas></div></div>
+    <div class="card rtc" data-c="cLog" data-g="Disco e log"><div class="rth"><div class="rtt"><small>Disco e log<span class="pinb">fissato</span></small><h2>Log transazioni (% db più pieno)</h2></div><div class="rtv"><b id="v-cLog">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cLog')">⋯</button></div><div class="chart"><canvas id="cLog"></canvas></div></div>
+    <div class="card rtc" data-c="cTemp" data-g="Disco e log"><div class="rth"><div class="rtt"><small>Disco e log<span class="pinb">fissato</span></small><h2>tempdb (MB totali sessioni)</h2></div><div class="rtv"><b id="v-cTemp">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cTemp')">⋯</button></div><div class="chart"><canvas id="cTemp"></canvas></div></div>
   </section>
-  <section class="grid2 g4">
-    <div class="card"><h2>Memoria server (GB)</h2><div class="chart"><canvas id="cMem"></canvas></div></div>
-    <div class="card"><h2>Wait nel tempo (ms di attesa / s, top 5)</h2><div class="chart"><canvas id="cWaitT"></canvas></div></div>
-    <div class="card"><h2>Disco: MB/s e latenza scrittura (ms)</h2><div class="chart"><canvas id="cDisk"></canvas></div></div>
-    <div class="card"><h2>Log transazioni (% db più pieno)</h2><div class="chart"><canvas id="cLog"></canvas></div></div>
-    <div class="card"><h2>tempdb (MB totali sessioni)</h2><div class="chart"><canvas id="cTemp"></canvas></div></div>
-    <div class="card"><h2>Transazione aperta più vecchia (min)</h2><div class="chart"><canvas id="cTx"></canvas></div></div>
+  <section class="card rtlow">
+    <div class="ptabs" role="tablist" id="rtTabs"><button role="tab" data-p="now" class="on">Adesso</button><button role="tab" data-p="per">Nel periodo</button><button role="tab" data-p="hist">Problemi e storico</button></div>
+    <div class="rtpane" data-p="now">
+      <div class="sub"><h2><span id="reqTitle">Richieste attive</span>
+        <span class="tools"><input type="search" id="rq" placeholder="filtra utente, db, programma, query…" oninput="renderReqs()" size="30">
+        <button onclick="location='/api/export/requests.csv?minutes='+Math.min(1440,+$('range').value)">CSV</button></span></h2>
+        <div id="reqs" class="scroll" style="max-height:380px"></div></div>
+      <div class="grid2">
+        <div class="sub"><h2>Blocchi in corso</h2><div id="chains" class="scroll"></div></div>
+        <div class="sub"><h2>Fine stimata di job e query in corso</h2><div class="mut" style="margin:-4px 0 6px;font-size:12px">dallo storico (condizionato a quanto è già durata) e dai numeri attuali; intervallo dal 10° al 90° percentile</div><div id="etaBox" class="scroll" style="max-height:340px"></div></div>
+        <div class="sub"><h2>Job in esecuzione vs storico</h2><div id="jobs"></div><h2 style="margin-top:14px">Job falliti (recenti)</h2><div id="fails"></div></div>
+        <div class="sub"><h2>Risorse <span class="mut" id="resAge"></span></h2><div id="res"></div></div>
+      </div>
+    </div>
+    <div class="rtpane" data-p="per" hidden>
+      <div class="grid2">
+        <div class="sub"><h2>Top query nella finestra
+          <select id="qorder"><option value="cpu">CPU</option><option value="reads">letture</option><option value="elapsed">durata</option></select></h2>
+          <div id="topq" class="scroll"></div></div>
+        <div class="sub"><h2>Top wait nel periodo</h2><div class="chart"><canvas id="cWaits"></canvas></div></div>
+        <div class="sub"><h2>Consumo per
+          <select id="bymode" onchange="loadByUser()"><option value="user">utente</option><option value="program">applicazione / job</option><option value="db">database</option></select>
+          <span class="mut" style="text-transform:none">nell'intervallo (max 24 h)</span></h2><div id="byuser" class="scroll"></div></div>
+        <div class="sub"><h2>Latenza I/O per database</h2><div id="io"></div></div>
+      </div>
+      <div class="sub"><h2>Job nel tempo <span class="mut" style="text-transform:none">blu = in corso · rosso = più lungo del solito · fascia gialla = job in parallelo</span></h2><div id="gantt" class="scroll" style="max-height:340px"></div></div>
+    </div>
+    <div class="rtpane" data-p="hist" hidden>
+      <div class="grid2">
+        <div class="sub"><h2>Anomalie <span><button onclick="loadAnom()">aggiorna</button></span></h2><div id="anoms" class="scroll"></div></div>
+        <div class="sub"><h2>Storico blocchi</h2><div id="hist" class="scroll"></div></div>
+        <div class="sub"><h2>Deadlock recenti</h2><div id="dl"></div></div>
+        <div class="sub"><h2>Problemi ricorrenti <span class="mut" style="text-transform:none">ultimi 7 giorni</span></h2><div id="recur" class="scroll"></div></div>
+        <div class="sub"><h2>Manutenzione e salute</h2><div id="maint" class="scroll"></div></div>
+        <div class="sub" id="ssasCard" style="display:none"><h2>SSAS <span class="mut" style="text-transform:none">sessioni, comandi e processing</span></h2><div id="ssas"></div></div>
+      </div>
+    </div>
   </section>
-  <section class="grid2">
-    <div class="card"><h2>Blocchi in corso</h2><div id="chains" class="scroll"></div></div>
-    <div class="card"><h2>Top wait nel periodo</h2><div class="chart"><canvas id="cWaits"></canvas></div></div>
-  </section>
-  <section class="card"><h2>Fine stimata di job e query in corso <span class="mut" style="text-transform:none">dallo storico (condizionato a quanto è già durata) e dai numeri attuali; l'intervallo è dal 10° al 90° percentile</span></h2><div id="etaBox" class="scroll" style="max-height:340px"></div></section>
-  <section class="card"><h2>Anomalie <span><button onclick="loadAnom()">aggiorna</button></span></h2><div id="anoms" class="scroll"></div></section>
-  <section class="card"><h2><span id="reqTitle">Richieste attive</span>
-    <span class="tools"><input type="search" id="rq" placeholder="filtra utente, db, programma, query…" oninput="renderReqs()" size="30">
-    <button onclick="location='/api/export/requests.csv?minutes='+Math.min(1440,+$('range').value)">CSV</button></span></h2>
-    <div id="reqs" class="scroll" style="max-height:380px"></div></section>
-  <section class="card"><h2>Job nel tempo <span class="mut" style="text-transform:none">blu = in corso · rosso = più lungo del solito · fascia gialla = job in parallelo</span></h2><div id="gantt" class="scroll" style="max-height:340px"></div></section>
-  <section class="card"><h2>Consumo per
-      <select id="bymode" onchange="loadByUser()"><option value="user">utente</option><option value="program">applicazione / job</option><option value="db">database</option></select>
-      <span class="mut" style="text-transform:none">nell'intervallo (max 24 h)</span></h2><div id="byuser" class="scroll"></div></section>
-  <section class="grid2">
-    <div class="card"><h2>Job in esecuzione vs storico</h2><div id="jobs"></div><h2 style="margin-top:14px">Job falliti (recenti)</h2><div id="fails"></div></div>
-    <div class="card"><h2>Risorse <span class="mut" id="resAge"></span></h2><div id="res"></div></div>
-  </section>
-  <section class="grid2">
-    <div class="card"><h2>Top query nella finestra
-      <select id="qorder"><option value="cpu">CPU</option><option value="reads">letture</option><option value="elapsed">durata</option></select></h2>
-      <div id="topq" class="scroll"></div></div>
-    <div class="card"><h2>Latenza I/O per database (intervallo selezionato)</h2><div id="io"></div>
-      <h2 style="margin-top:14px">Deadlock recenti</h2><div id="dl"></div></div>
-  </section>
-  <section class="grid2">
-    <div class="card"><h2>Problemi ricorrenti <span class="mut" style="text-transform:none">ultimi 7 giorni</span></h2><div id="recur" class="scroll"></div></div>
-    <div class="card"><h2>Manutenzione e salute</h2><div id="maint" class="scroll"></div></div>
-  </section>
-  <section class="card" id="ssasCard" style="display:none"><h2>SSAS <span class="mut" style="text-transform:none">sessioni, comandi e processing</span></h2><div id="ssas"></div></section>
-  <section class="card"><h2>Storico blocchi</h2><div id="hist" class="scroll"></div></section>
 </main>
 <main id="mainINC" style="display:none">
-  <div class="tools"><b>Incidenti e previsioni</b><span>avvisi correlati raggruppati con la probabile causa; le azioni partono solo dopo la tua conferma</span>
-    <label>Periodo <select id="incDays" onchange="incLoad()"><option value="3">3 giorni</option><option value="14" selected>14 giorni</option><option value="60">60 giorni</option></select></label><button onclick="incLoad()">↻ Aggiorna</button></div>
+  <div class="phead"><div class="pt"><h1>Incidenti</h1><p>Avvisi correlati raggruppati con la probabile causa. Le azioni partono solo dopo la tua conferma.</p></div><div class="pc">
+    <label>Periodo <select id="incDays" onchange="incLoad()"><option value="3">3 giorni</option><option value="14" selected>14 giorni</option><option value="60">60 giorni</option></select></label><button onclick="incLoad()">↻ Aggiorna</button></div></div>
   <div id="incBase" style="margin:4px 0 8px"></div>
   <section class="card"><h2>Job in corso: fine prevista <span class="mut" style="text-transform:none">stima dalle durate passate dello stesso giorno e ora</span></h2><div id="incFc" class="scroll" style="max-height:340px"></div></section>
   <section class="card"><h2>Incidenti <span class="mut" style="text-transform:none">clic per la catena degli eventi, la memoria dei casi simili e le azioni</span></h2><div id="incList" class="scroll" style="max-height:480px"></div></section>
@@ -261,34 +274,34 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <section class="card"><h2>Registro delle azioni (audit)</h2><div id="incLog" class="scroll" style="max-height:260px"></div></section>
 </main>
 <main id="mainDEP" style="display:none">
-  <div class="tools"><b>Mappa delle dipendenze</b><span>job → procedure/pacchetti → tabelle → cubi: cosa usa un oggetto e chi viene colpito se si ferma</span>
-    <input id="depQ" placeholder="Cerca job, procedura, tabella, cubo…" oninput="depLoad()" style="min-width:260px"> <select id="depKind" onchange="depLoad()"><option value="">tutti i tipi</option><option value="job">job</option><option value="procedure">procedure</option><option value="table">tabelle</option><option value="view">viste</option><option value="package">pacchetti SSIS</option><option value="cube">cubi</option></select></div>
+  <div class="phead"><div class="pt"><h1>Dipendenze</h1><p>Job → procedure/pacchetti → tabelle → cubi: cosa usa un oggetto e chi viene colpito se si ferma.</p></div><div class="pc">
+    <input id="depQ" placeholder="Cerca job, procedura, tabella, cubo…" oninput="depLoad()" style="min-width:260px"> <select id="depKind" onchange="depLoad()"><option value="">tutti i tipi</option><option value="job">job</option><option value="procedure">procedure</option><option value="table">tabelle</option><option value="view">viste</option><option value="package">pacchetti SSIS</option><option value="cube">cubi</option></select></div></div>
   <div id="depSum" class="mut" style="margin:4px 0 8px"></div>
   <section class="grid2"><div class="card"><h2>Oggetti</h2><div id="depList" class="scroll" style="max-height:560px"></div></div>
   <div class="card"><h2>Impatto <span class="mut" style="text-transform:none">scegli un oggetto a sinistra</span></h2><div id="depImpact" class="scroll" style="max-height:560px"><div class="empty">Nessun oggetto selezionato.</div></div></div></section>
 </main>
 <main id="mainCAP" style="display:none">
-  <div class="tools"><b>Capacità e what-if sugli orari</b><span>simulazione sul giorno tipico dallo storico: nulla viene modificato</span><button onclick="capLoad()">↻ Aggiorna</button></div>
+  <div class="phead"><div class="pt"><h1>What-if e capacità</h1><p>Simulazione sul giorno tipico dallo storico: nulla viene modificato.</p></div><div class="pc"><button onclick="capLoad()">↻ Aggiorna</button></div></div>
   <section class="card"><h2>E se spostassi un job?</h2><div class="tools"><label>Job <select id="wiJob"></select></label> <label>Nuovo orario <input id="wiTo" type="time" value="03:00"></label>
     <button onclick="wiRun()" style="background:var(--acc);color:#fff">Simula</button> <button onclick="wiSuggest()">Suggerisci l'orario migliore</button></div><div id="wiOut"></div></section>
   <section class="grid2"><div class="card"><h2>Job che crescono <span class="mut" style="text-transform:none">tendenza delle durate settimanali, proiezione a 90 giorni</span></h2><div id="capGrow" class="scroll" style="max-height:380px"></div></div>
   <div class="card"><h2>Carico per ora del giorno <span class="mut" style="text-transform:none">job in esecuzione (feriali) e CPU media</span></h2><div id="capProf"></div></div></section>
 </main>
 <main id="mainPLN" style="display:none">
-  <div class="tools"><b>Piani di esecuzione e indici</b><span>perché una query è peggiorata, quali indici non servono o mancano: solo suggerimenti da rivedere, nulla viene eseguito</span><button onclick="plLoad()">↻ Aggiorna</button></div>
+  <div class="phead"><div class="pt"><h1>Piani e indici</h1><p>Perché una query è peggiorata, quali indici non servono o mancano: solo suggerimenti da rivedere, nulla viene eseguito.</p></div><div class="pc"><button onclick="plLoad()">↻ Aggiorna</button></div></div>
   <section class="card"><h2>Query peggiorate <span class="mut" style="text-transform:none">piano attuale contro il migliore degli ultimi 14 giorni (Query Store)</span></h2><div id="plReg" class="scroll" style="max-height:420px"></div></section>
   <section class="grid2"><div class="card"><h2>Indici mai usati <span class="mut" style="text-transform:none">costano a ogni scrittura</span></h2><div id="plUnused" class="scroll" style="max-height:380px"></div></div>
   <div class="card"><h2>Indici ridondanti <span class="mut" style="text-transform:none">la chiave è la parte iniziale di un altro indice</span></h2><div id="plRed" class="scroll" style="max-height:380px"></div></div></section>
   <section class="card"><h2>Indici mancanti <span class="mut" style="text-transform:none">dai suggerimenti del motore, per impatto</span></h2><div id="plMiss" class="scroll" style="max-height:300px"></div></section>
 </main>
 <main id="mainSRV" style="display:none">
-  <div class="tools"><b>Tutti i server</b><span>stato, incidenti aperti e freschezza dei dati di ogni server; l'elenco si modifica qui sotto</span><button onclick="srvLoad()">↻ Aggiorna</button></div>
+  <div class="phead"><div class="pt"><h1>Server</h1><p>Stato, incidenti aperti e freschezza dei dati di ogni server; l'elenco si modifica qui sotto.</p></div><div class="pc"><button onclick="srvLoad()">↻ Aggiorna</button></div></div>
   <div id="srvBox"></div>
 </main>
 <main id="mainJA" style="display:none">
-  <div class="tools"><b>Analisi job</b><span>sullo storico dei job del server (copiato da msdb e conservato dal monitor), non in tempo reale</span>
+  <div class="phead"><div class="pt"><h1>Analisi job</h1><p>Sullo storico dei job del server (copiato da msdb e conservato dal monitor), non in tempo reale.</p></div><div class="pc">
     <label>Periodo <select id="jaDays" onchange="jaLoad()"><option value="7">7 giorni</option><option value="14">14 giorni</option><option value="30" selected>30 giorni</option><option value="90">90 giorni</option><option value="180">180 giorni</option></select></label>
-    <input type="search" id="jaFilter" placeholder="filtra job…" oninput="jaRenderTable()"><label><input type="checkbox" id="jaOnly" onchange="jaRenderTable()"> solo job con proposte</label><button onclick="jaCsv()" title="Esporta la classifica in CSV">⬇ CSV</button><button onclick="jaLoad()">aggiorna</button><span id="jaSync"></span></div>
+    <input type="search" id="jaFilter" placeholder="filtra job…" oninput="jaRenderTable()"><label><input type="checkbox" id="jaOnly" onchange="jaRenderTable()"> solo job con proposte</label><button onclick="jaCsv()" title="Esporta la classifica in CSV">⬇ CSV</button><button onclick="jaLoad()">aggiorna</button><span id="jaSync"></span></div></div>
   <section class="card"><h2>Cosa si può migliorare <span class="mut" style="text-transform:none">ordinato per risparmio atteso (minuti a settimana)</span></h2><div id="jaRecs" class="scroll" style="max-height:520px"></div></section>
   <section class="card"><h2>Classifica job <span class="mut" style="text-transform:none">clic su una riga per il dettaglio</span></h2><div id="jaTable" class="scroll" style="max-height:560px"></div></section>
   <section class="card"><h2>Carico per ora del giorno <span class="mut" style="text-transform:none">job in esecuzione (media) e CPU: le fasce chiare sono le più libere</span></h2><div id="jaProfile"></div></section>
@@ -450,10 +463,11 @@ async function refresh(){
       kpi('Sessioni bloccate',fmtN(lm.blocked_processes),lm.blocked_processes>0?'crit':'')+
       kpi('Job in esecuzione',fmtN(lm.running_jobs));
     const T=met.map(r=>r.ts), cmp=$('cmp').checked&&CMP;
+    const CM=window.CMPMODE||'y';
     const extra=(key,lab)=>!cmp?[]:[
-      ...(CMP.yesterday.length?[{label:'ieri',pts:CMP.yesterday.map(r=>({x:r.ts,y:r[key]})),borderColor:'#9b7cf6',borderDash:[5,4],borderWidth:1.2}]:[]),
-      ...((CMP.lastweek||[]).length?[{label:'settimana scorsa',pts:CMP.lastweek.map(r=>({x:r.ts,y:r[key]})),borderColor:'#3fb27f',borderDash:[8,3],borderWidth:1.2}]:[]),
-      ...(CMP.days_available>=2?[{label:'tipico ('+CMP.days_available+' gg)',pts:CMP.typical.map(r=>({x:r.ts,y:r[key]})),borderColor:'#e0a526',borderDash:[2,3],borderWidth:1.2}]:[])];
+      ...(CM==='y'&&CMP.yesterday.length?[{label:'ieri',pts:CMP.yesterday.map(r=>({x:r.ts,y:r[key]})),borderColor:'#9b7cf6',borderDash:[5,4],borderWidth:1.2}]:[]),
+      ...(CM==='w'&&(CMP.lastweek||[]).length?[{label:'settimana scorsa',pts:CMP.lastweek.map(r=>({x:r.ts,y:r[key]})),borderColor:'#3fb27f',borderDash:[8,3],borderWidth:1.2}]:[]),
+      ...(CM==='t'&&CMP.days_available>=2?[{label:'tipico ('+CMP.days_available+' gg)',pts:CMP.typical.map(r=>({x:r.ts,y:r[key]})),borderColor:'#e0a526',borderDash:[2,3],borderWidth:1.2}]:[])];
     const aggr=met.some(r=>r.cpu_max!=null);
     line('cCpu',T,[...bandSets('cpu_sql'),{label:aggr?'SQL (media)':'SQL',data:met.map(r=>r.cpu_sql),borderColor:'#4f9cf9',backgroundColor:'#4f9cf922',fill:true},
                    ...(aggr?[{label:'SQL (picco)',data:met.map(r=>r.cpu_max),borderColor:'#e5534b99',borderWidth:1}]:[]),
@@ -469,6 +483,7 @@ async function refresh(){
     bar('cWaits',waits.map(w=>w.wait_type),waits.map(w=>Math.round(w.total_ms/1000)));
     const view=REPLAY&&RPDATA?RPDATA:live;
     renderChains(view.chains||[]); renderReqs(view.requests||[]);
+    window.rtValues&&rtValues();
     Object.values(charts).forEach(c=>{if(c.$time)c.draw()});
   }catch(e){$('conn').textContent='API non raggiungibile';$('conn').className='pill bad';const sb=$('stale');sb.className='banner crit';sb.textContent='⚠ La dashboard non raggiunge il programma di monitoraggio (è ancora in esecuzione?)'}
 }
@@ -1048,5 +1063,6 @@ reloadAll();setInterval(refresh,4000);setInterval(loadAnom,15000);setInterval(()
 <script src="/static/v6.js"></script>
 <script src="/static/v7.js"></script>
 <script src="/static/v7views.js"></script>
+<script src="/static/v92.js"></script>
 </body>
 </html>
