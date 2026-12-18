@@ -320,6 +320,10 @@ def main(argv: list[str]) -> int:
         sys.argv = ["check_connection", *rest]
         import check_connection  # noqa: F401
         return 0
+    if cmd == "update-run":       # v9.2.1: lanciato da QOA.prev.exe, fa tutto l'aggiornamento
+        from query_optimizer import selfupdate
+        selfupdate.run_update(rest[0], rest[1], rest[2], rest[3] if len(rest) > 3 else "")
+        return 0
     if cmd == "update-guard":     # lanciato da QOA.prev.exe durante un aggiornamento automatico
         from query_optimizer import selfupdate
         selfupdate.guard(int(rest[0]), rest[1], rest[2], rest[3] if len(rest) > 3 else "")

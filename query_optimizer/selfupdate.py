@@ -109,18 +109,84 @@ def status(cfg, force: bool = False) -> dict:
             "last_result": (st.get("last_result") if st.get("last_result") and not st["last_result"].get("acked") else None)}
 
 
+def _ulog(rootp: Path, msg: str) -> None:
+    """data/updates/update.log: cosa fa l'aggiornamento e quanto ci mette (per capire un errore o una lentezza)."""
+    try:
+        d = rootp / "data" / "updates"
+        d.mkdir(parents=True, exist_ok=True)
+        with open(d / "update.log", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+    except OSError:
+        pass
+
+
+def _qoa_running() -> bool:
+    if os.name != "nt":
+        return False
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq QOA.exe", "/NH"], capture_output=True, text=True)
+    return "qoa.exe" in (r.stdout or "").lower()
+
+
+def _stop_qoa(rootp: Path, wait: float = 15) -> None:
+    """Chiude subito tutti i QOA.exe (icona e monitor). Il guardiano gira come QOA.prev.exe e non viene toccato.
+    Senza questo il Setup aspetta ~30 s che Windows chiuda «con garbo» un'app senza finestre."""
+    if os.name != "nt":
+        return
+    subprocess.run(["schtasks", "/end", "/tn", "QueryOptimizerMonitor"], capture_output=True)
+    subprocess.run(["taskkill", "/F", "/IM", "QOA.exe"], capture_output=True)
+    t0 = time.time()
+    while _qoa_running() and time.time() - t0 < wait:
+        time.sleep(0.3)
+
+
+def run_update(setup: str, expected: str, root: str, previous: str, wait_start: int = 120) -> dict:
+    """v9.2.1, gira da QOA.prev.exe: chiude QOA, esegue il Setup in silenzio, aspetta che la nuova versione risponda;
+    se non risponde rimette la precedente. Tutto con un ambiente pulito (vedi frozen.clean_env)."""
+    from .frozen import clean_env
+    rootp = Path(root)
+    os.environ["QOA_CONFIG"] = str(rootp / "config.json")
+    upd = rootp / "data" / "updates"
+    t0 = time.time()
+    _ulog(rootp, f"aggiornamento {previous} -> {expected}: chiudo QOA")
+    _stop_qoa(rootp)
+    t1 = time.time()
+    _ulog(rootp, f"QOA chiuso in {t1 - t0:.1f} s, avvio il Setup")
+    try:
+        rc = subprocess.run([setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", f"/DIR={rootp}",
+                             f"/LOG={upd / 'setup.log'}"], env=clean_env(), timeout=900).returncode
+    except Exception as e:  # noqa: BLE001
+        rc = f"{type(e).__name__}: {e}"
+    t2 = time.time()
+    _ulog(rootp, f"Setup finito in {t2 - t1:.1f} s (codice {rc})")
+    return _verify(rootp, expected, previous, wait_start if rc == 0 else 0, {"t_stop": round(t1 - t0, 1), "t_setup": round(t2 - t1, 1), "setup_rc": rc})
+
+
 def guard(setup_pid: int, expected: str, root: str, previous: str, wait_setup: int = 900, wait_start: int = 180) -> dict:
-    """Gira dalla copia QOA.prev.exe dopo aver lanciato il Setup: aspetta la fine del Setup, poi che QOA risponda con la versione
-    nuova. Se non succede rimette la versione precedente, la riavvia e lo scrive nello stato (la dashboard lo mostra)."""
-    import shutil
+    """Compatibilità (aggiornamenti lanciati da versioni <= 9.2.0): aspetta il Setup già avviato, poi verifica."""
     from .frozen import pid_alive
     rootp = Path(root)
     os.environ["QOA_CONFIG"] = str(rootp / "config.json")
     t0 = time.time()
     while pid_alive(setup_pid) and time.time() - t0 < wait_setup:
-        time.sleep(2)
-    ok, seen = _wait_version(expected, wait_start)
-    res = {"ts": time.time(), "version": expected, "ok": ok, "seen": seen}
+        time.sleep(0.5)
+    return _verify(rootp, expected, previous, wait_start, {"t_setup": round(time.time() - t0, 1)})
+
+
+def _verify(rootp: Path, expected: str, previous: str, wait_start: int, extra: dict) -> dict:
+    import shutil
+    t0 = time.time()
+    started = False
+    ok, seen = False, ""
+    while time.time() - t0 < wait_start:
+        ok, seen = _wait_version(expected, min(10, wait_start - (time.time() - t0)))
+        if ok:
+            break
+        if not started and os.name == "nt" and not _qoa_running():    # il Setup non l'ha riavviato: lo avvio io
+            started = True
+            _ulog(rootp, "QOA non è ripartito dopo il Setup: lo avvio")
+            _restart(rootp)
+    res = {"ts": time.time(), "version": expected, "ok": ok, "seen": seen, **extra, "t_start": round(time.time() - t0, 1)}
+    _ulog(rootp, f"nuova versione {'pronta' if ok else 'NON partita'} dopo {res['t_start']} s" + (f" (risponde la {seen})" if seen and not ok else ""))
     if not ok:
         logtxt = ""
         try:
@@ -131,13 +197,13 @@ def guard(setup_pid: int, expected: str, root: str, previous: str, wait_setup: i
         try:
             prev = rootp / "data" / "updates" / "QOA.prev.exe"
             if prev.exists() and seen != previous:
-                subprocess.run(["taskkill", "/F", "/IM", "QOA.exe"], capture_output=True) if os.name == "nt" else None
-                time.sleep(2)
+                _stop_qoa(rootp)
                 shutil.copy2(prev, rootp / "QOA.exe")
                 restored = True
             _restart(rootp)
         except Exception as e:  # noqa: BLE001
             logtxt += f"\nripristino non riuscito: {e}"
+        _ulog(rootp, "rimessa la versione precedente" if restored else "versione precedente non rimessa")
         res.update(error=("la nuova versione non è partita" + (f" (risponde la {seen})" if seen else "")), restored=restored, log=logtxt)
     st = _load_at(rootp)
     st["last_result"] = res
@@ -145,7 +211,7 @@ def guard(setup_pid: int, expected: str, root: str, previous: str, wait_setup: i
     return res
 
 
-def _wait_version(expected: str, seconds: int) -> tuple[bool, str]:
+def _wait_version(expected: str, seconds: float) -> tuple[bool, str]:
     from .config import load_config
     from .localurl import base, urlopen
     seen = ""
@@ -153,21 +219,22 @@ def _wait_version(expected: str, seconds: int) -> tuple[bool, str]:
     while time.time() - t0 < seconds:
         try:
             cfg = load_config()
-            seen = json.loads(urlopen(base(cfg) + "/api/health", timeout=3).read()).get("version", "")
+            seen = json.loads(urlopen(base(cfg) + "/api/health", timeout=2).read()).get("version", "")
             if seen == expected:
                 return True, seen
         except Exception:  # noqa: BLE001
             pass
-        time.sleep(3)
+        time.sleep(1)
     return False, seen
 
 
 def _restart(rootp: Path) -> None:
+    from .frozen import clean_env
     flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0
     if os.name == "nt" and subprocess.run(["schtasks", "/query", "/tn", "QueryOptimizerMonitor"], capture_output=True).returncode == 0:
         subprocess.run(["schtasks", "/run", "/tn", "QueryOptimizerMonitor"], capture_output=True)
     else:
-        subprocess.Popen([str(rootp / "QOA.exe")], cwd=str(rootp), creationflags=flags, close_fds=True)
+        subprocess.Popen([str(rootp / "QOA.exe")], cwd=str(rootp), creationflags=flags, close_fds=True, env=clean_env())
 
 
 def _load_at(rootp: Path) -> dict:
@@ -225,13 +292,17 @@ def push_new_version(cfg, db, push) -> dict | None:
 
 
 def start_push_watch(cfg, db, push, stop: threading.Event, every_sec: int = 1800) -> threading.Thread:
-    """Controlla ogni mezz'ora (GitHub viene interrogato solo ogni update_interval_hours, vedi status)."""
+    """Push e download anticipato della nuova versione. Controlla ogni mezz'ora (GitHub viene interrogato solo ogni update_interval_hours, vedi status)."""
     def run():
         if stop.wait(60):          # lascia partire prima il resto
             return
         while True:
             try:
                 push_new_version(cfg, db, push)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                prefetch(cfg)
             except Exception:  # noqa: BLE001
                 pass
             if stop.wait(every_sec):
@@ -260,14 +331,71 @@ def skip(version: str) -> None:
     _save(st)
 
 
+def _ready(dest: Path, asset: dict) -> bool:
+    import hashlib
+    try:
+        if not dest.exists() or (asset.get("size") and dest.stat().st_size != asset["size"]):
+            return False
+        dg = (asset.get("digest") or "")
+        if not dg.startswith("sha256:"):
+            return bool(asset.get("size"))
+        h = hashlib.sha256()
+        with open(dest, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return dg[7:].lower() == h.hexdigest()
+    except OSError:
+        return False
+
+
+def prefetch(cfg) -> bool:
+    """v9.2.1: scarica il Setup in anticipo appena esce una nuova versione, così «Installa ora» parte subito."""
+    if not FROZEN or _busy["phase"] != "idle":
+        return False
+    s = status(cfg)
+    latest = (_load().get("latest") or {})
+    if not s.get("available") or s.get("skipped") or not latest.get("asset"):
+        return False
+    download(cfg, latest["asset"], ROOT / "data" / "updates")
+    return True
+
+
 def download(cfg, asset: dict, dest_dir: Path) -> Path:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / asset["name"]
+    if _ready(dest, asset):          # v9.2.1: già scaricato (in anticipo o da un tentativo precedente): niente attesa
+        return dest
+    lock = dest_dir / "download.lock"      # con più server (multi) scarica una sola istanza alla volta
+    t0 = time.time()
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > 600:
+                    lock.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                continue
+            if time.time() - t0 > 300:
+                raise RuntimeError("un altro download dell'aggiornamento è in corso")
+            time.sleep(1)
+    try:
+        if _ready(dest, asset):
+            return dest
+        return _download(cfg, asset, dest_dir, dest)
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def _download(cfg, asset: dict, dest_dir: Path, dest: Path) -> Path:
     import hashlib
 
     import requests
-    dest_dir.mkdir(parents=True, exist_ok=True)
     for old in dest_dir.glob("QOA-Setup-*.exe*"):
         old.unlink(missing_ok=True)
-    dest = dest_dir / asset["name"]
     part = dest.with_suffix(".part")
     h = hashlib.sha256()
     with requests.get(asset["api_url"], headers=_headers(cfg, "application/octet-stream"), stream=True, timeout=60, allow_redirects=True) as r:
@@ -309,10 +437,11 @@ def install(cfg) -> dict:
             prev = upd / "QOA.prev.exe"           # copia della versione attuale: il guardiano la rimette se la nuova non parte
             shutil.copy2(sys.executable, prev)
             flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-            p = subprocess.Popen([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", f"/DIR={ROOT}",
-                                  f"/LOG={upd / 'setup.log'}"], creationflags=flags, close_fds=True)
-            subprocess.Popen([str(prev), "update-guard", str(p.pid), str(latest.get("version")), str(ROOT), __version__],
-                             creationflags=flags, close_fds=True, cwd=str(upd))
+            # v9.2.1: il guardiano (copia della versione attuale) chiude QOA, esegue il Setup e controlla la nuova versione.
+            # Ambiente pulito: altrimenti il Setup e la nuova versione ereditano le variabili di PyInstaller di questo processo.
+            from .frozen import clean_env
+            subprocess.Popen([str(prev), "update-run", str(setup), str(latest.get("version")), str(ROOT), __version__],
+                             creationflags=flags, close_fds=True, cwd=str(upd), env=clean_env())
             time.sleep(60)    # il Setup chiude questo processo prima
             _busy["phase"] = "idle"
         except Exception as e:  # noqa: BLE001
