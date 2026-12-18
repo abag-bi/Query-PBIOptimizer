@@ -65,6 +65,9 @@ def summary(db: Storage, cfg, collector=None, now: float | None = None) -> dict:
         add("info", f"{todo['c']} incidenti chiusi da annotare (così il monitor impara)", "inc", key="inc-todo", marker=todo["m"] or 0)
     rank = {"crit": 2, "warn": 1, "info": 0}
     level = max((i["level"] for i in items), key=lambda l: rank[l], default="ok")
-    headline = {"ok": "Tutto nella norma", "info": "Nessun problema, qualche nota", "warn": f"{sum(1 for i in items if i['level'] in ('warn', 'crit'))} cose da guardare",
-                "crit": "Serve attenzione"}[level]
+    nw = sum(1 for i in items if i["level"] in ("warn", "crit"))
+    nc = sum(1 for i in items if i["level"] == "crit")
+    look = "1 cosa da guardare" if nw == 1 else f"{nw} cose da guardare"
+    headline = {"ok": "Tutto nella norma", "info": "Nessun problema, qualche nota", "warn": look,
+                "crit": look + (" (grave)" if nc == 1 and nw == 1 else f", {nc} gravi" if nc > 1 else ", 1 grave")}[level]
     return {"level": level, "headline": headline, "items": items, "hidden": hidden, "ts": now}

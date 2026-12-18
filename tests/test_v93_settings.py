@@ -149,3 +149,38 @@ def test_settings_page_has_no_leftovers():
     for gid in {g["id"] for g in ss.GROUPS}:
         assert gid in json.dumps(ss.MENU)
     assert "onclick=" not in js        # gestori con addEventListener: niente testo dell'utente dentro gli attributi
+
+
+def test_power_bi_alerts_have_italian_titles_and_group_by_dataset():
+    from query_optimizer.incidents import LABEL, entities
+    for k in ("pbi_refresh_failed", "pbi_refresh_long", "pbi_sla", "ssis_failures", "ssas_long"):
+        assert k in LABEL and "_" not in LABEL[k]
+    assert "pbi:abc" in entities("pbi_refresh_long", {"dataset_id": "abc", "dataset": "Vendite"})
+
+
+def test_ui_shows_severity_in_italian_and_no_english_alert_text():
+    src = (ROOT / "query_optimizer" / "anomaly.py").read_text(encoding="utf-8")
+    for en in ("is blocking", "running for", "holds a transaction", "waiting for a memory", "Write latency", "failed (started"):
+        assert en not in src
+    js = (ROOT / "query_optimizer" / "static" / "incidents.js").read_text(encoding="utf-8")
+    assert "sevL" in js and "esc(x.severity)" not in js
+
+
+def test_old_incident_titles_get_relabelled(tmp_path):
+    from query_optimizer.storage import Storage
+    from query_optimizer import incidents
+    db = Storage(str(tmp_path / "x.db"))
+    db.execute("INSERT INTO incidents(first_ts,last_ts,status,severity,title,chain,kinds,entities,n_events) VALUES(1,1,'open','warning','pbi_refresh_long (+2 eventi)','[]','[]','[]',3)")
+    assert incidents.relabel(db) == 1
+    assert db.query("SELECT title FROM incidents")[0]["title"] == "Refresh Power BI lungo (+2 eventi)"
+
+
+def test_collector_start_relabels_old_incidents(tmp_path):
+    from query_optimizer.config import Config
+    from query_optimizer.storage import Storage
+    from query_optimizer.collector import Collector
+    cfg = Config(demo=True, db_path=str(tmp_path / "m.db"))
+    db = Storage(cfg.db_path)
+    db.execute("INSERT INTO incidents(first_ts,last_ts,status,severity,title,chain,kinds,entities,n_events) VALUES(1,1,'open','warning','pbi_sla','[]','[]','[]',1)")
+    Collector(cfg, db)
+    assert db.query("SELECT title FROM incidents")[0]["title"] == "Power BI in ritardo"

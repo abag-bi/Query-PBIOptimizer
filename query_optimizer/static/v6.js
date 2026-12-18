@@ -1,6 +1,7 @@
 // v6.0: diagnosis with Claude from an incident, dependency map, capacity / what-if, long-term history settings.
 const kindIcon = {job: '⏱', procedure: '⚙', table: '🗄', view: '👁', function: 'ƒ', package: '📦', cube: '🧊', trigger: '⚡'};
-const kTag = k => `<span class="tag">${kindIcon[k] || ''} ${esc(k)}</span>`;
+const kindName = {job: 'job', procedure: 'procedura', table: 'tabella', view: 'vista', function: 'funzione', package: 'pacchetto SSIS', cube: 'cubo', trigger: 'trigger'};
+const kTag = k => `<span class="tag">${kindIcon[k] || ''} ${esc(kindName[k] || k)}</span>`;
 const rawPost = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b || {})}); const j = await r.json().catch(() => ({})); return {ok: r.ok, status: r.status, j}; };
 
 // ---------------------------------------------------------------- 1) diagnosis with Claude (only on request)
@@ -165,6 +166,15 @@ async function plLoad() {
 }
 
 // ---------------------------------------------------------------- 4) several servers
+// v9.3: un solo elenco per server; le voci uguali diventano una riga con «×N»
+function srvItems(s) {
+  const LV = {ok: 'save', info: '', warn: 'warn', crit: 'bad'}, LW = {info: 'nota', warn: 'attenzione', crit: 'grave'};
+  let rows = ((s.summary || {}).items || []).map(i => ({cls: LV[i.level] || '', w: LW[i.level] || i.level, text: i.text}));
+  if (!rows.length) rows = (s.incidents || []).map(i => ({cls: SEVC[i.severity] || '', w: window.sevL ? sevL(i.severity) : i.severity, text: 'Incidente in corso: ' + i.title}));
+  const g = [];
+  rows.forEach(r => { const x = g.find(y => y.text === r.text); if (x) x.n++; else g.push(Object.assign({n: 1}, r)); });
+  return g.map(r => `<div style="margin:4px 0"><span class="tag ${r.cls}">${esc(r.w)}</span> ${esc(r.text)}${r.n > 1 ? ` <span class="mut">×${r.n}</span>` : ''}</div>`).join('');
+}
 async function srvLoad() {
   try {
     const d = await get('/api/fleet');
@@ -172,8 +182,7 @@ async function srvLoad() {
     $('srvBox').innerHTML = '<section class="grid2">' + d.servers.map(s => `<div class="card"><h2>${esc(s.name)} ${s.local ? '<span class="tag">questo</span>' : ''} ${s.ok ? `<span class="tag ${LV[(s.summary || {}).level] || ''}">${esc((s.summary || {}).headline || 'ok')}</span>` : '<span class="tag bad">non raggiungibile</span>'}</h2>
       ${s.error ? `<div class="banner bad">${esc(s.error)}</div>` : ''}
       <div class="mut" style="font-size:12px">${s.version ? 'v' + esc(s.version) : ''}${s.collector_age_sec != null ? ' · dati di ' + Math.round(s.collector_age_sec) + ' s fa' : ''}</div>
-      ${((s.summary || {}).items || []).map(i => `<div style="margin:3px 0"><span class="tag ${LV[i.level] || ''}">${esc(i.level)}</span> ${esc(i.text)}</div>`).join('')}
-      ${(s.incidents || []).length ? '<h3>Incidenti aperti</h3>' + s.incidents.map(i => `<div style="margin:3px 0"><span class="tag ${SEVC[i.severity] || ''}">${esc(i.severity)}</span> ${esc(i.title)} <span class="mut">${hm(i.last_ts)}</span></div>`).join('') : ''}
+      ${srvItems(s)}
       ${s.url ? `<p><a href="${esc(s.url)}" target="_blank">↗ Apri la dashboard di ${esc(s.name)}</a></p>` : ''}</div>`).join('') + '</section>' +
       '<div id="srvEdit"></div>';
     srvEditLoad();

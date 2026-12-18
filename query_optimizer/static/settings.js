@@ -11,6 +11,12 @@ const SET_ACTIONS = {
   upd: [{label: 'Controlla ora', run: () => window.qoaCheckUpdate ? window.qoaCheckUpdate() : null}],
 };
 const CHANNEL_OF = {slack: 'slack', teams: 'webhook', email: 'email', push: 'push'};
+const OFF_HINT = {
+  slack: '<b>Slack è spento.</b> Attiva l\'interruttore e incolla l\'URL del webhook. Se non puoi creare app Slack, crea in Slack un flusso di Workflow Builder che parte «Da un webhook», con le variabili <code>text</code> e <code>link</code>, e incolla il suo URL.',
+  teams: '<b>Teams è spento.</b> In un canale Teams scegli «Flussi di lavoro» → «Invia webhook avvisi a un canale» e incolla qui l\'URL che ti dà.',
+  email: '<b>Email spenta.</b> Servono almeno un destinatario e il server di posta (per Office 365: smtp.office365.com, porta 587, STARTTLS).',
+  push: '<b>Notifiche push spente.</b> Accendile qui, poi da ogni browser o telefono premi il campanello in alto e consenti le notifiche.',
+};
 
 async function openSettings(page) {
   SET = await get('/api/settings'); SETDIRTY = {}; SETERR = {}; SETQ = '';
@@ -69,8 +75,16 @@ function renderSetNavDots() {
 function setSearch(v) { SETQ = v.trim().toLowerCase(); renderSetNav(); renderSet(); }
 
 // ---------------------------------------------------------------- campi
+const UNIT_WORD = {s: 'secondi', ms: 'ms', '%': '%', MB: 'MB', ore: 'ore', giorni: 'giorni', minuti: 'minuti', secondi: 'secondi'};
+function splitUnit(f) {
+  // per i numeri l'unità tra parentesi va accanto alla casella; «0 = spento» diventa una nota
+  const m = /\s*\(([^)]+)\)$/.exec(f.label);
+  if (!m || (f.type !== 'int' && f.type !== 'float') || f.options) return {label: f.label, unit: '', note: ''};
+  const [u, ...rest] = m[1].split(',').map(x => x.trim());
+  return {label: f.label.slice(0, m.index), unit: UNIT_WORD[u] || u, note: rest.join(', ')};
+}
 function fieldHtml(f) {
-  const v = setVal(f.key), id = 'f_' + f.key, opts = f.options;
+  const v = setVal(f.key), id = 'f_' + f.key, opts = f.options, lu = splitUnit(f);
   let inp;
   if (f.type === 'bool') inp = `<label class="swt"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span></span></label>`;
   else if (f.type === 'list' && opts) {
@@ -85,9 +99,18 @@ function fieldHtml(f) {
     const isSet = SET.values[f.key] && SET.values[f.key].set, clr = SETDIRTY[f.key] && SETDIRTY[f.key].clear;
     inp = `<input type="password" id="${id}" autocomplete="new-password" placeholder="${isSet && !clr ? '●●●●●●●● impostato · scrivi per cambiarlo' : 'non impostato'}" value="${typeof SETDIRTY[f.key] === 'string' ? esc(SETDIRTY[f.key]) : ''}">`
       + (isSet ? `<label class="mut clr"><input type="checkbox" data-clear="${esc(f.key)}" ${clr ? 'checked' : ''}> rimuovi</label>` : '');
-  } else inp = `<input id="${id}" type="${f.type === 'str' ? 'text' : 'number'}" ${f.type === 'float' ? 'step="0.1"' : ''} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} value="${esc(v ?? '')}">`;
+  } else inp = `<input id="${id}" type="${f.type === 'str' ? 'text' : 'number'}" ${f.type === 'float' ? 'step="0.1"' : ''} ${f.min !== undefined ? `min="${f.min}"` : ''} ${f.max !== undefined ? `max="${f.max}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} value="${esc(v ?? '')}">` + (lu.unit ? `<span class="unit">${esc(lu.unit)}</span>` : '');
   const wide = f.type === 'json' || f.type === 'secret' || (f.type === 'list');
-  return `<div class="srow ${wide ? 'full' : ''} ${f.key in SETDIRTY ? 'mod' : ''}" id="r_${f.key}" data-key="${esc(f.key)}"><div><label for="${id}" class="sl">${esc(f.label)}<span class="chg">modificata</span>${f.restart ? ' <span class="pill demo" title="Si applica dopo il riavvio del monitor">dopo il riavvio</span>' : ''}</label>${f.help ? `<div class="sh">${esc(f.help)}</div>` : ''}<div class="serr" id="e_${f.key}">${esc(SETERR[f.key] || '')}</div></div><div class="sc">${inp}</div></div>`;
+  return `<div class="srow ${wide ? 'full' : ''} ${f.key in SETDIRTY ? 'mod' : ''}" id="r_${f.key}" data-key="${esc(f.key)}"><div><label for="${id}" class="sl">${esc(lu.label)}<span class="chg">modificata</span>${f.restart ? ' <span class="pill demo" title="Si applica dopo il riavvio del monitor">dopo il riavvio</span>' : ''}</label>${f.help || lu.note ? `<div class="sh">${esc([f.help, lu.note && lu.note[0].toUpperCase() + lu.note.slice(1) + '.'].filter(Boolean).join(' '))}</div>` : ''}<div class="serr" id="e_${f.key}">${esc(SETERR[f.key] || '')}</div></div><div class="sc">${inp}</div></div>`;
+}
+function cardHtml(fs) {
+  let out = '', last = null;
+  for (const f of fs) {
+    if ((f.sec || '') !== last && f.sec) out += `<div class="ssec">${esc(f.sec)}</div>`;
+    last = f.sec || '';
+    out += fieldHtml(f);
+  }
+  return `<div class="scard">${out}</div>`;
 }
 function bindFields(root) {
   root.querySelectorAll('.srow[data-key]').forEach(row => {
@@ -132,14 +155,17 @@ function renderSet(keepScroll) {
 }
 function renderGroup(b, g) {
   const fs = g.fields.filter(setShown), basic = fs.filter(f => !f.adv), adv = fs.filter(f => f.adv);
-  const acts = SET_ACTIONS[g.id] || [];
+  const chOn = CHANNEL_OF[g.id] ? !!(SET.channels || {})[CHANNEL_OF[g.id]] || setGroupDirty(g.id) : true;
+  const acts = chOn ? (SET_ACTIONS[g.id] || []) : [];
+  const off = !chOn ? (OFF_HINT[g.id] || '') : '';
   b.innerHTML = `<div class="shead"><div><h3>${esc(g.title)}</h3><p class="sd">${esc(g.desc || '')}</p></div>`
     + (acts.length ? `<div class="sact">${acts.map((a, i) => `<button class="ghost" data-act="${i}">${esc(a.label)}</button>`).join('')}</div>` : '') + '</div>'
     + '<div id="setActMsg" class="smsg" role="status"></div>'
     + (g.id === 'upd' ? '<div id="updStatus" class="scard sinfo">Controllo…</div>' : '')
     + (g.id === 'web' ? '<div class="scard sinfo"><h4>App sul telefono</h4><p class="mut">Una pagina controlla rete, password e HTTPS e mostra i QR code da inquadrare col telefono.</p><p><a href="/m/setup" target="_blank" rel="noopener"><button class="ghost">Apri la guida con i QR</button></a></p></div>' : '')
-    + (basic.length ? `<div class="scard">${basic.map(fieldHtml).join('')}</div>` : '')
-    + (adv.length ? `<details class="sadv" ${SETADV[g.id] ? 'open' : ''}><summary>Opzioni avanzate <span class="mut">(${adv.length})</span></summary><div class="scard">${adv.map(fieldHtml).join('')}</div></details>` : '')
+    + (off ? `<div class="scard sinfo soff">${off}</div>` : '')
+    + (basic.length ? cardHtml(basic) : '')
+    + (adv.length ? `<details class="sadv" ${SETADV[g.id] ? 'open' : ''}><summary>Opzioni avanzate <span class="mut">(${adv.length})</span></summary>${cardHtml(adv)}</details>` : '')
     + (g.id === 'history' ? '<div id="histBox" class="scard sinfo"></div>' : '');
   bindFields(b);
   const det = b.querySelector('details.sadv'); if (det) det.addEventListener('toggle', () => { SETADV[g.id] = det.open; });

@@ -121,7 +121,7 @@
     const lm = (live && live.metrics) || {};
     $('hmLight').className = 'light ' + cls;
     $('hmWord').textContent = word;
-    $('hmHead').textContent = h.headline;
+    $('hmHead').textContent = h.headline === word ? '' : h.headline;
     const blocked = lm.blocked_processes || 0;
     const k = (l, v, c) => `<div class="kpi ${c || ''}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
     $('hmKpis').innerHTML =

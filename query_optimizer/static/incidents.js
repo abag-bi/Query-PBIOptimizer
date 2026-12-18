@@ -4,6 +4,8 @@ const incDlg = $('incDlg');
 let INC = {list: [], fc: null};
 const post = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}); return r.json(); };
 const SEVC = {critical: 'bad', warning: 'warn', info: ''};
+const SEVL = {critical: 'grave', warning: 'attenzione', info: 'nota'};
+window.sevL = s => SEVL[s] || s || '';
 const ROLEC = {causa: 'bad', conseguenza: 'warn', correlato: ''};
 const hm = t => t ? new Date(t * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) : '–';
 const dm = s => s == null ? '–' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
@@ -37,7 +39,7 @@ function incRenderList() {
   if (!l.length) { $('incList').innerHTML = '<div class="empty">Nessun incidente nel periodo: gli avvisi correlati compariranno qui raggruppati.</div>'; return; }
   $('incList').innerHTML = '<table><tr><th>Quando</th><th>Gravità</th><th>Incidente</th><th>Eventi</th><th>Stato</th><th></th></tr>' + l.map(x => {
     const st = x.outcome ? `<span class="tag ${x.outcome === 'risolto' ? 'save' : x.outcome === 'falso allarme' ? '' : 'warn'}">${esc(x.outcome)}</span>` : x.status === 'open' ? '<span class="tag bad">in corso</span>' : '<span class="tag">chiuso, da annotare</span>';
-    return `<tr class="clk" onclick="incOpen(${x.id})"><td>${fmtDT(x.first_ts)}</td><td><span class="tag ${SEVC[x.severity] || ''}">${esc(x.severity)}</span></td>
+    return `<tr class="clk" onclick="incOpen(${x.id})"><td>${fmtDT(x.first_ts)}</td><td><span class="tag ${SEVC[x.severity] || ''}">${esc(sevL(x.severity))}</span></td>
       <td><b>${esc(x.title)}</b><div class="mut" style="font-size:12px">${esc((x.root_cause || '').slice(0, 170))}</div></td><td>${x.n_events}</td><td>${st}${x.seen_before ? ` <span class="tag warn">già visto ${x.seen_before}×</span>` : ''}</td><td>›</td></tr>`;
   }).join('') + '</table>';
 }
@@ -63,7 +65,7 @@ async function incOpen(id) {
     <button onclick="incHide(${x.id},${x.last_ts},24)" title="Lo toglie dallo stato in breve; ricompare se arrivano eventi nuovi">🙈 Nascondi 24 h</button>
     <button onclick="incHide(${x.id},${x.last_ts},168)">🙈 7 giorni</button>
     ${root ? `<button onclick="incDlg.close();silenceDlg('${esc(root)}','${esc(ent).replace(/'/g, '')}')" title="Niente più notifiche per questo tipo di avviso">🔕 Silenzia «${esc(root)}»${ent ? ' · ' + esc(ent) : ''}</button>` : ''}</div>`;
-  $('incBody').innerHTML = `<p><span class="tag ${SEVC[x.severity]}">${esc(x.severity)}</span> <b>${esc(x.title)}</b> <span class="mut">${fmtDT(x.first_ts)} → ${fmtDT(x.last_ts)} · ${x.status === 'open' ? 'in corso' : 'chiuso'}</span></p>${hush}
+  $('incBody').innerHTML = `<p><span class="tag ${SEVC[x.severity]}">${esc(sevL(x.severity))}</span> <b>${esc(x.title)}</b> <span class="mut">${fmtDT(x.first_ts)} → ${fmtDT(x.last_ts)} · ${x.status === 'open' ? 'in corso' : 'chiuso'}</span></p>${hush}
     <div class="rec"><div class="rt">${esc(x.root_cause || '')}</div></div>
     ${x.suggestion ? `<div class="banner good">💡 ${esc(x.suggestion)}</div>` : ''}
     <h3>Catena degli eventi</h3>${chain}${sim}${acts}${incDiagHtml(x)}

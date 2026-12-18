@@ -101,7 +101,7 @@ def test_collector_pushes_critical_blocking(cfg):
     drive(col, src, time.time(), 55, 44)
     time.sleep(0.4)
     titles = [json.loads(c["data"])["body"] for c in rec.calls]
-    assert any("blocking" in t.lower() or "session 88" in t.lower() for t in titles)
+    assert any("blocc" in t.lower() or "sessione 88" in t.lower() for t in titles)
     assert all(json.loads(c["data"])["severity"] == "critical" for c in rec.calls)
 
 
