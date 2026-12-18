@@ -1,6 +1,7 @@
 // v6.0: diagnosis with Claude from an incident, dependency map, capacity / what-if, long-term history settings.
 const kindIcon = {job: '⏱', procedure: '⚙', table: '🗄', view: '👁', function: 'ƒ', package: '📦', cube: '🧊', trigger: '⚡'};
-const kTag = k => `<span class="tag">${kindIcon[k] || ''} ${esc(k)}</span>`;
+const kindName = {job: 'job', procedure: 'procedura', table: 'tabella', view: 'vista', function: 'funzione', package: 'pacchetto SSIS', cube: 'cubo', trigger: 'trigger'};
+const kTag = k => `<span class="tag">${kindIcon[k] || ''} ${esc(kindName[k] || k)}</span>`;
 const rawPost = async (u, b) => { const r = await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b || {})}); const j = await r.json().catch(() => ({})); return {ok: r.ok, status: r.status, j}; };
 
 // ---------------------------------------------------------------- 1) diagnosis with Claude (only on request)
@@ -117,7 +118,7 @@ async function histRender() {
     const s = await get('/api/archive/status');
     const t = s.target ? `${esc(s.target.kind === 'file' ? 'file' : 'SQL Server')}: <span class="mono">${esc(s.target.where)}</span>${s.target.size_mb != null ? ` (${s.target.size_mb} MB)` : ''}` : '–';
     const c = s.counts ? Object.entries(s.counts).map(([k, v]) => `${esc(k)}: ${v.toLocaleString('it-IT')}`).join(' · ') : '';
-    box.innerHTML = `<h3>Stato</h3><table><tr><td>Archivio attivo</td><td><b>${esc(s.backend)}</b> → ${t}</td></tr><tr><td>Ultima copia</td><td>${s.last_sync ? fmtDT(s.last_sync) + ` (${s.last_rows} righe nuove)` : 'non ancora'}</td></tr>
+    box.innerHTML = `<h4>Stato dello storico</h4><table><tr><td>Archivio attivo</td><td><b>${esc(s.backend)}</b> → ${t}</td></tr><tr><td>Ultima copia</td><td>${s.last_sync ? fmtDT(s.last_sync) + ` (${s.last_rows} righe nuove)` : 'non ancora'}</td></tr>
       <tr><td>Righe archiviate (questo server)</td><td>${c || '–'}</td></tr>${s.error ? `<tr><td>Errore</td><td style="color:var(--crit)">${esc(s.error)}</td></tr>` : ''}</table>
       <p><button onclick="histCall('/api/archive/sync','Copio')">⟳ Copia ora</button>
       <button ${s.backend === 'file' ? 'disabled' : ''} onclick="histMigrate('file')">➜ Migra nel file e passa al file</button>
@@ -165,6 +166,15 @@ async function plLoad() {
 }
 
 // ---------------------------------------------------------------- 4) several servers
+// v9.3: un solo elenco per server; le voci uguali diventano una riga con «×N»
+function srvItems(s) {
+  const LV = {ok: 'save', info: '', warn: 'warn', crit: 'bad'}, LW = {info: 'nota', warn: 'attenzione', crit: 'grave'};
+  let rows = ((s.summary || {}).items || []).map(i => ({cls: LV[i.level] || '', w: LW[i.level] || i.level, text: i.text}));
+  if (!rows.length) rows = (s.incidents || []).map(i => ({cls: SEVC[i.severity] || '', w: window.sevL ? sevL(i.severity) : i.severity, text: 'Incidente in corso: ' + i.title}));
+  const g = [];
+  rows.forEach(r => { const x = g.find(y => y.text === r.text); if (x) x.n++; else g.push(Object.assign({n: 1}, r)); });
+  return g.map(r => `<div style="margin:4px 0"><span class="tag ${r.cls}">${esc(r.w)}</span> ${esc(r.text)}${r.n > 1 ? ` <span class="mut">×${r.n}</span>` : ''}</div>`).join('');
+}
 async function srvLoad() {
   try {
     const d = await get('/api/fleet');
@@ -172,8 +182,7 @@ async function srvLoad() {
     $('srvBox').innerHTML = '<section class="grid2">' + d.servers.map(s => `<div class="card"><h2>${esc(s.name)} ${s.local ? '<span class="tag">questo</span>' : ''} ${s.ok ? `<span class="tag ${LV[(s.summary || {}).level] || ''}">${esc((s.summary || {}).headline || 'ok')}</span>` : '<span class="tag bad">non raggiungibile</span>'}</h2>
       ${s.error ? `<div class="banner bad">${esc(s.error)}</div>` : ''}
       <div class="mut" style="font-size:12px">${s.version ? 'v' + esc(s.version) : ''}${s.collector_age_sec != null ? ' · dati di ' + Math.round(s.collector_age_sec) + ' s fa' : ''}</div>
-      ${((s.summary || {}).items || []).map(i => `<div style="margin:3px 0"><span class="tag ${LV[i.level] || ''}">${esc(i.level)}</span> ${esc(i.text)}</div>`).join('')}
-      ${(s.incidents || []).length ? '<h3>Incidenti aperti</h3>' + s.incidents.map(i => `<div style="margin:3px 0"><span class="tag ${SEVC[i.severity] || ''}">${esc(i.severity)}</span> ${esc(i.title)} <span class="mut">${hm(i.last_ts)}</span></div>`).join('') : ''}
+      ${srvItems(s)}
       ${s.url ? `<p><a href="${esc(s.url)}" target="_blank">↗ Apri la dashboard di ${esc(s.name)}</a></p>` : ''}</div>`).join('') + '</section>' +
       '<div id="srvEdit"></div>';
     srvEditLoad();
@@ -222,25 +231,25 @@ async function meLoad() {
 meLoad();
 const ROLEL = {viewer: 'solo lettura', operator: 'operatore (azioni con conferma)', admin: 'amministratore'};
 async function usrRender() {
-  const b = $('setBody'); b.innerHTML = '<h3>👥 Utenti e ruoli</h3><p>Carico…</p>';
+  const b = $('usrBox'); if (!b) return; b.innerHTML = '<h4>Utenti e ruoli</h4><p>Carico…</p>';
   try {
     const d = await get('/api/users');
     const roleSel = (id, cur) => `<select id="${id}">${d.roles.map(r => `<option value="${r}" ${r === cur ? 'selected' : ''}>${esc(ROLEL[r])}</option>`).join('')}</select>`;
-    b.innerHTML = `<h3>👥 Utenti e ruoli</h3>
+    b.innerHTML = `<h4>Utenti e ruoli</h4>
       <p class="mut">Ruoli: <b>solo lettura</b> guarda; <b>operatore</b> annota, chiede la diagnosi e propone azioni (ognuna con anteprima e conferma); <b>amministratore</b> cambia impostazioni, utenti, storico e aggiornamenti. Ogni azione registrata nell'audit porta il nome di chi l'ha fatta.
-      ${d.ldap ? 'Il login di dominio (Active Directory) è attivo: gli utenti di dominio compaiono qui al primo accesso e il ruolo arriva dai gruppi (Impostazioni → Accesso: Windows/AD).' : 'Per usare Active Directory configura «Accesso: Windows/AD e ruoli» nelle impostazioni.'} ${d.sso ? 'Accesso Windows tramite proxy attivo.' : ''}</p>
+      ${d.ldap ? 'Il login di dominio (Active Directory) è attivo: gli utenti di dominio compaiono qui al primo accesso e il ruolo arriva dai gruppi (Impostazioni → Active Directory).' : 'Per usare Active Directory configura «Active Directory» nelle impostazioni.'} ${d.sso ? 'Accesso Windows tramite proxy attivo.' : ''}</p>
       <table><tr><th>Utente</th><th>Origine</th><th>Ruolo</th><th>Ultimo accesso</th><th></th></tr>${d.users.map(u => `<tr><td><b>${esc(u.username)}</b>${u.disabled ? ' <span class="tag bad">disattivato</span>' : ''}</td><td>${u.source === 'local' ? 'locale' : 'Windows/AD'}</td>
         <td><select onchange="usrUpd('${esc(u.username).replace(/'/g, '&#39;')}',{role:this.value})">${d.roles.map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${esc(ROLEL[r])}</option>`).join('')}</select></td>
         <td class="mut">${u.last_login ? fmtDT(u.last_login) : '–'}</td>
         <td><button onclick="usrUpd('${esc(u.username).replace(/'/g, '&#39;')}',{disabled:${u.disabled ? 'false' : 'true'}})">${u.disabled ? 'Riattiva' : 'Disattiva'}</button>
         ${u.source === 'local' ? `<button onclick="usrPwd('${esc(u.username).replace(/'/g, '&#39;')}')">Nuova password</button>` : ''} <button style="color:var(--crit)" onclick="usrDel('${esc(u.username).replace(/'/g, '&#39;')}')">Elimina</button></td></tr>`).join('') || '<tr><td colspan="5" class="mut">Nessun utente: finora si entra con la password condivisa.</td></tr>'}</table>
-      <h3>Nuovo utente</h3><p><input id="uNew" placeholder="nome utente"> <input id="uPw" type="password" placeholder="password (min. 8)"> ${roleSel('uRole', 'operator')} <button onclick="usrAdd(false)" style="background:var(--acc);color:#fff">Aggiungi locale</button></p>
-      <p><input id="uAd" placeholder="account di dominio (es. mario.rossi)"> ${roleSel('uAdRole', 'viewer')} <button onclick="usrAdd(true)">Preassegna ruolo a un utente di dominio</button></p>
-      <p class="mut" style="font-size:12px">Appena esiste almeno un utente, la pagina di accesso chiede «Utente» e password; lasciando vuoto l'utente vale ancora la password condivisa (amministratore).</p><div id="usrMsg"></div>
-      <h3>Chi ha fatto cosa (ultimi 30 giorni)</h3><div id="usrAudit"></div>`;
+      <h4 style="margin-top:18px">Aggiungi un utente</h4><div class="ugrid"><label>Nome utente<input type="text" id="uNew" autocomplete="off"></label><label>Password (almeno 8)<input id="uPw" type="password" autocomplete="new-password"></label><label>Ruolo${roleSel('uRole', 'operator')}</label><button class="primary" onclick="usrAdd(false)">Aggiungi</button></div>
+      <div class="ugrid"><label>Oppure un account di dominio<input type="text" id="uAd" placeholder="mario.rossi" autocomplete="off"></label><label>Ruolo${roleSel('uAdRole', 'viewer')}</label><span></span><button class="ghost" onclick="usrAdd(true)">Assegna il ruolo</button></div>
+      <p class="mut" style="font-size:12px;margin-top:10px">Appena esiste almeno un utente, la pagina di accesso chiede «Utente» e password; lasciando vuoto l'utente vale ancora la password condivisa (amministratore).</p><div id="usrMsg"></div>
+      <h4 style="margin-top:16px">Chi ha fatto cosa (ultimi 30 giorni)</h4><div id="usrAudit"></div>`;
     const a = await get('/api/audit/actors?days=30');
     $('usrAudit').innerHTML = a.length ? '<table><tr><th>Chi</th><th>Azioni registrate</th><th>Eseguite</th><th>Ultima</th></tr>' + a.map(x => `<tr><td><b>${esc(x.actor)}</b></td><td class="num">${x.n}</td><td class="num">${x.executed || 0}</td><td class="mut">${fmtDT(x.last_ts)}</td></tr>`).join('') + '</table>' : '<div class="mut">Nessuna azione registrata.</div>';
-  } catch (e) { b.innerHTML = '<h3>👥 Utenti e ruoli</h3><div class="banner bad">' + esc(e.message) + '</div>'; }
+  } catch (e) { b.innerHTML = '<h4>Utenti e ruoli</h4><div class="banner bad">' + esc(e.message) + '</div>'; }
 }
 async function usrCall(method, url, body) { const r = await fetch(url, {method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined}); const j = await r.json().catch(() => ({})); if (!r.ok) { $('usrMsg').innerHTML = `<span style="color:var(--crit)">${esc(j.detail || 'Errore')}</span>`; return false; } return true; }
 async function usrAdd(ad) { const ok = await usrCall('POST', '/api/users', ad ? {username: $('uAd').value, role: $('uAdRole').value} : {username: $('uNew').value, password: $('uPw').value, role: $('uRole').value}); if (ok) usrRender(); }
@@ -248,27 +257,4 @@ async function usrUpd(u, b) { if (await usrCall('PUT', '/api/users/' + encodeURI
 async function usrPwd(u) { const p = await qoaPrompt('Nuova password per ' + u + ' (min. 8 caratteri):', '', {password: true}); if (p && await usrCall('PUT', '/api/users/' + encodeURIComponent(u), {password: p})) $('usrMsg').textContent = '✔ password cambiata'; }
 async function usrDel(u) { if (await qoaConfirm('Eliminare l\'utente ' + u + '?') && await usrCall('DELETE', '/api/users/' + encodeURIComponent(u))) usrRender(); }
 
-// ---------------------------------------------------------------- 7b) updates with rollback (settings > service)
-async function updRender() {
-  const box = $('updBox'); if (!box) return;
-  try {
-    const d = await get('/api/update/backups');
-    box.innerHTML = `<h3>⬆ Aggiornamento</h3><p class="mut">Scegli lo zip della nuova versione: viene salvato un backup di quella in uso (con la tua configurazione), controllato che la nuova si avvii e, se non parte, ripristinata la precedente. Configurazione e dati non vengono toccati. Dopo l'aggiornamento riavvia il monitor.</p>
-      <p><input type="file" id="updFile" accept=".zip"> <button onclick="updGo()" style="background:var(--acc);color:#fff">Installa aggiornamento</button></p>
-      ${d.backups.length ? '<table><tr><th>Backup</th><th>Versione</th><th>Dimensione</th><th></th></tr>' + d.backups.map(b => `<tr><td class="mono">${esc(b.name)}</td><td>${esc(b.version)}</td><td class="num">${b.size_mb} MB</td><td><button onclick="updBack('${esc(b.name)}')">Torna a questa versione</button></td></tr>`).join('') + '</table>' : '<div class="mut">Nessun backup ancora.</div>'}`;
-  } catch (e) { box.innerHTML = ''; }
-}
-async function updGo() {
-  const f = $('updFile').files[0]; if (!f) { $('svcMsg').textContent = 'Scegli prima lo zip.'; return; }
-  $('svcMsg').textContent = 'Installo…';
-  const r = await fetch('/api/update', {method: 'POST', headers: {'Content-Type': 'application/zip'}, body: f}); const j = await r.json().catch(() => ({}));
-  $('svcMsg').innerHTML = !r.ok ? `<span style="color:var(--crit)">${esc(j.detail || 'Errore')}</span>` : j.ok ? `<span style="color:var(--ok,#3fb27f)">✔ ${esc(j.from)} → ${esc(j.to)} installata. Riavvia il monitor (pulsante sopra) per usarla.</span>` : `<span style="color:var(--crit)">${esc(j.error)}</span>`;
-  updRender();
-}
-async function updBack(name) {
-  if (!await qoaConfirm('Tornare alla versione del backup ' + name + '? Poi riavvia il monitor.')) return;
-  const r = await fetch('/api/update/rollback', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})}); const j = await r.json().catch(() => ({}));
-  $('svcMsg').innerHTML = r.ok ? `<span style="color:var(--ok,#3fb27f)">✔ ripristinata la versione ${esc(j.to)}. Riavvia il monitor.</span>` : `<span style="color:var(--crit)">${esc(j.detail || 'Errore')}</span>`;
-  updRender();
-}
 if (location.hash === '#piani') showTab('pln'); else if (location.hash === '#server') showTab('srv');

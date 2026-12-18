@@ -24,7 +24,10 @@ LABEL = {"blocking": "Blocco", "deadlock": "Deadlock", "spike": "Picco di carico
          "job_slow": "Job lento", "job_regression": "Job che peggiora", "job_failed": "Job fallito", "io_latency": "Latenza disco",
          "memory_pressure": "Pressione memoria", "long_running": "Richiesta lunga", "log_space": "Log pieno", "tempdb": "tempdb",
          "open_transaction": "Transazione aperta", "memory_grant": "Attesa memoria", "plan_regression": "Piano peggiorato",
-         "job_forecast": "Previsione sforamento"}
+         "job_forecast": "Previsione sforamento", "pbi_refresh_failed": "Refresh Power BI fallito",
+         "pbi_refresh_long": "Refresh Power BI lungo", "pbi_sla": "Power BI in ritardo", "pbi_gateway": "Gateway Power BI",
+         "pbi_auth": "Accesso Power BI scaduto", "pbi_orchestration": "Orchestrazione Power BI", "ssis_failures": "Pacchetto SSIS fallito",
+         "ssis_slow": "Pacchetto SSIS lento", "ssas_long": "Elaborazione SSAS lunga"}
 
 
 def entities(kind: str, details: dict) -> set[str]:
@@ -41,6 +44,8 @@ def entities(kind: str, details: dict) -> set[str]:
             out.add(f"db:{d[k]}")
     if d.get("metric"):
         out.add(f"metric:{d['metric']}")
+    if d.get("dataset_id"):  # Power BI: alerts about the same dataset belong together
+        out.add(f"pbi:{d['dataset_id']}")
     return out
 
 
@@ -101,7 +106,7 @@ def _chain(rows: list[dict]) -> tuple[list[dict], dict | None]:
 
 
 def fingerprint(root_kind: str, ents: set[str], kinds: set[str]) -> str:
-    main = sorted(e for e in ents if e.startswith(("job:", "db:", "metric:")))[:2]
+    main = sorted(e for e in ents if e.startswith(("job:", "db:", "metric:", "pbi:")))[:2]
     return root_kind + "|" + ",".join(main) + "|" + ",".join(sorted(kinds))
 
 
@@ -130,6 +135,20 @@ def refresh(db: Storage, iid: int) -> None:
                 json.dumps(sorted(ents)), fingerprint(root["kind"], ents, kinds), len(rows), iid))
 
 
+def relabel(db: Storage) -> int:
+    """v9.3: incidents saved by older versions may have a raw kind as title (e.g. 'pbi_refresh_long'): give them the label."""
+    n = 0
+    for k, lab in LABEL.items():
+        if "_" not in k:
+            continue
+        for r in db.query("SELECT id, title FROM incidents WHERE title = ? OR title LIKE ?", (k, k + " %")):
+            if not r["title"].startswith(k):
+                continue
+            db.execute("UPDATE incidents SET title=? WHERE id=?", (lab + r["title"][len(k):], r["id"]))
+            n += 1
+    return n
+
+
 def close_stale(db: Storage, now: float | None = None, window_min: int = 20) -> int:
     """Incidents quiet for 2 windows are closed (still open to notes: 'resolve' can be recorded afterwards)."""
     now = now or time.time()
@@ -142,8 +161,8 @@ def close_stale(db: Storage, now: float | None = None, window_min: int = 20) -> 
 # ------------------------------------------------------------------ memory
 def _score(a: dict, b: dict) -> float:
     ka, kb = _kinds(a), _kinds(b)
-    ea = {e for e in _ents(a) if e.startswith(("job:", "db:", "metric:"))}
-    eb = {e for e in _ents(b) if e.startswith(("job:", "db:", "metric:"))}
+    ea = {e for e in _ents(a) if e.startswith(("job:", "db:", "metric:", "pbi:"))}
+    eb = {e for e in _ents(b) if e.startswith(("job:", "db:", "metric:", "pbi:"))}
     j = len(ka & kb) / max(len(ka | kb), 1)
     e = len(ea & eb) / max(len(ea | eb), 1) if (ea or eb) else 0.5
     root = 0.2 if (a.get("fingerprint") or "").split("|")[0] == (b.get("fingerprint") or "").split("|")[0] else 0.0

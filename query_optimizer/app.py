@@ -318,7 +318,9 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
     # ---- settings window (same engine as manage.py)
     @app.get("/api/settings")
     def settings_get():
-        return {"groups": settings_schema.GROUPS, "values": config_store.public_values(cfg), "auth": config_store.password_state(cfg),
+        return {"groups": settings_schema.GROUPS, "menu": settings_schema.MENU, "pages": settings_schema.PAGES,
+                "channels": {**collector.notifier.channels(), "push": bool(cfg.push_enabled)},
+                "values": config_store.public_values(cfg), "auth": config_store.password_state(cfg),
                 "config_path": cfg.config_path or str(config_store.config_path()), "version": __version__, "root": str(ROOT),
                 "supervised": os.environ.get("QOA_SUPERVISED") == "1", "demo": cfg.demo}
 
@@ -444,8 +446,24 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
         return {"ok": True}
 
     @app.post("/api/notify/test")
-    def notify_test():
+    def notify_test(channel: str = ""):
         ch = collector.notifier.channels()
+        if channel in ("webhook", "email"):   # v9.3: prova di un solo canale, con esito leggibile
+            if not ch[channel]:
+                return {"ok": False, "detail": "Teams non è configurato: manca l'URL del webhook." if channel == "webhook" else "Email non configurata: servono server SMTP e almeno un destinatario."}
+            n = collector.notifier
+            try:
+                if channel == "webhook":
+                    n._send_webhook("Prova da QOA", f"Messaggio di prova da Query Optimizer ({cfg.server}).", "info", n._link(None))
+                else:
+                    n._send_email("Prova da QOA", f"Messaggio di prova da Query Optimizer ({cfg.server}).", n._link(None))
+            except Exception as e:  # noqa: BLE001
+                msg = str(getattr(e, "reason", "") or e)
+                for sec in (cfg.smtp_password, cfg.notify_webhook_url):
+                    if sec:
+                        msg = msg.replace(sec, "•••")
+                return {"ok": False, "detail": f"Invio non riuscito: {msg[:300]}"}
+            return {"ok": True, "detail": "Messaggio di prova inviato a Teams." if channel == "webhook" else f"Email di prova inviata a {', '.join(cfg.mail_to)}."}
         if not any(ch.values()):
             raise HTTPException(400, "nessun canale configurato (notify_webhook_url o smtp_host + mail_to)")
         collector.notifier.send("Test notifica", f"Messaggio di prova da Query Optimizer ({cfg.server}).", "critical", blocking=True)

@@ -460,7 +460,7 @@ def test_job_failures_listed_per_job_and_can_be_hidden(client):
     assert client.post("/api/health/snooze", json={"key": a["key"], "marker": a["marker"], "hours": 24}).status_code == 200
     h = client.get("/api/health/summary").json()
     assert not any("JobA" in i["text"] for i in h["items"]) and any("JobA" in i["text"] for i in h["hidden"])
-    assert h["headline"].startswith("1 cose")
+    assert h["headline"].startswith("1 cosa")
     # a NEW failure of the same job brings it back
     import time
     db.execute("INSERT INTO job_failures VALUES(?,?,?,?)", ("JobA", "2026-12-14 09:00:00", 5, time.time() + 5))

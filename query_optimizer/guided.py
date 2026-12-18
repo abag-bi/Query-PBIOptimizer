@@ -62,7 +62,7 @@ class ActionGuard:
         if kind not in ("update_stats", "job_reschedule"):
             return self._refuse(kind, "Azione sconosciuta.")
         if not getattr(self.cfg, "allow_actions", False):
-            return self._refuse(kind, 'Le azioni guidate sono disattivate. Attivale in Impostazioni → Azioni ("allow_actions").', params)
+            return self._refuse(kind, 'Le azioni guidate sono disattivate. Attivale in Impostazioni → Azioni consentite → «Azioni guidate».', params)
         try:
             preview = getattr(self, f"_preview_{kind}")(params)
         except (ValueError, KeyError) as e:

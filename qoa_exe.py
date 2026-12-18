@@ -1,6 +1,6 @@
 """Punto d'ingresso unico: QOA.exe (o `python qoa_exe.py`).
 
-  QOA.exe                  icona nell'area di notifica: avvia il monitor e apre la dashboard
+  QOA.exe [--no-browser]   icona nell'area di notifica: avvia il monitor e apre la dashboard (senza console)
   QOA.exe run [--demo]     monitor in questa finestra (log a console)
   QOA.exe password         imposta/cambia la password della dashboard      (= manage password)
   QOA.exe settings         menu interattivo delle impostazioni              (= manage)
@@ -62,6 +62,71 @@ def cmd_open() -> int:
     return 0
 
 
+def _just_updated(minutes: float = 15) -> bool:
+    """v9.3: un aggiornamento è appena passato (data/updates/update.log scritto da poco)."""
+    try:
+        return time.time() - (app_dir() / "data" / "updates" / "update.log").stat().st_mtime < minutes * 60
+    except OSError:
+        return False
+
+
+def _browser_seen(max_age: float = 12) -> bool:
+    """Una scheda della dashboard ha appena chiamato il monitor (la vede /api/health)."""
+    import json
+    try:
+        from query_optimizer.localurl import urlopen
+        h = json.loads(urlopen(_url().replace("localhost", "127.0.0.1") + "/api/health", timeout=2).read())
+        return h.get("browser_seen_sec") is not None and h["browser_seen_sec"] < max_age
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def open_when_ready(wait_tab: float | None = None) -> bool:
+    """Apre la dashboard quando il monitor risponde, ma NON se una scheda già aperta si ricollega da sola
+    (dopo un aggiornamento o un riavvio la vecchia scheda si ricarica: prima se ne aprivano due). Ritorna True se ha aperto."""
+    for _ in range(90):
+        if _alive():
+            break
+        time.sleep(1)
+    wait_tab = wait_tab if wait_tab is not None else (25 if _just_updated() else 6)
+    t0 = time.time()
+    while time.time() - t0 < wait_tab:
+        if _browser_seen():
+            return False
+        time.sleep(1)
+    webbrowser.open(_url())
+    return True
+
+
+def _detach_from_console(args: list[str]) -> bool:
+    """v9.3: la tray non deve lasciare una finestra di console aperta. Se questo processo ha una console visibile
+    (doppio clic, Esegui di Windows, Windows Terminal come terminale predefinito) si rilancia senza console e chiude questa.
+    Ritorna True se il chiamante deve uscire."""
+    if os.name != "nt" or os.environ.get("QOA_DETACHED") == "1":
+        return False
+    import ctypes
+    if not ctypes.windll.kernel32.GetConsoleWindow():
+        return False
+    from query_optimizer.frozen import clean_env
+    flags = 0x00000008 | 0x00000200 | 0x08000000      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+    try:
+        subprocess.Popen(self_cmd(*args), cwd=app_dir(), creationflags=flags, close_fds=True,
+                         env={**clean_env(), "QOA_DETACHED": "1"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        _hide_console()
+        return False
+    return True
+
+
+def _show_console() -> None:
+    """Comandi interattivi (impostazioni, diagnosi, password...): l'exe nasconde la console all'avvio (hide-early), qui la rimostra."""
+    if os.name == "nt":
+        import ctypes
+        w = ctypes.windll.kernel32.GetConsoleWindow()
+        if w:
+            ctypes.windll.user32.ShowWindow(w, 5)
+
+
 def _startup(on: bool | None) -> bool:
     """HKCU\\...\\Run: legge (on=None) o imposta l'avvio automatico della tray. Solo Windows."""
     if os.name != "nt":
@@ -94,16 +159,21 @@ def _hide_console() -> None:
 
 def cmd_tray(args: list[str]) -> int:
     demo = "--demo" in args
+    no_browser = "--no-browser" in args
     if _alive():                       # già in esecuzione: apri solo il browser
-        webbrowser.open(_url())
+        if not no_browser:
+            webbrowser.open(_url())
+        return 0
+    if _detach_from_console(args):     # riparte senza console; questa finestra si chiude
         return 0
     try:
         import pystray
         from PIL import Image
     except ImportError:
         print("pystray/Pillow non disponibili: avvio senza icona (usa Ctrl+C per fermare).")
-        threading.Thread(target=cmd_open, daemon=True).start()
-        return cmd_run(args)
+        if not no_browser:
+            threading.Thread(target=open_when_ready, daemon=True).start()
+        return cmd_run([a for a in args if a != "--no-browser"])
     _hide_console()
     log = app_dir() / "data"
     log.mkdir(exist_ok=True)
@@ -120,7 +190,8 @@ def cmd_tray(args: list[str]) -> int:
 
     def watch():
         spawn()
-        threading.Thread(target=cmd_open, daemon=True).start()
+        if not no_browser:
+            threading.Thread(target=open_when_ready, daemon=True).start()
         while not state["stop"]:
             time.sleep(5)
             p = state["proc"]
@@ -287,9 +358,11 @@ def cmd_run(args: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if not argv or (argv[0] == "--demo"):
+    if not argv or argv[0] in ("--demo", "--no-browser"):
         return cmd_tray(argv)
     cmd, rest = argv[0], argv[1:]
+    if FROZEN and cmd not in ("tray", "run", "open", "mcp", "supervisor", "multi", "update-run", "update-guard", "configure", "version", "--version"):
+        _show_console()               # impostazioni, diagnosi, password, cert...: la console serve
     if cmd in ("-h", "--help", "help"):
         print(__doc__)
         return 0

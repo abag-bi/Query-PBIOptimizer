@@ -83,8 +83,8 @@ class AnomalyDetector:
             who = head.get("job_name") or head.get("program_name") or head.get("login_name")
             res.append({
                 "kind": "blocking", "severity": sev, "key": key,
-                "message": (f"Session {head['session_id']} ({who}) is blocking {c['blocked_count']} "
-                            f"session(s); longest wait {wait_s:.0f}s"),
+                "message": (f"La sessione {head['session_id']} ({who}) blocca {c['blocked_count']} "
+                            f"sessioni; attesa più lunga {wait_s:.0f} s"),
                 "details": {"head_session": head["session_id"], "blocked_count": c["blocked_count"],
                             "max_wait_s": wait_s, "head_job": head.get("job_name"), "head_program": head.get("program_name")},
             })
@@ -113,8 +113,8 @@ class AnomalyDetector:
                 self._long_seen.add(ident)
                 res.append({
                     "kind": "job_slow", "severity": "warning", "key": f"jobslow:{job}:{ident[1]}",
-                    "message": (f"Job {job} running for {el/60000:.0f} min vs usual median {base['median_s']/60:.0f} min "
-                                f"(p90 {base['p90_s']/60:.0f} min, {base['n']} runs{', same time band' if base.get('slot') else ''})"),
+                    "message": (f"Job {job} in corso da {el/60000:.0f} min, di solito {base['median_s']/60:.0f} min "
+                                f"(p90 {base['p90_s']/60:.0f} min, {base['n']} esecuzioni{', stessa fascia oraria' if base.get('slot') else ''})"),
                     "details": {"job": job, "session_id": r["session_id"], "elapsed_min": el / 60000,
                                 "median_min": base["median_s"] / 60, "p90_min": base["p90_s"] / 60,
                                 "ratio_vs_median": (el / 1000) / max(base["median_s"], 1),
@@ -129,8 +129,8 @@ class AnomalyDetector:
             who = job or r.get("obj") or r.get("program_name")
             res.append({
                 "kind": "long_running", "severity": "info", "key": f"long:{ident[0]}:{ident[1]}",
-                "message": f"Session {r['session_id']} ({who}) running for {el/60000:.0f} min "
-                           f"on {r.get('db')} (wait: {r.get('wait_type') or 'none'})",
+                "message": f"Sessione {r['session_id']} ({who}) in corso da {el/60000:.0f} min "
+                           f"su {r.get('db')} (attesa: {r.get('wait_type') or 'nessuna'})",
                 "details": {"session_id": r["session_id"], "job": job, "obj": r.get("obj"),
                             "db": r.get("db"), "elapsed_min": el / 60000, "logical_reads": r.get("logical_reads")},
             })
@@ -174,12 +174,12 @@ class AnomalyDetector:
             med = statistics.median(h)
             if v < self.cfg.ple_critical and med > v * 2 and self._cooldown_ok("ple", now, cooldown=1800):
                 return [{"kind": "memory_pressure", "severity": "warning", "key": "ple",
-                         "message": f"Page life expectancy dropped to {v}s (recent median {med:.0f}s)",
+                         "message": f"Page life expectancy scesa a {v} s (mediana recente {med:.0f} s)",
                          "details": {"ple": v, "median": med}}]
             if med < self.cfg.ple_critical and self._cooldown_ok("ple_low", now, cooldown=6 * 3600):
                 return [{"kind": "memory_pressure", "severity": "info", "key": "ple_low",
-                         "message": f"Page life expectancy persistently low (median {med:.0f}s): buffer pool is under "
-                                    f"constant pressure, expect heavy physical I/O",
+                         "message": f"Page life expectancy sempre bassa (mediana {med:.0f} s): la memoria è sotto "
+                                    f"pressione costante, aspettati molte letture da disco",
                          "details": {"ple": v, "median": med}}]
         return []
 
@@ -191,13 +191,13 @@ class AnomalyDetector:
         waited = sum((io_wait_ms or {}).values())
         wlog = (io_wait_ms or {}).get("WRITELOG", 0)
         if worst and worst["ftype"] == "LOG" and worst["avg_write_ms"] >= self.cfg.io_write_warn_ms:
-            return "real_log", "warning", (f"REAL: the transaction log file {worst['file']} ({worst.get('drive') or '?'}) is slow "
-                                           f"({worst['avg_write_ms']:.0f} ms/write); commits wait on it (WRITELOG {wlog/1000:.0f}s in 5 min)")
+            return "real_log", "warning", (f"REALE: il file di log {worst['file']} ({worst.get('drive') or '?'}) è lento "
+                                           f"({worst['avg_write_ms']:.0f} ms a scrittura); i commit lo aspettano (WRITELOG {wlog/1000:.0f} s in 5 min)")
         if waited >= 15_000:
-            return "real_waits", "warning", f"queries waited {waited/1000:.0f}s on I/O in the last 5 min: the latency is hurting them"
+            return "real_waits", "warning", f"le query hanno atteso il disco per {waited/1000:.0f} s negli ultimi 5 min: la latenza le sta rallentando"
         if worst:
-            return "burst", "info", (f"likely a checkpoint/lazy-writer burst on {worst['file']} (avg write {worst['avg_write_kb']:.0f} KB): "
-                                     f"queries waited only {waited/1000:.1f}s on I/O in 5 min, so probably harmless")
+            return "burst", "info", (f"probabile raffica di checkpoint su {worst['file']} (scrittura media {worst['avg_write_kb']:.0f} KB): "
+                                     f"le query hanno atteso il disco solo {waited/1000:.1f} s in 5 min, quindi probabilmente innocua")
         return "unverified", "warning", "per-file detail not available"
 
     # -- slow-cycle signals (resources, I/O, jobs, deadlocks)
@@ -220,33 +220,33 @@ class AnomalyDetector:
                 self._log_alerted[r["db"]] = (pct, now)
                 reuse = {x["db"]: x["wait"] for x in res.get("log_reuse", [])}.get(r["db"])
                 emit("log_space", "critical" if pct >= c.log_crit_pct else "warning", f"log:{r['db']}",
-                     f"Transaction log of {r['db']} is {pct}% full" + (f" (log_reuse_wait: {reuse})" if reuse else ""),
+                     f"Log delle transazioni di {r['db']} pieno al {pct}%" + (f" (log_reuse_wait: {reuse})" if reuse else ""),
                      {"db": r["db"], "pct": pct, "log_reuse_wait": reuse})
         for t in (res or {}).get("tempdb", []):
             if t["tempdb_mb"] >= c.tempdb_warn_mb:
                 emit("tempdb", "warning", f"tempdb:{t['session_id']}",
-                     f"Session {t['session_id']} is using {t['tempdb_mb']/1024:.1f} GB of tempdb",
+                     f"La sessione {t['session_id']} usa {t['tempdb_mb']/1024:.1f} GB di tempdb",
                      {"session_id": t["session_id"], "tempdb_mb": t["tempdb_mb"]})
         for t in (res or {}).get("open_tx", []):
             if t["status"] == "sleeping" and t["age_s"] >= c.open_tx_warn_min * 60:
                 emit("open_transaction", "warning", f"opentx:{t['session_id']}",
-                     f"Idle session {t['session_id']} ({t.get('login_name')}) holds a transaction open for "
-                     f"{t['age_s']/60:.0f} min on {t.get('db')}", dict(t))
+                     f"La sessione inattiva {t['session_id']} ({t.get('login_name')}) tiene aperta una transazione da "
+                     f"{t['age_s']/60:.0f} min su {t.get('db')}", dict(t))
         waiting = [m for m in (res or {}).get("mem_grants", []) if (m.get("wait_time_ms") or 0) >= 30_000]
         if waiting:
-            emit("memory_grant", "warning", "memgrant", f"{len(waiting)} request(s) waiting for a memory grant "
-                 f"(longest {max(m['wait_time_ms'] for m in waiting)/1000:.0f}s)", {"sessions": [m["session_id"] for m in waiting]})
+            emit("memory_grant", "warning", "memgrant", f"{len(waiting)} richieste in attesa di memoria "
+                 f"(la più lunga da {max(m['wait_time_ms'] for m in waiting)/1000:.0f} s)", {"sessions": [m["session_id"] for m in waiting]})
         for io in io_rates:
             if io["writes"] >= 1000 and io["avg_write_ms"] >= c.io_write_warn_ms:
                 verdict, sev, note = self._write_verdict(io["db"], (res or {}).get("io_files", []), io_wait_ms)
-                emit("io_latency", sev, f"iow:{io['db']}", f"Write latency on {io['db']}: {io['avg_write_ms']:.0f} ms avg "
-                     f"over the last interval ({io['writes']} writes) - {note}", {**io, "verdict": verdict})
+                emit("io_latency", sev, f"iow:{io['db']}", f"Latenza di scrittura su {io['db']}: {io['avg_write_ms']:.0f} ms in media "
+                     f"nell'ultimo intervallo ({io['writes']} scritture) - {note}", {**io, "verdict": verdict})
             if io["reads"] >= 1000 and io["avg_read_ms"] >= c.io_read_warn_ms:
-                emit("io_latency", "warning", f"ior:{io['db']}", f"Read latency on {io['db']}: {io['avg_read_ms']:.0f} ms avg "
-                     f"over the last interval ({io['reads']} reads)", dict(io))
+                emit("io_latency", "warning", f"ior:{io['db']}", f"Latenza di lettura su {io['db']}: {io['avg_read_ms']:.0f} ms in media "
+                     f"nell'ultimo intervallo ({io['reads']} letture)", dict(io))
         for f in new_failures:
             out.append({"kind": "job_failed", "severity": "warning", "key": f"jobfail:{f['job']}:{f['run_start']}",
-                        "message": f"Job {f['job']} failed (started {f['run_start']}, ran {f['dur_s']}s)", "details": dict(f)})
+                        "message": f"Job {f['job']} fallito (avviato {f['run_start']}, durata {f['dur_s']} s)", "details": dict(f)})
         for d in new_deadlocks:
             out.append({"kind": "deadlock", "severity": "warning", "key": f"deadlock:{d['key']}",
                         "message": f"Deadlock at {d['ts']}: {d['summary']}", "details": {"deadlock_key": d["key"], **d}})

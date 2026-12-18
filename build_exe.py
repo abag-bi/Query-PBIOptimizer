@@ -49,7 +49,8 @@ def main() -> int:
             "--hidden-import", "cryptography", "--hidden-import", "h11", "--hidden-import", "anyio._backends._asyncio",
             str(HERE / "qoa_exe.py")]
     if os.name == "nt":   # driver ODBC e icona: solo su Windows (su Linux libodbc non c'è)
-        args[-1:-1] = ["--hidden-import", "pyodbc", "--hidden-import", "pystray._win32"]
+        # v9.3: la console si nasconde appena l'exe parte (doppio clic, avvio con Windows); i comandi da riga di comando la rimostrano
+        args[-1:-1] = ["--hidden-import", "pyodbc", "--hidden-import", "pystray._win32", "--hide-console", "hide-early"]
     else:
         args[-1:-1] = ["--exclude-module", "pyodbc", "--exclude-module", "pystray"]
     if (HERE / "query_optimizer" / "static" / "qoa.ico").exists():

@@ -62,7 +62,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: 
 [Run]
 Filename: "{app}\QOA.exe"; Description: "Avvia QOA ora"; Flags: nowait postinstall skipifsilent; Check: not WizardIsTaskSelected('service')
 ; aggiornamento automatico (Setup silenzioso lanciato da QOA): QOA riparte da solo, oppure riparte il servizio
-Filename: "{app}\QOA.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: not ServiceInstalled
+Filename: "{app}\QOA.exe"; Parameters: "--no-browser"; Flags: nowait skipifnotsilent runasoriginaluser; Check: not ServiceInstalled
 Filename: "{sys}\schtasks.exe"; Parameters: "/run /tn QueryOptimizerMonitor"; Flags: runhidden skipifnotsilent; Check: ServiceInstalled
 
 [UninstallRun]

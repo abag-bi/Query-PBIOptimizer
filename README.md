@@ -11,6 +11,25 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.3: impostazioni più semplici, avvio senza console
+- **Impostazioni rifatte**: menu in cinque sezioni (Monitoraggio, Notifiche, Accesso, Integrazioni, Sistema) più una pagina
+  **Stato** che mostra in un colpo d'occhio server, canali degli avvisi attivi, accesso e integrazioni. Ogni pagina ha una
+  riga di spiegazione, le opzioni tecniche stanno chiuse in «Opzioni avanzate» e i campi compaiono solo quando servono
+  (per esempio i dati del bot Slack solo se scegli il bot). Le scelte hanno nomi leggibili («Solo critici» invece di
+  `critical`), i tipi di evento di Slack e di Claude si scelgono con le caselle.
+- **Prova in ogni pagina**: Server SQL, Slack, Teams, Email e Notifiche push hanno il loro pulsante di prova, che salva
+  prima le modifiche della pagina. Teams ed email si provano separatamente.
+- Notifiche divise per canale (Slack, Teams, Email, Push, Report). Password e utenti in una sola pagina; l'app telefono
+  è dentro «Rete, HTTPS e telefono». Tolti l'aggiornamento manuale da zip (ora si aggiorna col Setup), il rimando a
+  `manage.py` e il campo «Altre istanze» (lo gestisce la scheda Server). La pagina Aggiornamenti mostra versione,
+  ultima disponibile e «Controlla ora».
+- Il report settimanale funziona anche senza quello giornaliero (parte alle 08:00).
+- **Niente console**: QOA.exe nasconde la finestra nera appena parte e, se ne ha una, riparte senza. I comandi da
+  riga di comando (`QOA.exe settings`, `doctor`, `password`...) la mostrano come prima.
+- **Una sola scheda del browser**: dopo un aggiornamento o un riavvio QOA non apre una nuova scheda se quella già aperta
+  si ricollega da sola; dopo l'aggiornamento automatico non apre mai il browser.
+- **Corretto**: il riquadro «Aggiornamento» della vecchia pagina Servizio e info usciva dalla finestra.
+
 ## v9.2.2: avvisi Slack anche senza creare un'app
 - In **Impostazioni → Slack**, modalità webhook, si può incollare anche il link di un flusso di **Workflow Builder** che parte da
   un webhook (`https://hooks.slack.com/triggers/…`). Utile quando l'area di lavoro non permette di creare app Slack.

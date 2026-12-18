@@ -39,7 +39,8 @@ async function toolOpen(id, push = true) {
 }
 
 const SEVC = {critical: 'var(--crit)', warning: 'var(--warn)', info: 'var(--info)', crit: 'var(--crit)', warn: 'var(--warn)'};
-const pill = (lv, txt) => `<span class="tag" style="color:${SEVC[lv] || 'var(--mut)'}">${esc(txt || lv)}</span>`;
+const SEVW = {critical: 'grave', warning: 'attenzione', info: 'nota', crit: 'grave', warn: 'attenzione'};
+const pill = (lv, txt) => `<span class="tag" style="color:${SEVC[lv] || 'var(--mut)'}">${esc(txt || SEVW[lv] || lv)}</span>`;
 
 const VIEWS = {
   async salute(el) {
