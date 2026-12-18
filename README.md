@@ -11,6 +11,13 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.2.2: avvisi Slack anche senza creare un'app
+- In **Impostazioni → Slack**, modalità webhook, si può incollare anche il link di un flusso di **Workflow Builder** che parte da
+  un webhook (`https://hooks.slack.com/triggers/…`). Utile quando l'area di lavoro non permette di creare app Slack.
+- Nel flusso crea due variabili di testo, `text` e `link`, e un passo «Invia un messaggio» al canale che le usa. QOA manda solo
+  quelle due variabili (niente blocchi) e accetta la risposta `{"ok":true}` del flusso. Valgono le stesse regole: gravità, tipi
+  di evento, ore silenziose e raggruppamento per incidente.
+
 ## v9.2.1: aggiornamento automatico che funziona, e più veloce
 - **Corretto**: la nuova versione non partiva dopo l'aggiornamento automatico e QOA rimetteva la precedente. Il Setup veniva
   lanciato da dentro QOA.exe e passava alla nuova versione le variabili interne di PyInstaller, così la nuova versione cercava
