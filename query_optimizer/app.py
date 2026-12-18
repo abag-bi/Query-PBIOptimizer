@@ -51,13 +51,19 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
     guard = KillGuard(cfg, db, live if live is not None else DemoLive(db))
     gactions = ActionGuard(cfg, db, live if live is not None else DemoLive(db), guard)
 
+    upd_stop = threading.Event()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if start_collector:
             collector.start()
             if not cfg.demo and analyzer.backend()[0] == "cli":   # early warning: is the data server reachable for Claude?
                 threading.Timer(25.0, lambda: analyzer.check_mcp()).start()
+            if not cfg.demo:   # v9.2: push quando esce una nuova versione
+                from . import selfupdate as _su0
+                _su0.start_push_watch(cfg, db, push, upd_stop)
         yield
+        upd_stop.set()
         collector.stop()
         analyzer.stop()
 

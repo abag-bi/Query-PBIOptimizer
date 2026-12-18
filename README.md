@@ -25,6 +25,11 @@ Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt
 - **Stato di salute**: le voci uguali diventano una riga con «× N»; a destra i job in corso e quelli in arrivo nelle prossime 8 ore
   (`/api/upcoming`, orario da msdb o stimato dalla pianificazione).
 - **Analisi job**: una riga per proposta con i dettagli a richiesta. Pagine vuote (Deploy, Viste, Audit, Heatmap) spiegano cosa fare.
+- **Notifica push per le nuove versioni**: quando GitHub ha una Release più nuova, QOA manda una sola notifica per versione ai telefoni
+  e ai browser iscritti alle notifiche, anche con la soglia «solo critici». Toccandola sul PC si apre la dashboard con l'avviso
+  Installa / Più tardi / Salta; sul telefono si apre l'app. Niente notifica per una versione saltata o mentre l'avviso è rinviato.
+  Si spegne in Impostazioni → Aggiornamenti («Notifica push quando esce una nuova versione») o, per un solo telefono,
+  da «Non avvisarmi per» → «Nuova versione di QOA».
 
 ## v9.1.1: deadlock senza query pesanti
 - Il ring buffer di system_health (CAST a xml + shred) costava minuti e milioni di letture a ogni controllo. Ora QOA legge prima il contatore cumulativo «Number of Deadlocks» e apre il buffer solo se è cambiato.

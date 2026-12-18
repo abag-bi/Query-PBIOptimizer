@@ -108,6 +108,9 @@ class PushManager:
             return False
         return kind not in [k for k in (s.get("kinds") or "").split(",") if k]
 
+    def _muted(self, s: dict, kind: str) -> bool:
+        return kind in [k for k in (s.get("kinds") or "").split(",") if k]
+
     def count(self) -> int:
         return self.db.query("SELECT COUNT(*) c FROM push_subscriptions")[0]["c"]
 
