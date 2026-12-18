@@ -250,7 +250,7 @@ async function usrDel(u) { if (await qoaConfirm('Eliminare l\'utente ' + u + '?'
 
 // ---------------------------------------------------------------- 7b) updates with rollback (settings > service)
 async function updRender() {
-  const box = $('updBox'); if (!box) return;
+  const box = $('updBackupBox'); if (!box) return;
   try {
     const d = await get('/api/update/backups');
     box.innerHTML = `<h3>⬆ Aggiornamento</h3><p class="mut">Scegli lo zip della nuova versione: viene salvato un backup di quella in uso (con la tua configurazione), controllato che la nuova si avvii e, se non parte, ripristinata la precedente. Configurazione e dati non vengono toccati. Dopo l'aggiornamento riavvia il monitor.</p>

@@ -11,6 +11,10 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.2.3: pagina «Servizio e info» corretta
+- **Corretto**: nelle Impostazioni, «Servizio e info», il riquadro «Aggiornamento» usciva dalla finestra e finiva sovrapposto alla
+  pagina, per un conflitto di nome con la finestra di aggiornamento introdotta in 9.2.0. Ora resta al suo posto sotto i pulsanti.
+
 ## v9.2.2: avvisi Slack anche senza creare un'app
 - In **Impostazioni → Slack**, modalità webhook, si può incollare anche il link di un flusso di **Workflow Builder** che parte da
   un webhook (`https://hooks.slack.com/triggers/…`). Utile quando l'area di lavoro non permette di creare app Slack.

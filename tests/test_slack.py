@@ -218,3 +218,11 @@ def test_workflow_builder_webhook_flat_payload(monkeypatch):
     monkeypatch.setattr(sl.urllib.request, "urlopen", lambda req, timeout=0: _Resp(b'{"ok":false}'))
     with pytest.raises(RuntimeError):
         n._post("x", [])
+
+
+def test_settings_service_page_does_not_reuse_update_popup_id():
+    """Regression: #updBox is the fixed full-screen update popup (updatepop.js); the settings page must use another id."""
+    import pathlib
+    st = pathlib.Path(__file__).resolve().parent.parent / "query_optimizer" / "static"
+    assert 'id="updBox"' not in (st / "index.html").read_text(encoding="utf-8")
+    assert "$('updBox')" not in (st / "v6.js").read_text(encoding="utf-8")

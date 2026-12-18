@@ -580,7 +580,7 @@ function renderSet(){
     b.innerHTML=`<h3>🛠 Servizio e info</h3><table><tr><td>Versione</td><td><b>${esc(SET.version)}</b></td></tr><tr><td>Cartella in esecuzione</td><td class="mono">${esc(SET.root)}</td></tr>
      <tr><td>File di configurazione</td><td class="mono">${esc(SET.config_path)}</td></tr><tr><td>Avviato dal servizio</td><td>${SET.supervised?'sì (può riavviarsi da qui)':'no (riavvio manuale)'}</td></tr></table>
      <p><button onclick="testSql()">🔌 Prova connessione SQL Server</button> <button onclick="testNotify()">📣 Invia avviso di prova (Teams/email)</button> <button onclick="testSlack()">💬 Invia prova a Slack</button> <button onclick="testPush()">🔔 Notifica push di prova</button></p>
-     <p><button onclick="restartMon()" style="color:var(--crit)">↻ Riavvia il monitor</button></p><div id="svcMsg"></div><div id="updBox" style="margin-top:14px"></div>
+     <p><button onclick="restartMon()" style="color:var(--crit)">↻ Riavvia il monitor</button></p><div id="svcMsg"></div><div id="updBackupBox" style="margin-top:14px"></div>
      <p class="mut">Tutto questo si gestisce anche da riga di comando con <code>python manage.py</code> (stesso file di configurazione).</p>`;updRender();return}
   const g=SET.groups.find(x=>x.id===SETG);
   b.innerHTML=`<h3>${esc(g.title)}</h3><p class="sd">${g.fields.length} impostazioni${g.fields.some(f=>f.restart)?' · quelle con «riavvio» si applicano dopo il riavvio':''}.</p>`+setCard(g.fields)+(SETG==='history'?'<div id="histBox" style="margin-top:14px"></div>':'');
