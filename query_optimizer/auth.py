@@ -177,7 +177,8 @@ def install(app: FastAPI, cfg: Config) -> Auth:
         from .config import ROOT
         import hashlib as _h
         return {"ok": True, "version": __version__, "instance": _h.sha1(str(ROOT).encode()).hexdigest()[:8],
-                "collector_age_sec": (time.time() - c.last_ok) if c.last_ok else None}
+                "collector_age_sec": (time.time() - c.last_ok) if c.last_ok else None,
+                "browser_seen_sec": round(time.time() - app.state.browser_seen, 1) if getattr(app.state, "browser_seen", None) else None}
 
     def _safe_next(n: str | None) -> str:
         """Only local paths: never redirect to another site after the login."""
@@ -244,6 +245,8 @@ def install(app: FastAPI, cfg: Config) -> Auth:
     @app.middleware("http")
     async def guard(request: Request, call_next):
         path = request.url.path
+        if path.startswith("/api/") and "Mozilla" in request.headers.get("user-agent", "") and "/m/" not in request.headers.get("referer", ""):
+            app.state.browser_seen = time.time()     # v9.3: una scheda della dashboard è aperta (la tray non ne apre un'altra)
         if not auth.enabled:
             request.state.user, request.state.role = None, "admin"
             return await call_next(request)

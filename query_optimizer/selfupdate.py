@@ -75,7 +75,7 @@ def fetch_latest(cfg) -> dict:
     except requests.RequestException as e:
         raise RuntimeError(f"GitHub non raggiungibile ({type(e).__name__})") from e
     if r.status_code in (401, 403, 404):
-        raise RuntimeError(f"GitHub risponde {r.status_code}: " + ("repository privato o inesistente: serve un token di sola lettura (Impostazioni → Sistema → Aggiornamenti)" if not getattr(cfg, "update_token", "") else "token non valido o senza accesso al repository"))
+        raise RuntimeError(f"GitHub risponde {r.status_code}: " + ("repository privato o inesistente: serve un token di sola lettura (Impostazioni → Aggiornamenti)" if not getattr(cfg, "update_token", "") else "token non valido o senza accesso al repository"))
     r.raise_for_status()
     j = r.json()
     a = pick_asset(j.get("assets"))
@@ -234,7 +234,7 @@ def _restart(rootp: Path) -> None:
     if os.name == "nt" and subprocess.run(["schtasks", "/query", "/tn", "QueryOptimizerMonitor"], capture_output=True).returncode == 0:
         subprocess.run(["schtasks", "/run", "/tn", "QueryOptimizerMonitor"], capture_output=True)
     else:
-        subprocess.Popen([str(rootp / "QOA.exe")], cwd=str(rootp), creationflags=flags, close_fds=True, env=clean_env())
+        subprocess.Popen([str(rootp / "QOA.exe"), "--no-browser"], cwd=str(rootp), creationflags=flags, close_fds=True, env=clean_env())
 
 
 def _load_at(rootp: Path) -> dict:

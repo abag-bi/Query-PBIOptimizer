@@ -234,12 +234,12 @@ class Collector:
         from pathlib import Path
         from . import reports
         cfg = self.cfg
-        if cfg.report_daily_hour < 0:
+        if cfg.report_daily_hour < 0 and cfg.report_weekly_day < 0:
             return
         d = datetime.fromtimestamp(now)
-        if d.hour != cfg.report_daily_hour:
+        if d.hour != (cfg.report_daily_hour if cfg.report_daily_hour >= 0 else 8):   # v9.3: settimanale anche senza giornaliero (alle 08)
             return
-        todo = [("daily", 24)]
+        todo = [("daily", 24)] if cfg.report_daily_hour >= 0 else []
         if cfg.report_weekly_day >= 0 and d.weekday() == cfg.report_weekly_day:
             todo.append(("weekly", 168))
         last = self.db.get_kv("report_last") or {}

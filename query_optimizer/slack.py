@@ -204,7 +204,7 @@ class SlackNotifier:
             self._record(True, "prova")
             return {"ok": True, "detail": f"Messaggio di prova inviato{info}."}
         except Exception as e:  # noqa: BLE001
-            msg = self._clean(str(e))
+            msg = self._clean(f"Slack non raggiungibile: {e.reason}" if isinstance(e, urllib.error.URLError) else str(e))
             self._record(False, "prova", msg)
             return {"ok": False, "detail": msg}
 
