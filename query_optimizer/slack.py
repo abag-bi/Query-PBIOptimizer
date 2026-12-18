@@ -46,6 +46,20 @@ def validate_settings(m: dict) -> None:
         raise ValueError("Slack: l'URL del webhook deve essere del tipo https://hooks.slack.com/services/…")
 
 
+def is_workflow_url(url: str) -> bool:
+    """Workflow Builder webhook (hooks.slack.com/triggers/… or /workflows/…): usable without creating a Slack app."""
+    return bool(re.match(r"^https://hooks\.slack(-gov)?\.com/(triggers|workflows)/", url or ""))
+
+
+def _accepted(r: str) -> bool:
+    if r.strip() == "ok":
+        return True
+    try:
+        return json.loads(r).get("ok") is True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _mrkdwn(s: str) -> str:
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -156,9 +170,15 @@ class SlackNotifier:
                             "invalid_auth": " (token non valido)", "token_revoked": " (token revocato)", "missing_scope": " (serve lo scope chat:write)"}.get(r.get("error"), "")
                     raise RuntimeError(f"Slack: {r.get('error', 'errore')}{hint}")
                 return r.get("ts")
-            req = urllib.request.Request(c.slack_webhook_url, data=json.dumps({"text": text, "blocks": blocks}).encode(), headers={"Content-Type": "application/json"})
+            if is_workflow_url(c.slack_webhook_url):
+                # Workflow Builder ("starts with a webhook"): no app needed, but only flat text variables, no blocks
+                link = next((e.get("url", "") for b in blocks if b.get("type") == "actions" for e in b.get("elements", [])), "")
+                body = {"text": text, "link": link or "-"}
+            else:
+                body = {"text": text, "blocks": blocks}
+            req = urllib.request.Request(c.slack_webhook_url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
             r = urllib.request.urlopen(req, timeout=10).read().decode(errors="replace")
-            if r.strip() != "ok":
+            if not _accepted(r):
                 raise RuntimeError(f"Slack: risposta inattesa «{r[:80]}»")
             return None
         except urllib.error.HTTPError as e:

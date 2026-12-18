@@ -200,3 +200,21 @@ def test_slack_endpoints(env, monkeypatch):
     assert "SECRET" not in r.text
     st = c.get("/api/notify/slack/status")
     assert st.status_code == 200 and "SECRET" not in st.text
+
+
+def test_workflow_builder_webhook_flat_payload(monkeypatch):
+    wf = "https://hooks.slack.com/triggers/T000/123/SECRETWF"
+    sl.validate_settings({"slack_enabled": True, "slack_mode": "webhook", "slack_webhook_url": wf})
+    seen = []
+    monkeypatch.setattr(sl.urllib.request, "urlopen", lambda req, timeout=0: (seen.append(req), _Resp(b'{"ok":true}'))[1])
+    n = mk(slack_webhook_url=wf)
+    n.cfg.public_url = "https://qoa.local:8443"
+    assert n.test()["ok"] is True
+    body = json.loads(seen[0].data)
+    assert set(body) == {"text", "link"} and "blocks" not in body and "prova" in body["text"]
+    seen.clear()
+    n._post(*n.build(alert(), 7, None))
+    assert json.loads(seen[0].data)["link"].endswith("#notif=7")
+    monkeypatch.setattr(sl.urllib.request, "urlopen", lambda req, timeout=0: _Resp(b'{"ok":false}'))
+    with pytest.raises(RuntimeError):
+        n._post("x", [])

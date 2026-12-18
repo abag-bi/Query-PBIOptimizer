@@ -59,7 +59,7 @@ GROUPS: list[dict] = [
     {"id": "slack", "title": "Slack", "fields": [
         {"key": "slack_enabled", "label": "Invia gli avvisi a Slack", "type": "bool"},
         {"key": "slack_mode", "label": "Modalità", "type": "choice", "choices": ["webhook", "bot"], "help": "Webhook: più semplice, un solo canale. Bot: scegli il canale e gli avvisi correlati vanno nello stesso thread."},
-        {"key": "slack_webhook_url", "label": "URL del webhook (modalità webhook)", "type": "secret", "help": "Slack → Apps → Incoming Webhooks. Non viene mai mostrato dopo il salvataggio."},
+        {"key": "slack_webhook_url", "label": "URL del webhook (modalità webhook)", "type": "secret", "help": "Incoming Webhook di un'app Slack (hooks.slack.com/services/…) oppure, se non puoi creare app, il link di un flusso di Workflow Builder che parte da un webhook (hooks.slack.com/triggers/…) con le variabili text e link. Non viene mai mostrato dopo il salvataggio."},
         {"key": "slack_bot_token", "label": "Token del bot xoxb-… (modalità bot)", "type": "secret", "help": "Serve lo scope chat:write; invita il bot nel canale con /invite @nomebot."},
         {"key": "slack_channel", "label": "Canale (modalità bot)", "type": "str", "help": "Es. #alert-sql oppure l'ID del canale."},
         {"key": "slack_min_severity", "label": "Gravità minima", "type": "choice", "choices": ["info", "warning", "critical"]},
