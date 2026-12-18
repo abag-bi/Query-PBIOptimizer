@@ -11,6 +11,15 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.2.1: aggiornamento automatico che funziona, e più veloce
+- **Corretto**: la nuova versione non partiva dopo l'aggiornamento automatico e QOA rimetteva la precedente. Il Setup veniva
+  lanciato da dentro QOA.exe e passava alla nuova versione le variabili interne di PyInstaller, così la nuova versione cercava
+  le librerie della vecchia. Ora Setup e nuova versione partono con un ambiente pulito.
+- **Più veloce**: il guardiano chiude QOA da sé prima del Setup (prima Windows aspettava circa 30 secondi per chiuderlo),
+  il Setup viene scaricato in anticipo appena esce una nuova versione (o riusato se è già scaricato), il controllo che la
+  nuova versione risponda avviene ogni secondo. Se il Setup fallisce la versione precedente torna subito, senza attendere 3 minuti.
+- `data\updates\update.log` scrive ogni passo con l'orario e la durata.
+
 ## v9.2: Tempo reale ridisegnato, menu a 12 voci
 - **Tempo reale**: una sola barra con periodo (spostato dall'intestazione), confronto (nessuno, ieri, settimana scorsa, tipico) e livelli
   come chip. I 10 grafici restano tutti: si filtrano per gruppo (Carico, Memoria, Attese, Disco e log), mostrano il valore attuale e hanno

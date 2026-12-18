@@ -17,6 +17,18 @@ def self_cmd(*args: str) -> list[str]:
     return [sys.executable, str(app_dir() / "qoa_exe.py"), *args]
 
 
+def clean_env(base=None) -> dict:
+    """Ambiente per lanciare un programma INDIPENDENTE (Setup, nuova versione, guardiano dell'aggiornamento).
+    v9.2.1: un QOA.exe (PyInstaller onefile) avviato con le variabili _PYI_* ereditate crede di essere figlio del
+    vecchio processo e usa la sua cartella temporanea con le librerie della versione precedente: la nuova versione
+    non parte. Qui le togliamo e chiediamo al bootloader di ripartire da zero (PyInstaller >= 6.9)."""
+    import os
+    env = {k: v for k, v in (os.environ if base is None else base).items()
+           if not k.upper().startswith("_PYI_") and k.upper() not in ("_MEIPASS2", "QOA_PARENT_PID", "QOA_SUPERVISED")}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
