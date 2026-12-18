@@ -936,6 +936,11 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
         from . import eta as _eta
         return {"ts": time.time(), "jobs": _fc.forecast(db, cfg)["jobs"], "queries": _eta.running_queries(db)}
 
+    @app.get("/api/upcoming")
+    def upcoming_get(hours: float = Query(6, ge=1, le=48)):
+        from . import upcoming as _up
+        return _up.upcoming(db, hours)
+
     @app.get("/api/forecast")
     def forecast_get():
         return _fc.forecast(db, cfg)

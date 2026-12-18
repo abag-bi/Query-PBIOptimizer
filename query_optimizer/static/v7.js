@@ -2,13 +2,38 @@
    Solo interfaccia: usa le API esistenti e lascia intatte tutte le schede della 6.x. */
 (function () {
   'use strict';
+  // v9.2: menu ridotto a 12 voci; le pagine accorpate diventano schede (HUBS) della stessa voce
   const GROUPS = [
-    ['Ora', [['home', 'Stato di salute', '◉'], ['brief', 'Riepilogo mattutino', '☀'], ['slo', 'Obiettivi (SLO)', '◎'], ['rt', 'Tempo reale', '∿']]],
-    ['Analisi', [['tl', 'Timeline', '≡'], ['ja', 'Analisi job', '☰'], ['cal', 'Calendario job', '▦'], ['heat', 'Heatmap e baseline', '▩'], ['diff', 'Cosa è cambiato', '⇄'],
-                 ['deploy', 'Deploy e modifiche', '⚑'], ['cost', 'Costi per app', '€'], ['pln', 'Piani e indici', '⌗'], ['cap', 'Capacità e what-if', '▥'], ['dep', 'Dipendenze', '⌬']]],
-    ['Incidenti', [['bl', 'Blocchi', '⛓'], ['inc', 'Incidenti', '⚠'], ['triage', 'Triage casi', '▤'], ['play', 'Playbook', '▶']]],
-    ['Sistema', [['backup', 'Backup e manutenzione', '⛁'], ['srv', 'Server', '▣'], ['views', 'Viste salvate', '★'], ['report', 'Report e presentazione', '⎙'], ['audit', 'Audit di Claude', '⚙']]]
+    ['Ora', [['home', 'Stato di salute', 'pulse'], ['rt', 'Tempo reale', 'wave'], ['sum', 'Riepilogo e report', 'doc']]],
+    ['Analisi', [['tl', 'Timeline', 'bars'], ['ja', 'Analisi job', 'list'], ['load', 'Carico e orari', 'grid'], ['chg', 'Cambiamenti', 'flag'],
+                 ['pln', 'Piani e indici', 'tree'], ['dep', 'Dipendenze', 'nodes']]],
+    ['Problemi', [['bl', 'Blocchi', 'lock'], ['inc', 'Incidenti', 'alert']]],
+    ['Sistema', [['srvh', 'Server e manutenzione', 'server']]]
   ];
+  const HUBS = {
+    sum: [['brief', 'Stanotte'], ['slo', 'Obiettivi'], ['report', 'Report']],
+    load: [['cal', 'Calendario'], ['heat', 'Heatmap e baseline'], ['cap', 'What-if e capacità'], ['cost', 'Costi per app']],
+    chg: [['diff', 'Cosa è cambiato'], ['deploy', 'Registro modifiche']],
+    bl: [['bl', 'Catene e grafo'], ['play', 'Playbook']],
+    inc: [['inc', 'Elenco'], ['triage', 'Bacheca']],
+    srvh: [['srv', 'Server'], ['backup', 'Backup e manutenzione']]
+  };
+  // pagine raggiungibili dalla ricerca anche se non sono nel menu
+  const EXTRA = [['views', 'Viste salvate'], ['audit', 'Audit di Claude'], ['brief', 'Riepilogo mattutino'], ['slo', 'Obiettivi (SLO)'], ['report', 'Report e presentazione'],
+    ['cal', 'Calendario job'], ['heat', 'Heatmap e baseline'], ['cap', 'Capacità e what-if'], ['cost', 'Costi per app'], ['diff', 'Cosa è cambiato'], ['deploy', 'Deploy e modifiche'],
+    ['play', 'Playbook'], ['triage', 'Triage casi'], ['srv', 'Server'], ['backup', 'Backup e manutenzione']];
+  const HUB_OF = {}; Object.entries(HUBS).forEach(([h, subs]) => subs.forEach(([id]) => { HUB_OF[id] = h; }));
+  const HUB_LAST = {};
+  const ICO = {
+    pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>', wave: '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M10 12h6M10 16h6"/>',
+    bars: '<path d="M4 6h10M4 12h16M4 18h7"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', grid: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',
+    flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>', tree: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><path d="M8 6h4v12H8M12 12h4"/>',
+    nodes: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 11l10-5M7 13l10 5"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    server: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', screen: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'
+  };
+  const ico = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ''}</svg>`;
   const V = {};          // viste nuove: id -> {title, load(el), explain(), ctx()}
   const CLASSIC = new Set(['rt', 'ja', 'inc', 'dep', 'cap', 'pln', 'srv']);
   const HASH = {home: '#stato', rt: '#tempo-reale'};
@@ -19,16 +44,17 @@
     const side = document.createElement('nav');
     side.id = 'side'; side.setAttribute('aria-label', 'Sezioni');
     side.innerHTML = GROUPS.map(([g, items]) => `<div class="sg">${esc(g)}</div>` +
-      items.map(([id, label, ic]) => `<button data-tab="${id}" onclick="showTab('${id}')"><span class="ic" aria-hidden="true">${ic}</span>${esc(label)}<span class="bd" id="bd-${id}"></span></button>`).join('')).join('') +
+      items.map(([id, label, ic]) => `<button data-tab="${id}" onclick="showTab('${id}')">${ico(ic)}${esc(label)}<span class="bd" id="bd-${id}"></span></button>`).join('')).join('') +
       `<div class="sg">Strumenti</div>
-       <button onclick="v7.palette()"><span class="ic" aria-hidden="true">⌕</span>Cerca<span class="kb">Ctrl K</span></button>
-       <button onclick="v7.claude()"><span class="ic" aria-hidden="true">✦</span>Pannello Claude</button>
-       <button onclick="v7.sala()"><span class="ic" aria-hidden="true">▣</span>Sala controllo</button>`;
+       <button onclick="v7.palette()">${ico('search')}Cerca<span class="kb">Ctrl K</span></button>
+       <button onclick="v7.sala()">${ico('screen')}Sala controllo</button>`;
     document.body.insertBefore(side, document.body.firstChild);
     document.body.classList.add('v7');
   }
   function markSide() {
-    document.querySelectorAll('#side button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === CUR));
+    const top = HUB_OF[CUR] || CUR;
+    document.querySelectorAll('#side button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === top));
+    hubBar();
   }
 
   // ---------- showTab ----------
@@ -39,7 +65,18 @@
     if (!el) { el = document.createElement('main'); el.id = 'v7v-' + id; el.className = 'v7v'; el.style.display = 'none'; $('mainHOME').parentNode.insertBefore(el, $('mainHOME')); }
     return el;
   }
+  function hubBar() {
+    let bar = $('hubBar');
+    const h = HUB_OF[CUR];
+    if (!h) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'hubBar'; bar.className = 'ptabs hubtabs'; bar.setAttribute('role', 'tablist'); }
+    const vis = [...document.querySelectorAll('body > main')].find(m => m.style.display !== 'none');
+    if (vis && bar.nextElementSibling !== vis) vis.parentNode.insertBefore(bar, vis);
+    bar.innerHTML = `<span class="hubt">${esc(label(h))}</span>` + HUBS[h].map(([id, l]) => `<button role="tab" aria-selected="${id === CUR}" class="${id === CUR ? 'on' : ''}" onclick="showTab('${id}')">${esc(l)}</button>`).join('');
+  }
   window.showTab = function (t) {
+    if (HUBS[t] && !HUBS[t].some(([id]) => id === t)) t = HUB_LAST[t] || HUBS[t][0][0];
+    if (HUB_OF[t]) HUB_LAST[HUB_OF[t]] = t;
     CUR = t; stopHomeTimer(); stopViewTimer();
     hideNew();
     if (t === 'home') {
@@ -70,10 +107,12 @@
 
   async function homeLoad() {
     try {
-      const [h, live, inc, met] = await Promise.all([
-        get('/api/health/summary'), get('/api/live'), get('/api/incidents?days=2'), get('/api/metrics?minutes=480').catch(() => [])
+      const [h, live, inc, met, eta, up] = await Promise.all([
+        get('/api/health/summary'), get('/api/live'), get('/api/incidents?days=2'), get('/api/metrics?minutes=480').catch(() => []),
+        get('/api/eta').catch(() => null), get('/api/upcoming?hours=8').catch(() => [])
       ]);
       renderHome(h, live, inc, met);
+      renderNext(eta, up);
     } catch (e) { /* login redirect o server giù: riprova al prossimo giro */ }
   }
 
@@ -91,22 +130,37 @@
       k('Richieste attive', fmtN(lm.active_requests)) +
       k('Job in esecuzione', fmtN(lm.running_jobs));
     const label = {crit: 'grave', warn: 'attenzione', info: 'nota'};
-    $('hmItems').innerHTML = h.items.length ? h.items.map(i =>
-      `<div class="rec ${i.level === 'crit' ? 'critical' : i.level === 'warn' ? 'warning' : ''}"><span class="tag ${i.level === 'crit' ? 'bad' : i.level === 'warn' ? 'warn' : ''}">${label[i.level] || ''}</span> ${esc(i.text)}
+    // v9.2: le voci uguali (stessa causa) diventano una riga sola con il numero di volte
+    const grp = [];
+    h.items.forEach(i => { const g = grp.find(x => x.text === i.text && x.target === i.target); if (g) { g.n++; if (i.level === 'crit') g.level = 'crit'; } else grp.push(Object.assign({n: 1}, i)); });
+    const rank = {crit: 0, warn: 1, info: 2};
+    grp.sort((a, b) => (rank[a.level] ?? 3) - (rank[b.level] ?? 3));
+    $('hmItems').innerHTML = grp.length ? grp.map(i =>
+      `<div class="hitem ${i.level}"><span class="tag ${i.level === 'crit' ? 'bad' : i.level === 'warn' ? 'warn' : ''}">${label[i.level] || ''}</span>
+        <div class="ht">${esc(i.text)}${i.n > 1 ? ` <span class="hn">× ${i.n}</span>` : ''}</div>
         <button onclick="showTab('${esc(i.target || 'rt')}')">Apri</button></div>`).join('')
       : '<div class="empty">Niente da segnalare: nessun incidente in corso, nessun job a rischio, nessun errore recente.</div>';
     const open = (inc || []).filter(x => x.status === 'open');
-    $('hmInc').innerHTML = open.length ? open.slice(0, 6).map(x =>
-      `<div class="rec ${x.severity === 'critical' ? 'critical' : 'warning'}"><b>${esc(x.title)}</b>
-        <div class="mut">da ${fmtDT(x.first_ts)}${x.seen_before ? ' · già visto ' + x.seen_before + ' volte' : ''}</div>
-        <button onclick="showTab('inc')">Apri gli incidenti</button></div>`).join('')
-      : '<div class="empty">Nessun incidente aperto.</div>';
     const b = $('bd-inc'); if (b) b.textContent = open.length ? open.length : '';
     const bh = $('bd-home'); if (bh) bh.textContent = h.level === 'crit' ? '●' : h.level === 'warn' ? '●' : '';
     if (bh) bh.className = 'bd ' + (h.level === 'crit' ? 'crit' : 'warn');
     drawSpark(met);
     $('hmUpd').textContent = 'aggiornato alle ' + new Date().toLocaleTimeString('it-IT');
     const bar = $('salaClock'); if (bar) bar.textContent = new Date().toLocaleTimeString('it-IT');
+  }
+
+  function renderNext(eta, up) {
+    const box = $('hmInc'); if (!box) return;
+    const hm = t => new Date(t * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+    const run = ((eta && eta.jobs) || []).map(j => {
+      const late = /oltre|lung|ritardo/i.test(j.status || '');
+      const pct = j.median_s ? Math.min(100, Math.round(100 * (j.elapsed_s || 0) / j.median_s)) : 50;
+      return `<div class="nrow"><span class="nt">${hm(j.start)}</span><div class="nn"><div>${esc(j.job)}</div><div class="nb"><i style="width:${pct}%;background:${late ? 'var(--warn)' : 'var(--acc)'}"></i></div></div>
+        <span class="ns" style="color:${late ? 'var(--warn)' : 'var(--acc)'}">${late ? esc(j.status) : j.eta ? 'fine ≈ ' + hm(j.eta) : 'in corso'}</span></div>`;
+    });
+    const nxt = (up || []).map(u => `<div class="nrow"><span class="nt">${hm(u.start)}</span><div class="nn"><div>${esc(u.job)}</div><div class="mut" style="font-size:11px">${esc(u.schedule || '')}${u.estimated ? ' · orario stimato dalla pianificazione' : ''}</div></div><span class="ns mut">in arrivo</span></div>`);
+    box.innerHTML = (run.length || nxt.length) ? (run.length ? '<div class="nsub">In corso</div>' + run.join('') : '') + (nxt.length ? '<div class="nsub">Nelle prossime 8 ore</div>' + nxt.join('') : '')
+      : '<div class="empty">Nessun job in corso e nessuno pianificato nelle prossime 8 ore.</div>';
   }
 
   function drawSpark(met) {
@@ -125,7 +179,8 @@
   // ---------- ricerca Ctrl+K ----------
   let palItems = [], palSel = 0, palDyn = [];
   function baseCommands() {
-    const nav = []; GROUPS.forEach(([g, items]) => items.forEach(([id, label]) => nav.push({t: label, k: 'scheda', run: () => showTab(id)})));
+    const nav = []; GROUPS.forEach(([g, items]) => items.forEach(([id, label]) => nav.push({t: label, k: 'pagina', run: () => showTab(id)})));
+    EXTRA.forEach(([id, l]) => nav.push({t: l, k: HUB_OF[id] ? 'in ' + label(HUB_OF[id]) : 'pagina', run: () => showTab(id)}));
     return nav.concat([
       {t: 'Impostazioni', k: 'comando', run: () => openSettings()},
       {t: 'Notifiche', k: 'comando', run: () => toggleNotif()},
@@ -192,7 +247,7 @@
     const hh = window.HEALTH;
     return (hh ? 'Stato: ' + hh.headline + '. ' + hh.items.map(i => i.text).join(' | ') : '').slice(0, 1800);
   }
-  function label(id) { for (const [, items] of GROUPS) for (const [i, l] of items) if (i === id) return l; return id; }
+  function label(id) { for (const [, items] of GROUPS) for (const [i, l] of items) if (i === id) return l; for (const [i, l] of EXTRA) if (i === id) return l; return id; }
   function panelUpdate() {
     if (!panelOpen) return;
     const v = V[CUR];
@@ -207,7 +262,7 @@
       <div class="mut up">Stai guardando: <span id="clpWhere"></span></div><div id="clpExplain" class="ex"></div>
       <div class="mut up">Domande suggerite</div><div id="clpAsks"></div><div id="clpLog"></div>
       <div class="cf"><textarea id="clpQ" rows="2" placeholder="Chiedi qualcosa su questa schermata" aria-label="Domanda a Claude"></textarea><button id="clpSend">Invia</button></div>
-      <div class="mut" style="font-size:11px">Claude parte solo quando premi Invia. Usa solo strumenti in lettura.</div>`;
+      <div class="mut" style="font-size:11px">Claude parte solo quando premi Invia. Usa solo strumenti in lettura. <a href="#audit" onclick="showTab('audit');return false">Audit di Claude</a>: tutto quello che ha letto o proposto.</div>`;
     document.body.appendChild(a);
     $('clpAsks').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (b) { $('clpQ').value = b.dataset.q; $('clpQ').focus(); } });
     $('clpSend').onclick = clpSend;
@@ -246,7 +301,9 @@
     const h = location.hash;
     const legacy = h === '#analisi-job' || /^#analisi-job\//.test(h) || ['#incidenti', '#dipendenze', '#capacita', '#piani', '#server'].includes(h) || /^#z=/.test(h) || /notif=/.test(h);
     const id = h.replace(/^#/, '');
-    if (h === '#tempo-reale' || /^#z=/.test(h)) showTab('rt');
+    const rtp = /^#tempo-reale;rt=([A-Za-z0-9+/=]+)$/.exec(h);
+    if (rtp) { if (window.rtApplyPacked) window.rtApplyPacked(rtp[1]); else window.__rtPacked = rtp[1]; showTab('rt'); }
+    else if (h === '#tempo-reale' || /^#z=/.test(h)) showTab('rt');
     else if (V[id]) showTab(id);
     else if (!legacy || h === '' || h === '#stato') showTab('home');
     else { CUR = ({'#analisi-job': 'ja', '#incidenti': 'inc', '#dipendenze': 'dep', '#capacita': 'cap', '#piani': 'pln', '#server': 'srv'})[h.split('/')[0]] || 'rt'; markSide(); }

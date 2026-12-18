@@ -1,0 +1,131 @@
+/* QOA v9.2: intestazioni di pagina uniformi, Tempo reale ridisegnato, menu con icone, pannelli sovrapposti */
+
+/* ---- intestazione dell'app: niente pillola duplicata, ricerca e Claude come pulsanti */
+#health{display:none!important}
+header .hbtn svg,header .ibtn svg,#rtOptBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header .hsearch{min-width:250px;justify-content:flex-start;background:var(--panel);border:1px solid var(--line);color:var(--mut);padding:6px 10px;border-radius:9px;font-size:12.5px}
+header .hsearch .hlbl{flex:1;text-align:left}
+header .hclaude{background:var(--panel);border:1px solid var(--line);padding:6px 10px;border-radius:9px;font-size:12.5px}header .hclaude svg{stroke:#b391ff}
+header .ibtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--txt)}
+@media (max-width:1100px){header .hsearch{min-width:0}header .hsearch .hlbl,header .hclaude .hlbl{display:none}}
+
+/* ---- menu laterale con icone SVG */
+#side svg.ic{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.85;flex:none}
+
+/* ---- intestazione di pagina uguale ovunque */
+.phead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;margin:2px 0 2px}
+.phead .pt{flex:1 1 320px;min-width:0}
+.phead h1{font-size:21px;font-weight:600;margin:0;color:var(--txt);max-width:none;white-space:normal;line-height:1.25}
+.phead p{margin:3px 0 0;color:var(--mut);font-size:13px}
+.phead .pc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mut);font-size:12px}
+.phead .pc label{display:inline-flex;align-items:center;gap:6px}
+body.sala .phead{display:none}
+
+/* ---- schede delle pagine accorpate (sopra la pagina) e schede interne */
+.ptabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.ptabs button{background:none;border:0;border-radius:0;padding:10px 14px;font-size:13.5px;color:var(--mut);min-height:40px;box-shadow:none}
+.ptabs button:hover{background:none;color:var(--txt)}
+.ptabs button.on{background:none;color:var(--txt);font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)}
+.hubtabs{margin:14px 18px 0;align-items:center}
+.hubtabs .hubt{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-right:10px}
+
+/* ---- segmenti e chip */
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:2px;gap:1px}
+.seg button{background:transparent;color:var(--mut);border:0;border-radius:7px;padding:6px 10px;font-size:12.5px;min-height:30px}
+.seg button:hover{background:var(--bg);color:var(--txt)}
+.seg button.on{background:#26364d;color:var(--txt);font-weight:600}
+[data-theme=light] .seg button.on{background:#dce8f8}
+.seglbl{font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;background:transparent;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;min-height:32px}
+.chip:hover{color:var(--txt);background:transparent}
+.chip.on{background:#1f3a5c;border-color:var(--acc);color:var(--txt)}
+[data-theme=light] .chip.on{background:#dce8f8}
+.chip .n{opacity:.7}
+.chip.lay{border-style:dashed}.chip.lay.on{border-style:solid;background:var(--panel);border-color:#3a4655}
+[data-theme=light] .chip.lay.on{border-color:#b8c4d2}
+.chip i{display:inline-block;width:10px;height:10px;border-radius:3px;opacity:.35}.chip.on i{opacity:1}
+button.primary{background:var(--acc);color:#0b1220;font-weight:600;border-radius:9px;padding:7px 14px;font-size:13px;display:inline-flex;align-items:center;gap:8px;min-height:34px}
+button.primary:hover{background:#6aaeff}
+button.lnk{background:none;color:var(--acc);padding:2px 0}button.lnk:hover{background:none;text-decoration:underline}
+
+/* ---- Tempo reale */
+#mainRT .kpis{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+#mainRT .kpi .v{font-size:22px}
+#mainRT .rtbar .pt p{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rtdot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.rtfilter{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.rttools{margin-top:-4px}
+.rttools>button:not(.lnk){background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.rtgrid{display:grid;grid-template-columns:repeat(var(--rtc,3),minmax(0,1fr));gap:12px;grid-auto-flow:dense}
+.rtgrid .rtc{display:flex;flex-direction:column;gap:4px;padding:10px 12px 8px}
+.rtgrid .rtc.pin{grid-column:span 2}
+.rtgrid .rtc.big{grid-column:1/-1}.rtgrid .rtc.big .chart{height:420px}
+.rtgrid .chart{height:var(--rth,170px)}.rtgrid.tall .chart{height:260px}
+.rth{display:flex;align-items:flex-start;gap:8px}
+.rtt{flex:1;min-width:0}.rtt small{display:block;color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em}
+.rtt h2{margin:1px 0 0!important;font-size:13px!important;color:var(--txt)!important;text-transform:none!important;letter-spacing:0!important;font-weight:600;display:block!important}
+.pinb{display:none;margin-left:7px;padding:0 6px;border-radius:4px;background:#1f3a5c;color:#cfe3ff;letter-spacing:.04em}
+.rtc.pinned .pinb{display:inline-block}
+[data-theme=light] .pinb{background:#dce8f8;color:#1d4f8f}
+.rtv{text-align:right;white-space:nowrap}.rtv b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.rtm{background:transparent;color:var(--mut);font-size:17px;line-height:1;width:30px;height:28px;padding:0;border-radius:7px}
+.rtm:hover{background:var(--bg);color:var(--txt)}
+#rtPop{position:absolute;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;display:flex;flex-direction:column;min-width:190px;box-shadow:0 12px 32px #0008}
+#rtPop button{background:none;text-align:left;padding:8px 10px;font-size:13px;border-radius:6px}#rtPop button:hover,#rtPop button:focus{background:var(--bg)}
+#rtPop .dang{color:var(--crit)}
+#rtEmpty{grid-column:1/-1;text-align:center;padding:30px}
+.rtlow{padding:0 14px 14px}
+.rtlow .ptabs{margin:0 -14px 12px;padding:4px 8px 0}
+.rtpane{display:grid;gap:14px}.rtpane[hidden]{display:none}
+.rtpane .sub{min-width:0}
+.rtpane .sub h2{font-size:12px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rtpane .chart{height:200px}
+@media (max-width:700px){.rtgrid .rtc.pin{grid-column:auto}}
+
+/* ---- pannello «Opzioni grafici» */
+#rtOpt{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;z-index:45;background:var(--panel);border-left:1px solid var(--line);box-shadow:-20px 0 50px #0007;display:none;flex-direction:column}
+#rtOptShade{position:fixed;inset:0;background:#0006;z-index:44;display:none}
+body.rtopt-open #rtOpt{display:flex}body.rtopt-open #rtOptShade{display:block}
+#rtOpt .oh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+#rtOpt .oh h2{margin:0;font-size:16px}
+#rtOpt .ob{padding:14px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:20px}
+#rtOpt .ol{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+#rtOpt .ol span+span{text-transform:none;letter-spacing:0}
+.olist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.olist li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--line);font-size:13px;background:var(--panel)}
+.olist li:first-child{border-top:0}.olist li.drag-on{opacity:.5}
+.olist label{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer}
+.olist small{color:var(--mut);font-size:11px;white-space:nowrap}
+.olist .drag{cursor:grab;color:var(--mut);letter-spacing:-2px}
+.olist .mv button{background:transparent;padding:2px 6px;color:var(--mut)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}.keys dt{font-weight:600}.keys dd{margin:0;color:var(--mut)}
+#rtOpt .of{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+#rtOpt .of button:not(.primary){background:transparent;border:1px solid var(--line);padding:7px 12px;font-size:13px;border-radius:9px}
+
+/* ---- pannello Claude sovrapposto: l'intestazione non si sposta più */
+body.clp-open.v7{padding-right:0!important}
+#clp{width:420px;z-index:42;box-shadow:-20px 0 50px #0007}
+
+/* ---- Stato di salute */
+.hitem{display:flex;align-items:center;gap:10px;padding:9px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.hitem .ht{flex:1;min-width:0}.hitem .hn{color:var(--mut);font-weight:600;margin-left:4px}
+.hitem.crit{border-color:#e5534b66}
+.nrow{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.nrow .nt{width:46px;color:var(--mut);font-variant-numeric:tabular-nums}
+.nrow .nn{flex:1;min-width:0}.nrow .ns{font-size:12px;white-space:nowrap}
+.nrow .nb{height:5px;margin-top:5px;background:var(--line);border-radius:3px;overflow:hidden}.nrow .nb i{display:block;height:100%}
+.nsub{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:10px 0 2px}.nsub:first-child{margin-top:0}
+
+/* ---- Analisi job: una riga per proposta */
+.recrow{border:1px solid var(--line);border-radius:9px;margin-bottom:6px;background:var(--bg)}
+.recrow>summary{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.recrow>summary::-webkit-details-marker{display:none}
+.recrow .rs{flex:1 1 260px;color:var(--txt);opacity:.85}
+.recrow .rg{color:var(--ok);font-size:12px;white-space:nowrap}
+.recrow .rx::after{content:'Dettagli';font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:7px;padding:2px 8px}
+.recrow[open] .rx::after{content:'Chiudi'}
+.recrow .rd{padding:0 12px 10px 12px;font-size:12.5px;line-height:1.5}.recrow .rd .ra{margin-top:4px}
+
+/* ---- pagine senza dati */
+.estate{padding:18px 6px;max-width:640px}.estate b{font-size:14px}.estate p{color:var(--mut);margin:6px 0 10px}
