@@ -7,8 +7,7 @@
   const kv = l => `<dl class="mkv">${l.filter(x => x && x[1] != null && x[1] !== '').map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const note = (html, c) => `<div class="mnote ${c || ''}">${html}</div>`;
   const code = (sql, label) => `<div class="mcode"><div class="mch"><span>${esc(label)}</span><button data-copy>Copia</button></div><pre>${esc(sql)}</pre></div>`;
-  const dur = ms => { const s = Math.max(0, (ms || 0) / 1000); return s < 1 ? '< 1 s' : s < 60 ? Math.round(s) + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' + (s < 600 && Math.round(s % 60) ? ' ' + Math.round(s % 60) + ' s' : '') : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min'; };
-  const big = n => n == null ? '–' : n >= 1e9 ? (n / 1e9).toLocaleString('it-IT', {maximumFractionDigits: 1}) + ' mld' : n >= 1e6 ? (n / 1e6).toLocaleString('it-IT', {maximumFractionDigits: 1}) + ' mln' : Number(n).toLocaleString('it-IT');
+  const {dur, big, waitText} = window.qoaFmt;      // rtpanes.js
   window.mui = {chip, facts, kv, note, code, dur, big};
 
   /* finestra unica: {title, sub, chips, size: 's'|'m'|'l', body, foot} */
@@ -37,12 +36,8 @@
   window.mtabs = l => `<div class="mtabs" role="tablist">${l.map(([k, t, n], i) => `<button role="tab" data-mt="${k}" class="${i ? '' : 'on'}" aria-selected="${!i}">${esc(t)}${n != null ? ` <small>${n}</small>` : ''}</button>`).join('')}</div>`;
 
   // ------------------------------------------------------------ dettaglio di una query del Tempo reale
-  const WAITS = [[/^LCK_/, 'aspetta che un\'altra sessione liberi una tabella o delle righe'], [/^PAGEIOLATCH/, 'aspetta la lettura dei dati dal disco'], [/^(CXPACKET|CXCONSUMER|CXSYNC)/, 'i thread paralleli si aspettano tra loro: normale nelle query grandi'],
-    [/^ASYNC_NETWORK_IO/, 'aspetta che il programma client legga i risultati'], [/^(WRITELOG|LOGBUFFER)/, 'aspetta la scrittura del log delle transazioni'], [/^RESOURCE_SEMAPHORE/, 'aspetta memoria per partire'],
-    [/^SOS_SCHEDULER_YIELD/, 'aspetta il turno sulla CPU'], [/^PAGELATCH/, 'aspetta una pagina in memoria usata da altri'], [/^(OLEDB|PREEMPTIVE)/, 'aspetta un server collegato o il sistema operativo'], [/^WAITFOR/, 'è ferma per scelta (WAITFOR)'], [/^THREADPOOL/, 'aspetta un thread libero']];
   const cap = t => t ? t[0].toUpperCase() + t.slice(1) : '';
   const gb = pag => { const g = pag * 8 / 1048576; return g >= 1000 ? (g / 1024).toLocaleString('it-IT', {maximumFractionDigits: 1}) + ' TB' : g >= 1 ? Math.round(g) + ' GB' : Math.round(g * 1024) + ' MB'; };
-  const waitText = w => (WAITS.find(([r]) => r.test(w || '')) || [0, ''])[1];
   const LM = {S: 'lettura', X: 'scrittura', U: 'aggiornamento', IS: 'intenzione di lettura', IX: 'intenzione di scrittura', SIX: 'lettura e scrittura', 'Sch-S': 'uso della struttura', 'Sch-M': 'modifica della struttura', BU: 'caricamento massivo'};
   const LR = {OBJECT: 'tabella', PAGE: 'pagine', KEY: 'righe', RID: 'righe', DATABASE: 'database', HOBT: 'indice', EXTENT: 'blocchi di pagine', METADATA: 'metadati', ALLOCATION_UNIT: 'spazio', APPLICATION: 'applicazione', FILE: 'file'};
   let S = null;
