@@ -41,7 +41,11 @@ jobs:
       - name: Compila QOA.exe e il Setup
         run: python build_exe.py --installer --keep-legacy
       - name: Prova rapida dell'exe
-        run: ./QOA.exe version
+        shell: pwsh
+        run: |
+          $v = (./QOA.exe version | Out-String).Trim()
+          if ($v -notmatch '^\d+\.\d+') { throw "QOA.exe version risponde: '$v'" }
+          $v
       - name: Scarica il Setup della versione precedente
         shell: pwsh
         env:

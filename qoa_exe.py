@@ -1,7 +1,7 @@
 """Punto d'ingresso unico: QOA.exe (o `python qoa_exe.py`).
 
   QOA.exe [--no-browser]   icona nell'area di notifica: avvia il monitor e apre la dashboard (senza console)
-  QOA.exe run [--demo]     monitor in questa finestra (log a console)
+  QOA.exe run [--demo]     monitor in una finestra con il log
   QOA.exe password         imposta/cambia la password della dashboard      (= manage password)
   QOA.exe settings         menu interattivo delle impostazioni              (= manage)
   QOA.exe show | set k=v | wizard | doctor | service install|uninstall|status | backups
@@ -108,7 +108,8 @@ def _detach_from_console(args: list[str]) -> bool:
     if not ctypes.windll.kernel32.GetConsoleWindow():
         return False
     from query_optimizer.frozen import clean_env
-    flags = 0x00000008 | 0x00000200 | 0x08000000      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+    # non DETACHED_PROCESS: annulla CREATE_NO_WINDOW e il nuovo processo si apriva una console sua, vuota
+    flags = 0x00000200 | 0x08000000                   # CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
     try:
         subprocess.Popen(self_cmd(*args), cwd=app_dir(), creationflags=flags, close_fds=True,
                          env={**clean_env(), "QOA_DETACHED": "1"}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -116,15 +117,6 @@ def _detach_from_console(args: list[str]) -> bool:
         _hide_console()
         return False
     return True
-
-
-def _show_console() -> None:
-    """Comandi interattivi (impostazioni, diagnosi, password...): l'exe nasconde la console all'avvio (hide-early), qui la rimostra."""
-    if os.name == "nt":
-        import ctypes
-        w = ctypes.windll.kernel32.GetConsoleWindow()
-        if w:
-            ctypes.windll.user32.ShowWindow(w, 5)
 
 
 def _startup(on: bool | None) -> bool:
@@ -397,8 +389,6 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("--demo", "--no-browser"):
         return cmd_tray(argv)
     cmd, rest = argv[0], argv[1:]
-    if FROZEN and cmd not in ("tray", "run", "open", "mcp", "supervisor", "multi", "update-run", "update-guard", "configure", "version", "--version"):
-        _show_console()               # impostazioni, diagnosi, password, cert...: la console serve
     if cmd in ("-h", "--help", "help"):
         print(__doc__)
         return 0
@@ -454,5 +444,34 @@ def main(argv: list[str]) -> int:
     return manage.main(argv)
 
 
+SILENT = ("tray", "open", "mcp", "supervisor", "update-run", "update-guard", "configure", "--demo", "--no-browser")
+
+
+def entry(argv: list[str]) -> int:
+    """QOA.exe: prepara input/output e non lascia mai uscire un errore (un programma senza console aprirebbe una finestra
+    di errore bloccante, e il riavvio automatico del monitor resterebbe fermo lì)."""
+    from query_optimizer.frozen import setup_io
+    console = setup_io(interactive=bool(argv) and argv[0] not in SILENT)
+    try:
+        rc = main(argv)
+    except SystemExit as e:
+        if isinstance(e.code, str):
+            print(e.code, file=sys.stderr)
+        rc = e.code if isinstance(e.code, int) else 0 if e.code is None else 1
+    except KeyboardInterrupt:
+        rc = 1
+    except Exception:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        _tray_log(f"errore in «{' '.join(argv[:1]) or 'avvio'}»: {traceback.format_exc()}")
+        rc = 1
+    if console and argv[0] != "settings":
+        try:
+            input("\nPremi Invio per chiudere questa finestra.")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return rc or 0
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(entry(sys.argv[1:]) if FROZEN else main(sys.argv[1:]))
