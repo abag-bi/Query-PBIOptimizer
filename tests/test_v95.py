@@ -407,3 +407,37 @@ def test_claude_cmd_gets_instructions_from_stdin(tmp_path, monkeypatch):
         A.ClaudeAnalyzer(cfg, db)._run_cli("domanda")
         assert (A.SYSTEM in seen["cmd"]) is inline and (A.SYSTEM in seen["input"]) is not inline
         assert seen["input"].endswith("domanda")
+
+
+def test_startup_survives_missing_run_key(monkeypatch):
+    """Profilo Windows nuovo: la chiave Run non c'è. Leggerla non deve dare errore (chiudeva l'icona e il monitor)."""
+    import sys
+    import types
+    import qoa_exe
+    keys = {}
+
+    class Key(dict):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def open_key(root, name, *a):
+        if name not in keys:
+            raise FileNotFoundError(2, name)
+        return keys[name]
+
+    def query(k, name):
+        if name not in k:
+            raise FileNotFoundError(2, name)
+        return k[name], 1
+    monkeypatch.setitem(sys.modules, "winreg", types.SimpleNamespace(
+        HKEY_CURRENT_USER=1, KEY_READ=1, KEY_SET_VALUE=2, REG_SZ=1, OpenKey=open_key, QueryValueEx=query,
+        CreateKeyEx=lambda root, name, *a: keys.setdefault(name, Key()),
+        SetValueEx=lambda k, name, r, t, v: k.__setitem__(name, v), DeleteValue=lambda k, name: k.pop(name)))
+    monkeypatch.setattr(qoa_exe, "os", types.SimpleNamespace(name="nt"))
+    assert qoa_exe._startup(None) is False
+    assert qoa_exe._startup(True) is True and qoa_exe._startup(None) is True
+    qoa_exe._startup(False)
+    assert qoa_exe._startup(None) is False

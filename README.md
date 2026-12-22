@@ -23,7 +23,8 @@ Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt
 - **Tre cose da fare questa settimana**: in Stato di salute, in ordine di tempo risparmiato.
 - **Release provate su Windows**: a ogni build, test, installazione, aggiornamento dalla versione precedente e ripristino girano su
   Windows (`tests/windows/check_setup.py`); se qualcosa non va la Release non esce.
-- **Corretto**: se la nuova QOA.exe era rovinata il ripristino automatico si fermava a metà; le conferme sopra le Impostazioni restavano
+- **Corretto**: su un profilo Windows nuovo QOA poteva chiudersi pochi secondi dopo l'avvio; ora il monitor continua anche se l'icona ha un
+  problema, e `data/tray.log` ne registra il motivo; se la nuova QOA.exe era rovinata il ripristino automatico si fermava a metà; le conferme sopra le Impostazioni restavano
   nascoste dietro la finestra.
 
 ## v9.3: impostazioni più semplici, avvio senza console

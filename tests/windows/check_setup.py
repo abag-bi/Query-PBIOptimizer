@@ -131,9 +131,15 @@ def check_install(base: Path, setup: Path, version: str) -> None:
         subprocess.Popen([str(root / "QOA.exe"), "--no-browser"], cwd=root, creationflags=0x8 | 0x200, close_fds=True)
         wait_version(port, version)
     stop_qoa()
+    log = (root / "data" / "tray.log").read_text(encoding="utf-8")
+    assert "senza icona" not in log, "l'icona vicino all'orologio si chiude da sola"
 
 
 def check_update(base: Path, old: Path, setup: Path, version: str) -> None:
+    import winreg
+    # la macchina di prova ha un profilo appena creato, senza la chiave Run: fino alla 9.3.0 QOA in quel caso si chiudeva
+    # (corretto nella 9.5). Su un PC in uso la chiave c'è: la creo solo per poter partire dalla versione vecchia.
+    winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run").Close()
     prev, port = version_of(old), 8791
     root = demo_root(base, "aggiornata", port)
     run_setup(old, root, base / "vecchia-setup.log")

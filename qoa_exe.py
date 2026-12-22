@@ -133,7 +133,9 @@ def _startup(on: bool | None) -> bool:
         return False
     import winreg
     cmd = f'"{sys.executable}"' if FROZEN else f'"{sys.executable}" "{HERE / "qoa_exe.py"}"'
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+    # v9.5: CreateKeyEx e non OpenKey. In un profilo Windows nuovo la chiave Run non esiste ancora: l'errore chiudeva
+    # l'icona appena avviata, e con lei il monitor
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
         if on is None:
             try:
                 return winreg.QueryValueEx(k, NAME)[0] == cmd
@@ -232,6 +234,12 @@ def cmd_tray(args: list[str]) -> int:
                 p.kill()
         icon.stop()
 
+    def startup_on() -> bool:
+        try:
+            return _startup(None)
+        except OSError:                  # registro non accessibile (criteri aziendali): il menu resta, senza spunta
+            return False
+
     def toggle_startup(icon, item):
         _startup(not _startup(None))
 
@@ -290,7 +298,7 @@ def cmd_tray(args: list[str]) -> int:
     menu = M(
         I("Apri dashboard", lambda *_: webbrowser.open(_url()), default=True),
         I("Installa sul telefono (QR)", lambda *_: webbrowser.open(_url() + "/m/setup")),
-        I("Avvia con Windows", toggle_startup, checked=lambda _i: _startup(None), enabled=os.name == "nt"),
+        I("Avvia con Windows", toggle_startup, checked=lambda _i: startup_on(), enabled=os.name == "nt"),
         M.SEPARATOR,
         I("Cerca aggiornamenti", check_now),
         I("Cartella dei dati e log", open_path(log)),
