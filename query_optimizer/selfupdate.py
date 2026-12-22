@@ -22,6 +22,8 @@ from .updater import _vkey
 API = "https://api.github.com"
 _lock = threading.Lock()
 _busy = {"phase": "idle", "error": None, "version": None}
+# v9.8: avanzamento del download, letto dalla finestra di aggiornamento (barra con percentuale, velocità e tempo rimasto)
+_dl = {"done": 0, "total": 0, "started": 0.0, "bps": 0.0, "active": False}
 
 
 def _state_file(cfg=None) -> Path:
@@ -105,7 +107,10 @@ def status(cfg, force: bool = False) -> dict:
             "skipped": bool(available and st.get("skipped") == lv), "snoozed": bool(st.get("snooze_until", 0) > now),
             "show_popup": bool(available and st.get("skipped") != lv and st.get("snooze_until", 0) <= now
                                and not (st.get("prompted_version") == lv and now - st.get("prompted_at", 0) < 3600)),
-            "phase": _busy["phase"], "install_error": _busy["error"],
+            "phase": _busy["phase"], "install_error": _busy["error"], "published": latest.get("published"),
+            "size": (latest.get("asset") or {}).get("size"), "downloaded": _downloaded(latest.get("asset")),
+            "download": {"done": _dl["done"], "total": _dl["total"], "bps": round(_dl["bps"]), "active": _dl["active"]},
+            "typical_seconds": _typical_seconds(st),
             "last_result": (st.get("last_result") if st.get("last_result") and not st["last_result"].get("acked") else None)}
 
 
@@ -335,6 +340,24 @@ def skip(version: str) -> None:
     _save(st)
 
 
+def _typical_seconds(st: dict) -> int:
+    """Durata dell'ultimo aggiornamento riuscito su questo PC (chiusura + Setup + riavvio), per la percentuale stimata. Senza storia: 60 s."""
+    lr = st.get("last_result") or {}
+    t = sum(float(lr.get(k) or 0) for k in ("t_stop", "t_setup", "t_start")) if lr.get("ok") else 0
+    return int(max(15, min(t, 600))) if t else 60
+
+
+def _downloaded(asset: dict | None) -> bool:
+    """Controllo veloce (solo dimensione, senza SHA-256) per dire nella finestra «già scaricato»."""
+    try:
+        if not asset or not asset.get("size"):
+            return False
+        f = ROOT / "data" / "updates" / asset["name"]
+        return f.exists() and f.stat().st_size == asset["size"]
+    except (OSError, KeyError):
+        return False
+
+
 def _ready(dest: Path, asset: dict) -> bool:
     import hashlib
     try:
@@ -402,12 +425,22 @@ def _download(cfg, asset: dict, dest_dir: Path, dest: Path) -> Path:
         old.unlink(missing_ok=True)
     part = dest.with_suffix(".part")
     h = hashlib.sha256()
-    with requests.get(asset["api_url"], headers=_headers(cfg, "application/octet-stream"), stream=True, timeout=60, allow_redirects=True) as r:
-        r.raise_for_status()
-        with open(part, "wb") as f:
-            for chunk in r.iter_content(1 << 20):
-                f.write(chunk)
-                h.update(chunk)
+    _dl.update(done=0, total=int(asset.get("size") or 0), started=time.time(), bps=0.0, active=True)
+    try:
+        with requests.get(asset["api_url"], headers=_headers(cfg, "application/octet-stream"), stream=True, timeout=60, allow_redirects=True) as r:
+            r.raise_for_status()
+            if not _dl["total"]:
+                _dl["total"] = int(r.headers.get("Content-Length") or 0)
+            with open(part, "wb") as f:
+                for chunk in r.iter_content(256 << 10):
+                    f.write(chunk)
+                    h.update(chunk)
+                    _dl["done"] += len(chunk)
+                    el = time.time() - _dl["started"]
+                    if el > 0.5:
+                        _dl["bps"] = _dl["done"] / el
+    finally:
+        _dl["active"] = False
     size = part.stat().st_size
     if asset.get("size") and size != asset["size"]:
         part.unlink(missing_ok=True)

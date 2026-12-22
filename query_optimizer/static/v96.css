@@ -47,7 +47,7 @@ dialog.dd .rec{border-left-width:1px;border-radius:10px;padding:11px 14px}dialog
 dialog.dd .tree .n{border-left-width:2px;padding:6px 0 6px 14px;margin:6px 0 6px 4px}dialog.dd .tree .n .n{margin-left:14px}dialog.dd .tree .n .mono{margin:4px 0 8px}
 dialog.dd .stat{display:none}
 /* conferme, aggiornamenti e benvenuto */
-.qoaModal button,#wlcBox button,#updBox button{border:1px solid var(--line)!important;border-radius:9px!important;padding:7px 14px!important;font-size:13px!important;min-height:36px}
+.qoaModal button,#wlcBox button{border:1px solid var(--line)!important;border-radius:9px!important;padding:7px 14px!important;font-size:13px!important;min-height:36px}
 .qoaModal>div,#wlcBox>div,#updBox .c{font-size:14px;line-height:1.55;box-shadow:0 24px 70px #0009}.qoaModal input,#wlcBox input:not([type=checkbox]){padding:8px 10px;border-radius:9px;font-size:13.5px;margin-top:4px;box-sizing:border-box}
 /* ricerca rapida */
 dialog#pal #palList button{border:0;background:transparent}dialog#pal #palList button.on{background:var(--acc);color:#0b1220}dialog#pal #palList button.on .mut{color:inherit}dialog#pal{width:min(620px,95vw);margin-top:12vh}#pal .dpad{padding:14px}#pal #palQ{width:100%;font-size:15px;padding:10px 12px}
