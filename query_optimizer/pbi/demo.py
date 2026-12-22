@@ -56,7 +56,7 @@ class DemoPbiClient:
                 for d in range(14, -1, -1):
                     for hour in ((6, 13) if i % 3 == 0 else (5,)):
                         st = now - d * 86400 - (now % 86400) + hour * 3600 + self.rnd.uniform(0, 1200)
-                        if st > now:
+                        if st > now - 120:
                             continue
                         dur = base * self.rnd.uniform(0.8, 1.35) * (2.6 if (name == "Vendite Giornaliere" and d == 0) else 1)
                         fail = flaky and self.rnd.random() < 0.45 or self.rnd.random() < 0.03

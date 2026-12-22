@@ -234,7 +234,7 @@ def _wait_version(expected: str, seconds: float) -> tuple[bool, str]:
 
 def _restart(rootp: Path) -> None:
     from .frozen import clean_env
-    flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0
+    flags = (0x08000000 | 0x00000200) if os.name == "nt" else 0
     if os.name == "nt" and subprocess.run(["schtasks", "/query", "/tn", "QueryOptimizerMonitor"], capture_output=True).returncode == 0:
         subprocess.run(["schtasks", "/run", "/tn", "QueryOptimizerMonitor"], capture_output=True)
     else:
@@ -440,7 +440,7 @@ def install(cfg) -> dict:
             _busy["phase"] = "installing"
             prev = upd / "QOA.prev.exe"           # copia della versione attuale: il guardiano la rimette se la nuova non parte
             shutil.copy2(sys.executable, prev)
-            flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+            flags = (0x08000000 | 0x00000200) if os.name == "nt" else 0   # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
             # v9.2.1: il guardiano (copia della versione attuale) chiude QOA, esegue il Setup e controlla la nuova versione.
             # Ambiente pulito: altrimenti il Setup e la nuova versione ereditano le variabili di PyInstaller di questo processo.
             from .frozen import clean_env

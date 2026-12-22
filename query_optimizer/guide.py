@@ -101,7 +101,7 @@ ITEMS: list[dict] = [
      "steps": ["Apri Impostazioni, Power BI e controlla il Client ID dell'app Entra ID.", "Vai nella sezione Power BI, voce Impostazioni, e premi «Accedi con Microsoft».", "Scegli i dataset da controllare nella pagina Dataset."],
      "open": {"url": "/pbi#set"}},
     {"id": "pbi-deadline", "group": GROUPS[4], "q": "Dare una scadenza a un dataset", "words": "sla entro ora referente ritardo aggiornato",
-     "steps": ["Nella sezione Power BI apri il dataset.", "In «Scadenza e referente» premi Modifica e scrivi l'ora entro cui deve essere aggiornato."], "open": {"url": "/pbi#ds"}},
+     "steps": ["Nella sezione Power BI apri il dataset.", "Nel riepilogo premi «Imposta una scadenza» e scrivi l'ora entro cui deve essere aggiornato."], "open": {"url": "/pbi#ds"}},
     # ---------------------------------------------------------------- Claude
     {"id": "claude", "group": GROUPS[5], "q": "Usare Claude per le analisi", "words": "intelligenza artificiale diagnosi chiave api claude code",
      "steps": ["Apri Impostazioni, Claude e lascia «Automatico»: usa Claude Code se è installato, altrimenti la chiave API.", "Poi premi «Analizza» su un blocco o su un job, oppure scrivi una domanda nel pannello Claude in alto."],

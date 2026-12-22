@@ -124,8 +124,8 @@ async function jaOpen(job, noPush) {
   JA.job = job;
   $('jaTitle').textContent = job; $('jaBack').style.display = JA.stack.length ? '' : 'none';
   try { history.replaceState(null, '', '#analisi-job/' + encodeURIComponent(job)); } catch (e) {}
-  $('jaBody').innerHTML = '<div class="empty">Carico…</div>';
-  if (!jaDlg.open) jaDlg.showModal();
+  $('jaBody').innerHTML = '<div class="empty">Carico…</div>'; $('jaFoot').hidden = true; $('jaSub').textContent = ''; $('jaChips').innerHTML = '';
+  if (!jaDlg.open) { jaDlg.showModal(); $('jaBody').focus(); }
   try {
     const d = await get('/api/jobanalysis/detail?days=' + JA.days + '&job=' + encodeURIComponent(job));
     JA.detail = d; jaRenderDetail(d);
@@ -137,34 +137,27 @@ function jaRenderDetail(d) {
   const def = d.definition || {};
   const sched = (def.schedules || []).map(s => esc(s.text) + (s.next_run ? ` (prossima: ${fmtDT(s.next_run)})` : '')).join('<br>') || '<span class="mut">sconosciuta</span>';
   const r = d.resources || {};
-  $('jaBody').innerHTML = `
-  <h2 style="margin:8px 0 4px;font-size:16px">${esc(d.job)} ${d.running_since ? '<span class="tag warn">in corso da ' + fmtD((Date.now() / 1000 - d.running_since) * 1000) + '</span>' : ''} ${def.enabled === false ? '<span class="tag">disabilitato</span>' : ''}</h2>
-  <div class="mut">${esc(def.description || '')} ${def.owner ? '· proprietario ' + esc(def.owner) : ''}</div>
-  <div style="margin:8px 0"><span class="stat"><b>${d.runs.length}</b><span>esecuzioni (${d.days} gg)</span></span><span class="stat"><b>${fs(d.median_s)}</b><span>mediana</span></span><span class="stat"><b>${fs(d.p95_s)}</b><span>p95</span></span>
-    <span class="stat"><b style="color:${fails.length ? 'var(--crit)' : 'inherit'}">${fails.length}</b><span>fallite</span></span><span class="stat"><b>${d.runs.filter(x => x.outlier).length}</b><span>anomale</span></span>
-    <span class="stat"><b>${r.cpu_s != null ? fs(r.cpu_s) : '–'}</b><span>CPU / esec.</span></span><span class="stat"><b>${big(r.reads)}</b><span>letture / esec.</span></span><span class="stat"><b>${r.blocked_s != null ? fs(r.blocked_s) : '–'}</b><span>bloccato / esec.</span></span></div>
-  <div class="btns" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">
-    <button id="jaAna" style="background:var(--acc);color:#fff" onclick="jaAnalyze()">🧠 Analizza con Claude</button>
-    <button onclick="fixDlg({target_kind:'job',target:JA.job})">✔ Ho fatto una modifica, misura l'effetto</button>
-    <button onclick="jaPlans()">📐 Piani e statistiche (live)</button>
-    <button onclick="navigator.clipboard.writeText('Analizza il job SQL Agent ${esc(d.job).replace(/'/g, '')} con il tool get_job_analysis e dimmi come migliorarlo.')">copia prompt per Claude Desktop</button></div>
-  <div id="jaClaude">${claudeBox(d)}</div>
-  ${d.recommendations.length ? '<h3>Cosa fare</h3>' + d.recommendations.map(x => recHtml(x, false)).join('') : ''}
-  <h3>Storico esecuzioni <span class="mut" style="text-transform:none">una riga per esecuzione; clic su una riga per i passi</span></h3><div id="jaHist" class="mut">Carico…</div>
-  <h3>Esecuzioni nel tempo <span class="mut" style="text-transform:none">(rosso = fallita, arancio = anomala; clic su un punto per i dettagli)</span></h3>
-  <div class="chart" style="height:220px"><canvas id="jaChart"></canvas></div><div id="jaRun" class="mut" style="margin-top:6px"></div>
-  <h3>Passi</h3>${stepsHtml(d)}
-  <div class="chart" style="height:200px;margin-top:8px"><canvas id="jaStack"></canvas></div>
-  <h3>Sovrapposizioni con altri job</h3>${overlapsHtml(d)}
-  <h3>Risorse e attese <span class="mut" style="text-transform:none">(da campioni ogni 5 s, disponibili per le esecuzioni dopo l'attivazione del monitor)</span></h3>${resHtml(d)}
-  <h3>Blocchi</h3>${blockHtml(d)}
-  <h3>Integrazioni</h3>${integHtml(d)}
-  <h3>Pianificazione e collegamenti</h3><div>${sched}</div>
-  <div class="card" style="margin:8px 0"><h2>🔮 E se lo spostassi?</h2><div class="tools"><label>Nuovo orario di avvio <input type="time" id="jaSimT" value="${(def.schedules && def.schedules[0] && def.schedules[0].start) || '03:00'}"></label>
-    <button onclick="jaSim()">Simula</button><span class="mut">stima dallo storico degli ultimi ${d.days} giorni</span></div><div id="jaSim"></div></div>
-  <div class="mut" style="margin-top:4px">${d.started_by && d.started_by.length ? 'Avviato da: ' + d.started_by.map(esc).join(', ') + '. ' : ''}${d.starts_jobs && d.starts_jobs.length ? 'Avvia: ' + d.starts_jobs.map(esc).join(', ') + '.' : ''}</div>
-  ${(def.steps || []).length ? '<details style="margin-top:6px"><summary class="mut">Comandi dei passi</summary>' + def.steps.map(s => `<div style="margin:6px 0"><b>${s.step_id}. ${esc(s.step_name)}</b> <span class="mut">${esc(s.subsystem || '')} · ${esc(s.database || '')}${(s.procedures || []).length ? ' · procedure: ' + s.procedures.map(esc).join(', ') : ''}</span><pre class="mono">${esc((s.command || '').slice(0, 1500))}</pre></div>`).join('') + '</details>' : ''}
-  <div id="jaPlans"></div>`;
+  const nBlk = d.blocking_as_head.length + d.blocking_as_victim.length, anom = d.runs.filter(x => x.outlier).length;
+  $('jaSub').textContent = [def.description, def.owner ? 'proprietario ' + def.owner : ''].filter(Boolean).join(' · ');
+  $('jaChips').innerHTML = (d.running_since ? mui.chip('In corso da ' + mui.dur((Date.now() / 1000 - d.running_since) * 1000), 'warn') : '') + (def.enabled === false ? mui.chip('Disabilitato') : '');
+  $('jaBody').innerHTML = mui.facts([['Esecuzioni', d.runs.length, `in ${d.days} giorni`], ['Durata tipica', fs(d.median_s), d.p95_s ? 'quasi sempre sotto ' + fs(d.p95_s) : ''], ['Fallite', fails.length, '', fails.length ? 'bad' : ''], ['Molto più lente', anom, 'del solito', anom ? 'warn' : ''],
+      r.cpu_s != null ? ['CPU per esecuzione', fs(r.cpu_s)] : null, r.reads != null ? ['Letture per esecuzione', big(r.reads)] : null, r.blocked_s ? ['Tempo bloccato', fs(r.blocked_s), 'per esecuzione', 'warn'] : null]) +
+    mtabs([['r', 'Riepilogo'], ['e', 'Esecuzioni'], ['p', 'Passi', (d.steps || []).length], ['w', 'Risorse e blocchi', nBlk || null], ['o', 'Orari'], ['q', 'Piani e query']]) + `
+  <div data-mp="r"><div id="jaClaude">${claudeBox(d)}</div>
+    ${d.recommendations.length ? '<h3>Cosa fare</h3>' + d.recommendations.map(x => recHtml(x, false)).join('') : mui.note('Nessun miglioramento da proporre per questo job.', 'ok')}
+    <h3>Durata nel tempo</h3><p class="mut">Rosso: fallita. Arancio: molto più lenta del solito. Clic su un punto per i dettagli.</p>
+    <div class="chart" style="height:230px"><canvas id="jaChart"></canvas></div><div id="jaRun" class="mut" style="margin-top:6px"></div></div>
+  <div data-mp="e" hidden><p class="mut">Clic su una riga per vedere i passi.</p><div id="jaHist" class="mut">Carico…</div></div>
+  <div data-mp="p" hidden>${stepsHtml(d)}<div class="chart" style="height:220px;margin-top:12px"><canvas id="jaStack"></canvas></div>
+    ${(def.steps || []).length ? '<h3>Comandi</h3>' + def.steps.map(s => `<details><summary>${s.step_id}. ${esc(s.step_name)} <span class="mut">${esc([s.subsystem, s.database].filter(Boolean).join(' · '))}</span></summary>${(s.procedures || []).length ? `<p class="mut">Procedure: ${s.procedures.map(esc).join(', ')}</p>` : ''}${mui.code((s.command || '').slice(0, 4000), 'Comando del passo')}</details>`).join('') : ''}</div>
+  <div data-mp="w" hidden><h3>Attese</h3>${resHtml(d)}<h3>Blocchi</h3>${blockHtml(d)}<h3>Job in parallelo</h3>${overlapsHtml(d)}</div>
+  <div data-mp="o" hidden><h3>Pianificazione</h3><p>${sched}</p>${d.started_by && d.started_by.length ? `<p>Avviato da: ${d.started_by.map(esc).join(', ')}.</p>` : ''}${d.starts_jobs && d.starts_jobs.length ? `<p>Avvia: ${d.starts_jobs.map(esc).join(', ')}.</p>` : ''}
+    <h3>E se lo spostassi?</h3><p class="mut">Stima dallo storico degli ultimi ${d.days} giorni. Non cambia niente su SQL Server.</p><div class="tools"><label>Nuovo orario <input type="time" id="jaSimT" value="${(def.schedules && def.schedules[0] && def.schedules[0].start) || '03:00'}"></label><button onclick="jaSim()">Simula</button></div><div id="jaSim"></div></div>
+  <div data-mp="q" hidden><div id="jaPlans"><p class="mut">Legge adesso da SQL Server le procedure e le istruzioni più costose di questo job.</p><button onclick="jaPlans()">Leggi piani e statistiche</button></div><h3>Query Store e SSIS</h3>${integHtml(d)}</div>`;
+  $('jaFoot').hidden = false;
+  $('jaFoot').innerHTML = `<button id="jaFix">Ho fatto una modifica</button><button id="jaCp" title="Da incollare in Claude Desktop">Copia domanda per Claude</button><span class="sp"></span><button id="jaAna" class="primary" onclick="jaAnalyze()">Analizza con Claude</button>`;
+  $('jaFix').onclick = () => fixDlg({target_kind: 'job', target: JA.job});
+  $('jaCp').onclick = e => navigator.clipboard.writeText(`Analizza il job SQL Agent ${d.job} con il tool get_job_analysis e dimmi come migliorarlo.`).then(() => { e.target.textContent = 'Copiato'; });
   jaChart(d); jaStackChart(d); jaHistLoad(d.job);
 }
 
@@ -197,23 +190,21 @@ function claudeBox(d) {
   const c = d.claude;
   const st = d.claude_state === 'running' || d.claude_state === 'queued' ? '<div class="mut">⏳ Claude sta analizzando… (può richiedere qualche minuto)</div>' : '';
   if (!c) return st || '<div class="mut">Claude non è ancora stato interpellato per questo job: parte solo se premi «Analizza con Claude».</div>';
-  const acts = (d.claude_actions || []).map(a => `<div class="act"><b>${esc(a.label)}</b> <span class="mut">${esc(a.type)}</span><div>${esc(a.why)}</div>${a.sql ? `<pre>${esc(a.sql)}</pre><button onclick="navigator.clipboard.writeText(${JSON.stringify(a.sql).replace(/"/g, '&quot;')})">copia SQL</button>` : ''}</div>`).join('');
-  return st + `<div class="card" style="margin:8px 0"><h2>🧠 Analisi Claude <span class="mut">${fmtDT(c.ts)} · ${esc(c.source || '')}</span></h2>
-    ${c.root_cause ? `<div><b>Causa:</b> ${esc(c.root_cause)}</div>` : ''}${c.resolution ? `<div><b>Cosa fare:</b> ${esc(c.resolution)}</div>` : ''}
-    <div class="mono" style="margin-top:6px">${esc(c.analysis)}</div>${acts}</div>`;
+  const acts = (d.claude_actions || []).map(a => `<div class="act"><b>${esc(a.label)}</b><div>${esc(a.why)}</div>${a.sql ? `<pre>${esc(a.sql)}</pre><button onclick="navigator.clipboard.writeText(${JSON.stringify(a.sql).replace(/"/g, '&quot;')})">copia SQL</button>` : ''}</div>`).join('');
+  return st + mui.note(`${c.root_cause ? `<b>${esc(c.root_cause)}</b>` : ''}${c.resolution ? `<p><b>Cosa fare.</b> ${esc(c.resolution)}</p>` : ''}<details ${c.root_cause ? '' : 'open'}><summary>Analisi completa di Claude</summary><div class="pre">${esc(c.analysis)}</div></details><small class="mut">${fmtDT(c.ts)} · ${esc(c.source || '')}</small>`) + acts;
 }
 
 async function jaAnalyze() {
   const job = JA.job, b = $('jaAna');
-  b.disabled = true; b.textContent = '⏳ Claude sta analizzando…';
+  b.disabled = true; b.textContent = 'Claude sta analizzando…'; mtab(jaDlg, 'r');
   const r = await fetch('/api/jobanalysis/analyze?job=' + encodeURIComponent(job), {method: 'POST'});
-  if (!r.ok) { const e = await r.json().catch(() => ({detail: r.status})); qoaAlert('Claude non disponibile: ' + (e.detail || e.error)); b.disabled = false; b.textContent = '🧠 Analizza con Claude'; return; }
+  if (!r.ok) { const e = await r.json().catch(() => ({detail: r.status})); qoaAlert('Claude non disponibile: ' + (e.detail || e.error)); b.disabled = false; b.textContent = 'Analizza con Claude'; return; }
   const poll = async () => {
     if (JA.job !== job || !jaDlg.open) return;
     const st = await get('/api/analyzer'); renderClaude(st);
     const j = st.jobs.find(x => x.key === 'job:' + job);
-    if (j && j.status === 'done') { const d = await get('/api/jobanalysis/detail?days=' + JA.days + '&job=' + encodeURIComponent(job)); JA.detail = d; $('jaClaude').innerHTML = claudeBox(d); b.disabled = false; b.textContent = '🧠 Richiedi di nuovo'; return; }
-    if (j && j.status === 'error') { $('jaClaude').innerHTML = '<div class="tag bad">Errore: ' + esc(j.error) + '</div>'; b.disabled = false; b.textContent = '🧠 Riprova'; return; }
+    if (j && j.status === 'done') { const d = await get('/api/jobanalysis/detail?days=' + JA.days + '&job=' + encodeURIComponent(job)); JA.detail = d; $('jaClaude').innerHTML = claudeBox(d); b.disabled = false; b.textContent = 'Analizza di nuovo'; return; }
+    if (j && j.status === 'error') { $('jaClaude').innerHTML = '<div class="tag bad">Errore: ' + esc(j.error) + '</div>'; b.disabled = false; b.textContent = 'Riprova'; return; }
     setTimeout(poll, 3000);
   };
   poll();

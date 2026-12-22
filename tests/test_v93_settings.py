@@ -117,13 +117,13 @@ def test_tray_does_not_open_a_second_tab(monkeypatch):
 
 
 def test_console_hidden_and_update_restart_without_browser():
-    assert '"--hide-console", "hide-early"' in (ROOT / "build_exe.py").read_text(encoding="utf-8")
+    assert '"--noconsole"' in (ROOT / "build_exe.py").read_text(encoding="utf-8")
     iss = (ROOT / "installer" / "QOA.iss").read_text(encoding="utf-8")
     assert 'Parameters: "--no-browser"; Flags: nowait skipifnotsilent' in iss
     su = (ROOT / "query_optimizer" / "selfupdate.py").read_text(encoding="utf-8")
     assert '"QOA.exe"), "--no-browser"]' in su
     src = (ROOT / "qoa_exe.py").read_text(encoding="utf-8")
-    assert 'argv[0] in ("--demo", "--no-browser")' in src and "_detach_from_console(args)" in src and "_show_console()" in src
+    assert 'argv[0] in ("--demo", "--no-browser")' in src and "_detach_from_console(args)" in src and "setup_io(" in src
 
 
 def test_weekly_report_runs_without_the_daily_one(tmp_path):

@@ -29,6 +29,59 @@ def clean_env(base=None) -> dict:
     return env
 
 
+def setup_io(interactive: bool = False) -> bool:
+    """v9.6: QOA.exe è compilato «a finestre» (senza console). Con la console Windows Terminal apriva comunque una finestra vuota:
+    ignora la richiesta di nasconderla. Qui si rimette a posto quello che un programma senza console non ha:
+    - input/output collegati a un file o a un altro programma (log del monitor, server MCP) continuano a funzionare;
+    - i comandi interattivi (settings, doctor, password...) aprono una console loro;
+    - i programmi lanciati da QOA (schtasks, claude...) non aprono finestre.
+    Ritorna True se ha aperto una console."""
+    if not FROZEN or sys.platform != "win32":
+        return False
+    import ctypes
+    import io
+    import msvcrt
+    import os
+    import subprocess
+    k = ctypes.windll.kernel32
+    k.GetStdHandle.restype = k.GetConsoleWindow.restype = ctypes.c_void_p
+    k.GetFileType.argtypes = [ctypes.c_void_p]
+    init = subprocess.Popen.__init__
+
+    def quiet(self, *a, **kw):
+        if len(a) < 14 and not k.GetConsoleWindow() and not kw.get("creationflags", 0) & (0x8 | 0x10):   # DETACHED | NEW_CONSOLE
+            kw["creationflags"] = kw.get("creationflags", 0) | 0x08000000                                 # CREATE_NO_WINDOW
+        init(self, *a, **kw)
+    subprocess.Popen.__init__ = quiet
+
+    streams = (("stdin", -10, "r"), ("stdout", -11, "w"), ("stderr", -12, "w"))
+    for name, num, mode in streams:
+        cur = getattr(sys, name)
+        if cur is not None:
+            cur.reconfigure(encoding="utf-8", errors="replace")     # collegato a un file o a un programma: sempre UTF-8
+            continue
+        h = k.GetStdHandle(num)
+        if not h or h == ctypes.c_void_p(-1).value or k.GetFileType(h) not in (1, 3):       # 1 = file, 3 = pipe
+            continue
+        try:
+            fd = msvcrt.open_osfhandle(h, os.O_RDONLY if mode == "r" else os.O_APPEND)
+            f = open(fd, mode + "b", closefd=False)
+            setattr(sys, name, io.TextIOWrapper(f, encoding="utf-8", errors="replace", line_buffering=mode == "w"))
+        except OSError:
+            pass
+    opened = False
+    if interactive and sys.stdout is None and k.AllocConsole():
+        opened = True
+        k.SetConsoleTitleW("QOA")
+        k.SetConsoleOutputCP(65001)
+        sys.stdin = open("CONIN$", encoding=f"cp{k.GetConsoleCP()}", errors="replace")
+        sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
+    for name, _, mode in streams:
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, mode, encoding="utf-8"))
+    return opened
+
+
 def pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False

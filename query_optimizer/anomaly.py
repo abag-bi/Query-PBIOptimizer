@@ -159,7 +159,9 @@ class AnomalyDetector:
                 sev = "critical" if (name == "cpu_sql" and v >= 90) or z >= self.cfg.spike_zscore * 2 else "warning"
                 res.append({
                     "kind": "spike", "severity": sev, "key": f"spike:{name}",
-                    "message": f"{name} = {v:.1f} (baseline {mean:.1f} ± {std:.1f}, z={z:.1f})",
+                    "message": {"cpu_sql": f"CPU di SQL Server al {v:.0f}%, di solito {mean:.0f}%",
+                                "batch_per_sec": f"{v:.0f} richieste al secondo, di solito {mean:.0f}",
+                                "blocked_processes": f"{v:.0f} sessioni bloccate insieme, di solito {mean:.0f}"}[name],
                     "details": {"metric": name, "value": v, "mean": mean, "std": std, "z": z},
                 })
         return res

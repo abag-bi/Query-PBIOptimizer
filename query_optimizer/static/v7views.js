@@ -285,8 +285,9 @@
       el.querySelectorAll('[draggable]').forEach(d => d.ondragstart = e => e.dataTransfer.setData('text/plain', d.dataset.id));
       el.querySelectorAll('[data-col]').forEach(c => { c.ondragover = e => e.preventDefault(); c.ondrop = async e => { e.preventDefault(); await post('/api/v7/cases/' + e.dataTransfer.getData('text/plain'), {triage: c.dataset.col}); DEFS.triage.load(el); }; });
       el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = TR.cases.find(x => x.id == b.dataset.edit);
-        $('dlgTitle').textContent = 'Caso #' + c.id; $('dlgBody').innerHTML = `<p>${esc(c.title)}</p><p class="mut">${esc(c.root_cause || '')}</p><div class="tools"><label>Assegnato a <input id="tcA" value="${esc(c.assignee || '')}"></label><label>Ticket <input id="tcT" value="${esc(c.ticket || '')}"></label></div><p><textarea id="tcN" rows="4" style="width:100%" placeholder="Note">${esc(c.triage_note || '')}</textarea></p><button id="tcS" style="background:var(--acc);color:#fff">Salva</button>`;
-        dlg.showModal(); $('tcS').onclick = async () => { await post('/api/v7/cases/' + c.id, {assignee: $('tcA').value, ticket: $('tcT').value, triage_note: $('tcN').value}); dlg.close(); DEFS.triage.load(el); }; });
+        modal({title: c.title, sub: 'Caso #' + c.id, size: 's', body: (c.root_cause ? mui.note('<b>Causa probabile.</b> ' + esc(c.root_cause.replace(/^Probabile causa: /, ''))) : '') + `<div class="mform"><div class="two"><label>Assegnato a<input type="text" id="tcA" value="${esc(c.assignee || '')}"></label><label>Ticket<input type="text" id="tcT" value="${esc(c.ticket || '')}"></label></div><label>Note<textarea id="tcN" rows="4">${esc(c.triage_note || '')}</textarea></label></div>`,
+          foot: '<span class="sp"></span><button onclick="dlg.close()">Annulla</button><button class="primary" id="tcS">Salva</button>'});
+        $('tcS').onclick = async () => { await post('/api/v7/cases/' + c.id, {assignee: $('tcA').value, ticket: $('tcT').value, triage_note: $('tcN').value}); dlg.close(); DEFS.triage.load(el); }; });
     }
   });
 

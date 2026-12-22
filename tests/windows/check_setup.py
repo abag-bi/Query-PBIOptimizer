@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -81,6 +82,44 @@ def visible_windows() -> list[str]:
     return found
 
 
+def console_hosts() -> list[str]:
+    """Console aperte da QOA: ogni console ha un conhost.exe/OpenConsole.exe figlio. Su questa macchina una console può restare
+    nascosta, ma con Windows Terminal (predefinito in Windows 11) si vedrebbe come finestra vuota: non deve proprio esserci."""
+    out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                          "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Json -Compress"],
+                         capture_output=True, text=True).stdout
+    ps = json.loads(out)
+    qoa = {p["ProcessId"] for p in ps if p["Name"].lower() == "qoa.exe"}
+    assert qoa, "nessun processo QOA.exe"
+    return [p["Name"] for p in ps if p["ParentProcessId"] in qoa and p["Name"].lower() in ("conhost.exe", "openconsole.exe", "windowsterminal.exe")]
+
+
+def check_commands(exe: Path) -> None:
+    """Senza console i comandi devono comunque leggere e scrivere quando sono collegati a un altro programma."""
+    data = exe.read_bytes()[:4096]
+    pe = int.from_bytes(data[60:64], "little")
+    assert int.from_bytes(data[pe + 92:pe + 94], "little") == 2, "QOA.exe è ancora un programma da console"
+    r = subprocess.run([str(exe), "help"], capture_output=True, timeout=60)
+    assert r.returncode == 0 and "QOA.exe password" in r.stdout.decode("utf-8"), r
+    r = subprocess.run([str(exe), "set", "blocking_warn_sec=xx"], capture_output=True, timeout=60)
+    assert r.returncode == 1 and "numero non valido" in r.stdout.decode("utf-8"), r
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "prova", "version": "1"}}}
+    p = subprocess.Popen([str(exe), "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         env={**os.environ, "QOA_CONFIG": str(exe.parent / "config.json"), "QOA_MCP_COLLECTOR": "0"})
+    killer = threading.Timer(60, p.kill)
+    killer.start()
+    try:
+        p.stdin.write((json.dumps(init) + "\n").encode())
+        p.stdin.flush()
+        line = p.stdout.readline()
+        assert b'"result"' in line, (line, p.stderr.read(2000) if not line else b"")
+    finally:
+        killer.cancel()
+        p.kill()
+    print("comandi e server MCP rispondono")
+
+
 def run_setup(setup: Path, root: Path, log: Path) -> None:
     rc = subprocess.run([str(setup), *SILENT, "/TASKS=manual", f"/DIR={root}", f"/LOG={log}"], timeout=600).returncode
     assert rc == 0, f"il Setup {setup.name} è finito con codice {rc}"
@@ -124,7 +163,9 @@ def check_install(base: Path, setup: Path, version: str) -> None:
     wait_version(port, version)
     time.sleep(3)
     assert not visible_windows(), f"finestre visibili: {visible_windows()}"
+    assert not console_hosts(), f"console aperte: {console_hosts()}"
     print("nessuna finestra di console aperta")
+    check_commands(root / "QOA.exe")
     step(f"{STARTS} avvii di seguito")          # un avvio che riesce solo qualche volta non deve passare
     for _ in range(STARTS):
         stop_qoa()
@@ -151,7 +192,7 @@ def check_update(base: Path, old: Path, setup: Path, version: str) -> None:
     wait_version(port, version, 30)
     cfg = json.loads((root / "config.json").read_text(encoding="utf-8"))
     assert cfg["blocking_warn_sec"] == 47 and cfg["port"] == port and marker.exists(), "impostazioni o dati cambiati"
-    assert not visible_windows(), f"finestre visibili: {visible_windows()}"
+    assert not visible_windows() and not console_hosts(), f"finestre visibili: {visible_windows()} {console_hosts()}"
     stop_qoa()
 
 

@@ -168,6 +168,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
  #setBody{padding:18px}.srow{grid-template-columns:1fr;gap:8px}.srow .sc{justify-content:flex-start}#setBar{padding:10px 12px;flex-wrap:wrap}}
 </style>
 <link rel="stylesheet" href="/static/v92.css">
+<link rel="stylesheet" href="/static/v96.css">
 </head>
 <body>
 <header>
@@ -330,17 +331,17 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <section class="card"><h2>Classifica job <span class="mut" style="text-transform:none">clic su una riga per il dettaglio</span></h2><div id="jaTable" class="scroll" style="max-height:560px"></div></section>
   <section class="card"><h2>Carico per ora del giorno <span class="mut" style="text-transform:none">job in esecuzione (media) e CPU: le fasce chiare sono le più libere</span></h2><div id="jaProfile"></div></section>
 </main>
-<dialog id="incDlg" class="dd"><div class="dhead"><b id="incTitle"></b><span style="flex:1"></span><button class="x" onclick="incDlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="incBody" class="dpad"></div></dialog>
-<dialog id="jaDlg" class="dd"><div class="dhead"><button id="jaBack" onclick="jaBack()" style="display:none">← Indietro</button><b id="jaTitle"></b><span style="flex:1"></span><button class="x" onclick="jaDlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="jaBody" class="dpad"></div></dialog>
+<dialog id="incDlg" class="dd"><div class="dhead"><div class="dt"><b id="incTitle"></b><div class="ds" id="incSub"></div></div><div class="dc" id="incChips"></div><button class="x" onclick="incDlg.close()" title="Chiudi (Esc)" aria-label="Chiudi"></button></div><div id="incBody" class="dpad" tabindex="-1"></div><div class="dfoot" id="incFoot" hidden></div></dialog>
+<dialog id="jaDlg" class="dd"><div class="dhead"><button id="jaBack" onclick="jaBack()" style="display:none">Indietro</button><div class="dt"><b id="jaTitle"></b><div class="ds" id="jaSub"></div></div><div class="dc" id="jaChips"></div><button class="x" onclick="jaDlg.close()" title="Chiudi (Esc)" aria-label="Chiudi"></button></div><div id="jaBody" class="dpad" tabindex="-1"></div><div class="dfoot" id="jaFoot" hidden></div></dialog>
 <aside id="notif">
   <header><h1>Notifiche</h1>
     <span><select id="nsev" onchange="loadNotifs()"><option value="warning">Avvisi e gravi</option><option value="critical">Solo gravi</option><option value="info">Tutte</option></select>
     <button onclick="toggleNotif()">✕</button></span></header>
-  <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><label title="Se attivo, Claude analizza da solo job/richieste molto lenti e blocchi gravi (con limite orario). Spento di default."><input type="checkbox" id="autoAn" onchange="setAuto(this.checked)"> 🧠 Analisi automatica dei casi lenti</label>
+  <div style="padding:8px 12px;border-bottom:1px solid var(--line)"><label title="Se attivo, Claude analizza da solo job/richieste molto lenti e blocchi gravi (con limite orario). Spento di default."><input type="checkbox" id="autoAn" onchange="setAuto(this.checked)"> Analisi automatica dei casi lenti</label>
     <div class="mut" id="autoHint" style="font-size:12px"></div></div>
   <div id="nlist"></div>
-  <div id="mlistBox" style="padding:8px 12px;border-top:1px solid var(--line);display:none"><b class="mut">📱 Registrato dal telefono</b><div id="mlist"></div></div>
-  <div style="padding:8px 12px;border-top:1px solid var(--line)"><b class="mut">🔕 Avvisi silenziati</b><div id="slist" class="mut"></div></div>
+  <div id="mlistBox" style="padding:8px 12px;border-top:1px solid var(--line);display:none"><b class="mut">Registrato dal telefono</b><div id="mlist"></div></div>
+  <div style="padding:8px 12px;border-top:1px solid var(--line)"><b class="mut">Avvisi silenziati</b><div id="slist" class="mut"></div></div>
   <div style="padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between">
     <button onclick="readAll()">Segna tutto come letto</button><button onclick="testPush()">Invia notifica di prova</button></div>
 </aside>
@@ -348,7 +349,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <nav id="setNav" class="sn" aria-label="Sezioni delle impostazioni"></nav>
   <div style="flex:1;display:flex;flex-direction:column;min-width:0"><div id="setBody"></div>
     <div id="setBar"><span id="setMsg" class="sm">Nessuna modifica</span><button id="setCancel" class="ghost" onclick="setCancel()" style="display:none">Annulla modifiche</button><button id="setSave" onclick="setSave()" disabled>Salva</button><button class="ghost" onclick="setClose()">Chiudi</button></div></div></div></dialog>
-<dialog id="dlg" class="dd"><div class="dhead"><b id="dlgTitle"></b><span style="flex:1"></span><button class="x" onclick="dlg.close()" title="Chiudi (Esc)">✕ Chiudi</button></div><div id="dlgBody" class="dpad"></div></dialog>
+<dialog id="dlg" class="dd" aria-labelledby="dlgTitle"><div class="dhead"><div class="dt"><b id="dlgTitle"></b><div class="ds" id="dlgSub"></div></div><div class="dc" id="dlgChips"></div><button class="x" onclick="dlg.close()" title="Chiudi (Esc)" aria-label="Chiudi"></button></div><div id="dlgBody" class="dpad" tabindex="-1"></div><div class="dfoot" id="dlgFoot" hidden></div></dialog>
 <script src="/static/chart.umd.js"></script>
 <script src="/static/ui.js"></script>
 <script>
@@ -517,24 +518,11 @@ async function loadNotes(){
     if(SR[1]>SR[0])MARKS.incidents=await get('/api/incidents-range?t0='+SR[0].toFixed(0)+'&t1='+SR[1].toFixed(0));
     Object.values(charts).forEach(ch=>{if(ch.$time)ch.draw()})}catch(e){}
 }
-function noteDlg(){
-  const t=REPLAY||Date.now()/1000;
-  $('dlgBody').innerHTML=`<h3>📌 Annotazione sui grafici</h3><p class="mut">Esempi: «deploy procedura X», «cambiato orario job Y», «riavvio server».</p>
-   <p><input id="noteTxt" maxlength="200" style="width:100%" placeholder="Testo"></p>
-   <p>Quando: <input type="datetime-local" id="noteWhen" value="${new Date((t-new Date().getTimezoneOffset()*60)*1000).toISOString().slice(0,16)}"></p>
-   <p><button style="background:var(--acc);color:#fff" onclick="noteSave()">Salva</button></p>
-   <div id="noteList" class="mut"></div>`;
-  dlg.showModal();noteList();
-}
 async function noteSave(){
   const text=$('noteTxt').value.trim();if(!text)return;
   const ts=new Date($('noteWhen').value).getTime()/1000;
   await fetch('/api/annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,ts})});
   $('noteTxt').value='';loadNotes();noteList();
-}
-async function noteList(){
-  const n=await get('/api/annotations?minutes=10080');
-  $('noteList').innerHTML=n.length?'<b>Ultimi 7 giorni</b><table>'+n.slice(-12).reverse().map(x=>`<tr><td>${fmtDT(x.ts)}</td><td>${esc(x.text)}</td><td><button onclick="noteDel(${x.id})">✕</button></td></tr>`).join('')+'</table>':'';
 }
 async function noteDel(id){await fetch('/api/annotations/'+id,{method:'DELETE'});loadNotes();noteList()}
 async function loadRecurring(){
@@ -594,7 +582,7 @@ function nodeHtml(n,head){
     ${n.wait_type?`<br><span class="pill">${esc(n.wait_type)} ${fmtD(n.wait_time_ms)}</span> <span class="mut">${esc(n.wait_resource||'')}</span>`:''}
     ${n.idle_blocker?`<br><span class="pill bad">idle con ${n.open_transaction_count} transazioni aperte</span>`:''}
     <div class="mono mut">${esc((n.stmt||'').slice(0,220))}</div>
-    <button onclick="sessionDetail(${n.session_id})">analizza</button> ${killBtn(n.session_id)}${n.children.map(c=>nodeHtml(c,false)).join('')}</div>`;
+    <button onclick="sessionDetail(${n.session_id})">Dettagli</button> ${killBtn(n.session_id)}${n.children.map(c=>nodeHtml(c,false)).join('')}</div>`;
 }
 function renderChains(ch){
   $('chains').innerHTML=ch.length?ch.map(c=>`<div class="tree">${nodeHtml(c.head,true)}
@@ -602,35 +590,7 @@ function renderChains(ch){
 }
 function killBtn(sid){
   const off=!ALLOW_KILL||REPLAY;
-  return `<button class="killbtn" style="color:var(--crit)" ${off?'disabled':''} title="${REPLAY?'Non disponibile durante il replay':ALLOW_KILL?'Termina la sessione (richiede conferma)':'Disabilitato: imposta allow_kill=true in config.json'}" onclick="killStart(${sid})">⛔ kill</button>`;
-}
-async function killStart(sid){
-  const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()};
-  $('dlgBody').innerHTML='<p>Verifica sessione '+sid+'…</p>';dlg.showModal();
-  const r=await post('/api/kill/request',{session_id:sid,reason:'Richiesto dalla dashboard'});
-  if(!r.ok){
-    const big=r.log_mb?`<p><button style="color:var(--crit)" onclick="killForce(${sid})">Forza comunque</button></p>`:'';
-    $('dlgBody').innerHTML=`<h3>⛔ Kill sessione ${sid} non eseguibile</h3><p>${esc(r.reason||r.error)}</p>${big}`;return}
-  const t=r.target;
-  window._killTok=r.token;
-  $('dlgBody').innerHTML=`<h3>⛔ Terminare la sessione ${sid}?</h3>
-   <table><tr><td>Utente</td><td><b>${esc(t.login_name)}</b> @ ${esc(t.host_name)}</td></tr>
-   <tr><td>Programma</td><td>${esc(t.job_name||t.program_name||'')}</td></tr><tr><td>Database</td><td>${esc(t.db||'')}</td></tr>
-   <tr><td>Stato / comando</td><td>${esc(t.status)} ${esc(t.command||'')}</td></tr>
-   <tr><td>Impatto</td><td>${esc(r.impact)}</td></tr><tr><td>Rollback</td><td>${esc(r.rollback_estimate)}</td></tr></table>
-   <p class="mut">La conferma scade tra ${r.expires_in_sec}s. L'azione viene registrata nell'audit.</p>
-   <p><button style="color:var(--crit)" id="killGo" onclick="killConfirm(${sid})">Conferma KILL ${sid}</button></p>`;
-}
-async function killForce(sid){
-  const r=await (await fetch('/api/kill/request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,reason:'Richiesto dalla dashboard (forzato)',force:true})})).json();
-  if(!r.ok){$('dlgBody').innerHTML='<p>'+esc(r.reason||r.error)+'</p>';return}
-  window._killTok=r.token;$('dlgBody').innerHTML=`<h3>⛔ Forza KILL ${sid}</h3><p>${esc(r.rollback_estimate)}</p><p><button style="color:var(--crit)" onclick="killConfirm(${sid})">Conferma KILL ${sid}</button></p>`;
-}
-async function killConfirm(sid){
-  $('killGo')&&($('killGo').disabled=true);
-  const r=await (await fetch('/api/kill/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:window._killTok})})).json();
-  $('dlgBody').innerHTML=r.ok?`<h3>✔ Sessione ${sid} terminata</h3><p class="mut">${esc(r.note||'')}</p>`:`<h3>Kill non eseguito</h3><p>${esc(r.reason||r.error)}</p>`;
-  setTimeout(()=>{typeof refresh==='function'&&refresh()},1500);
+  return `<button class="killbtn" style="color:var(--crit)" ${off?'disabled':''} title="${REPLAY?'Non disponibile durante il replay':ALLOW_KILL?'Termina la sessione (richiede conferma)':'Disabilitato: imposta allow_kill=true in config.json'}" onclick="killStart(${sid})">Termina</button>`;
 }
 const RCOLS=[['session_id','sid'],['login_name','utente'],['status','stato'],['command','cmd'],['total_elapsed_time','durata'],['cpu_time','CPU s'],
   ['logical_reads','logical reads'],['wait_time','wait'],['blocking_session_id','blocca'],['db','db'],['job_name','job / programma'],['stmt','statement']];
@@ -644,10 +604,10 @@ function renderReqs(rs){
   const blockers=new Set(LASTREQS.map(r=>r.blocking_session_id).filter(x=>x>0));
   $('reqTitle').textContent=REPLAY?'Richieste attive (replay)':'Richieste attive'+(rs.length!==LASTREQS.length?` (${rs.length}/${LASTREQS.length})`:'');
   $('reqs').innerHTML=rs.length?`<table><tr>`+RCOLS.map(([k,l])=>`<th class="sortable" onclick="sortReq('${k}')">${l}${SORT.k===k?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')+`<th></th></tr>`+
-   rs.map(r=>`<tr class="${r.blocking_session_id>0?'blocked':blockers.has(r.session_id)?'head':''}"><td>${r.session_id}</td><td title="${esc(r.login_name||'')} @ ${esc(r.host_name||'')}">${esc(r.login_name||'')}<div class="mut">${esc(r.host_name||'')}</div></td><td>${esc(r.status)}</td><td>${esc(r.command)}</td>
+   rs.map(r=>`<tr ${REPLAY?'':`onclick="if(!event.target.closest('button'))sessionDetail(${r.session_id})"`} class="${REPLAY?'':'clk '}${r.blocking_session_id>0?'blocked':blockers.has(r.session_id)?'head':''}"><td>${r.session_id}</td><td title="${esc(r.login_name||'')} @ ${esc(r.host_name||'')}">${esc(r.login_name||'')}<div class="mut">${esc(r.host_name||'')}</div></td><td>${esc(r.status)}</td><td>${esc(r.command)}</td>
    <td>${fmtD(r.total_elapsed_time)}</td><td>${fmtN((r.cpu_time||0)/1000)}</td><td>${fmtN(r.logical_reads)}</td><td>${esc(r.wait_type||'')} ${r.wait_time?fmtD(r.wait_time):''}</td>
    <td>${r.blocking_session_id>0?r.blocking_session_id:''}</td><td>${esc(r.db)}</td><td>${esc(r.job_name||r.obj||r.program_name)}</td>
-   <td class="mono">${esc((r.stmt||'').slice(0,140))}</td><td>${REPLAY?'':`<button onclick="sessionDetail(${r.session_id})">dettaglio</button> `}${killBtn(r.session_id)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna richiesta'+(q?' corrispondente al filtro':' attiva')+'</div>';
+   <td class="mono">${esc((r.stmt||'').slice(0,140))}</td><td>${REPLAY?'':`<button onclick="sessionDetail(${r.session_id})">Dettagli</button> `}${killBtn(r.session_id)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna richiesta'+(q?' corrispondente al filtro':' attiva')+'</div>';
 }
 // ---- replay of a past moment
 async function setReplay(ts){
@@ -661,19 +621,6 @@ function slideReplay(v){clearTimeout(_rpT);$('rpTime').textContent=fmtDT(+v);_rp
 function stepReplay(d){if(REPLAY)setReplay(REPLAY+d)}
 function exitReplay(){REPLAY=null;RPDATA=null;$('replayBar').style.display='none';refresh()}
 // ---- selected period
-async function periodDlg(t0,t1){
-  if(t1-t0<5)return;
-  $('dlgBody').innerHTML='<p>Carico…</p>';dlg.showModal();
-  const d=await get('/api/requests/period?t0='+t0+'&t1='+t1), m=d.metrics||{};
-  const rows=d.requests.map(r=>`<tr><td>${r.session_id}</td><td>${esc(r.login_name||'')}<div class="mut">${esc(r.host_name||'')}</div></td><td>${esc(r.job_name||r.program_name||'')}</td><td>${esc(r.db||'')}</td>
-    <td>${fmtD(r.elapsed_ms)}</td><td>${fmtN((r.cpu_time||0)/1000)}</td><td>${fmtN(r.reads)}</td><td>${r.blocked_ticks?'<span class="pill bad">'+r.blocked_ticks+' campioni</span>':''}</td><td class="mut">${esc(r.waits||'')}</td><td class="mono">${esc((r.stmt||'').slice(0,110))}</td></tr>`).join('');
-  $('dlgBody').innerHTML=`<h3>Periodo ${fmtDT(t0)} → ${fmtDT(t1)}</h3>
-   <p class="mut">CPU media ${fmtN(m.cpu_avg)}% (max ${fmtN(m.cpu_max)}%) · batch/s medio ${fmtN(m.batch_avg)} · sessioni bloccate max ${fmtN(m.blocked_max)} · PLE min ${fmtN(m.ple_min)}</p>
-   <p><button onclick="dlg.close();setReplay(${(t0+t1)/2})">⏪ Rivedi il centro del periodo</button></p>
-   ${d.blocking.length?'<h4>Blocchi</h4><table>'+d.blocking.map(b=>`<tr><td>#${b.id}</td><td>sessione ${b.head_session} <span class="mut">${esc(b.head_program||b.head_login||'')}</span></td><td>${b.max_blocked} bloccate</td><td><button onclick="eventDetail(${b.id})">apri</button></td></tr>`).join('')+'</table>':''}
-   ${d.anomalies.length?'<h4>Anomalie</h4><table>'+d.anomalies.map(a=>`<tr><td>${fmtT(a.ts)}</td><td><span class="sev ${a.severity}"></span>${esc(a.kind)}</td><td>${esc(a.message)}</td></tr>`).join('')+'</table>':''}
-   <h4>Richieste nel periodo (${d.requests.length})</h4>${rows?`<div class="scroll"><table><tr><th>sid</th><th>utente</th><th>job / programma</th><th>db</th><th>durata</th><th>CPU s</th><th>letture</th><th>bloccata</th><th>wait</th><th>statement</th></tr>${rows}</table></div>`:'<div class="empty">Nessuna richiesta registrata.</div>'}`;
-}
 function renderJobs(js){}
 async function loadAnom(){
   const a=await get('/api/anomalies?minutes='+$('range').value);
@@ -699,26 +646,6 @@ function copyPrompt(id,kind,ev){
   const t=ev?`Analizza il blocco #${ev} con il tool analyze_blocking_event del server MCP "query-optimizer": identifica la causa radice, la sessione head blocker, e proponi una soluzione.`
             :`Analizza l'anomalia #${id} (${kind}) con i tool del server MCP "query-optimizer" (get_anomaly, get_live_snapshot, get_metrics_history) e spiegami cosa sta succedendo.`;
   navigator.clipboard.writeText(t).then(()=>qoaAlert('Prompt copiato: incollalo in Claude'));
-}
-async function eventDetail(id){
-  const [e,sim]=await Promise.all([get('/api/blocking/'+id),get('/api/blocking/'+id+'/similar')]);
-  const ch=e.worst_chain;
-  const diag=e.analysis?`<div class="card" style="margin:10px 0"><h2>🧠 Diagnosi Claude <span class="mut">${new Date(e.analyzed_at*1000).toLocaleString('it-IT')} · ${esc(e.analysis_source||'')}</span></h2>
-     ${e.root_cause?`<p><b>Causa:</b> ${esc(e.root_cause)}</p>`:''}${e.resolution?`<p><b>Soluzione:</b> ${esc(e.resolution)}</p>`:''}
-     <div class="mono">${esc(e.analysis)}</div>${actionsHtml(e.actions)}</div>`:'<p class="mut">Nessuna diagnosi salvata. <button id="anaBtn" onclick="analyze(\'blocking\','+e.id+')">🧠 Analizza con Claude</button> <span id="anaMsg"></span></p>';
-  const similar=sim.length?`<h4>Episodi simili (${sim.length})</h4><table><tr><th>#</th><th>quando</th><th>durata</th><th>causa</th><th>soluzione</th></tr>`+
-     sim.map(x=>`<tr><td>${x.id}</td><td>${new Date(x.first_seen*1000).toLocaleString('it-IT')}</td><td>${fmtD(((x.resolved_at||x.first_seen)-x.first_seen)*1000)}</td><td>${esc(x.root_cause||'')}</td><td>${esc(x.resolution||'')}</td></tr>`).join('')+'</table>':'';
-  $('dlgBody').innerHTML=`<h3>Blocco #${e.id}</h3><p class="mut">Dal ${new Date(e.first_seen*1000).toLocaleString('it-IT')} · ${e.resolved_at?'risolto':'ancora attivo'} · attesa max ${fmtD(e.max_wait_ms)} · ${e.max_blocked} sessioni bloccate</p>
-   <p class="mut mono">${esc(e.signature||'')}</p>${diag}
-   <div class="tree">${nodeHtml(ch.head,true)}</div>${similar}
-   <p><button onclick="navigator.clipboard.writeText('/diagnose_blocking ${e.id}')">copia comando per Claude</button> <button onclick="location='/api/export/incident/${e.id}'">📄 Esporta incidente (.md)</button> <button onclick="dlg.close();setReplay(${e.first_seen+30})">⏪ Rivedi il momento</button></p>`;
-  dlg.showModal();
-}
-async function sessionDetail(sid){
-  let d;try{d=await get('/api/session/'+sid)}catch(e){$('dlgBody').innerHTML='<p>Dettaglio live non disponibile ('+esc(e.message)+')</p>';dlg.showModal();return}
-  const tbl=rows=>rows&&rows.length?'<div class="scroll"><table><tr>'+Object.keys(rows[0]).map(k=>`<th>${esc(k)}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+Object.values(r).map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')+'</table></div>':'<div class="empty">–</div>';
-  $('dlgBody').innerHTML=`<h3>Sessione ${sid}</h3>${tbl(d.session)}<h4>Richiesta</h4>${tbl(d.request)}<h4>Input buffer</h4><div class="mono">${esc((d.input_buffer[0]||{}).event_info||'')}</div><h4>Lock</h4>${tbl(d.locks)}`;
-  dlg.showModal();
 }
 async function loadSlow(){
   const m=+$('range').value;
@@ -803,10 +730,10 @@ function renderNotifs(items){
       ${i.analysis?`<div class="a">🧠 ${esc(i.analysis)}</div>`:''}${actionsHtml(i.actions)}
       ${i.analysis_state==='error'?`<div class="h" style="color:var(--crit)">Claude: ${esc(i.analysis_error||'errore')}</div>`:''}
       <div class="btns">
-        <button onclick="askClaude('${i.ask_kind}',${JSON.stringify(i.ask_id).replace(/"/g,'&quot;')})" ${asking?'disabled':''}>${asking?'⏳ Claude sta analizzando…':i.analysis?'🧠 Richiedi di nuovo':'🧠 Chiedi a Claude'}</button>
+        <button onclick="askClaude('${i.ask_kind}',${JSON.stringify(i.ask_id).replace(/"/g,'&quot;')})" ${asking?'disabled':''}>${asking?'Claude sta analizzando…':i.analysis?'Chiedi di nuovo':'Chiedi a Claude'}</button>
         ${i.blocking_event_id?`<button onclick="eventDetail(${i.blocking_event_id})">Dettagli blocco</button>`:''}
         <button onclick="copyPrompt(${i.id},'${i.kind}',${i.blocking_event_id||0})">Copia prompt</button>
-        <button onclick="silenceDlg('${i.kind}','${esc(i.silence_match||'').replace(/'/g,'')}')">🔕 Silenzia</button>
+        <button onclick="silenceDlg('${i.kind}','${esc(i.silence_match||'').replace(/'/g,'')}')">Silenzia</button>
         ${i.read?'':`<button onclick="markRead(${i.id})">Letto</button>`}</div></div>`}).join(''):'<div class="empty">Nessuna notifica ✔</div>';
   if(hlId){const el=$('n'+hlId);if(el)el.scrollIntoView({block:'center'})}
 }
@@ -820,17 +747,6 @@ function actionsHtml(acts){
 }
 async function setAuto(on){const st=await (await fetch('/api/auto_analyze?enabled='+on,{method:'POST'})).json();renderClaude(st)}
 const kindL=k=>(window.GUIDE&&GUIDE.kinds[k])||k;
-function silenceDlg(kind,match){
-  $('dlgBody').innerHTML=`<h3>🔕 Silenzia avvisi</h3><p>Tipo: <b>${esc(kindL(kind))}</b>${match?` · solo se contiene <b>${esc(match)}</b>`:' · <b>tutti</b> gli avvisi di questo tipo'}</p>
-   <p>Per <select id="silH"><option value="1">1 ora</option><option value="8">8 ore</option><option value="24" selected>24 ore</option><option value="168">7 giorni</option></select>
-   <span class="mut">Gli eventi restano registrati ma senza notifiche (push, webhook) e senza contare come non letti.</span></p>
-   <p><button style="background:var(--acc);color:#fff" onclick="silenceGo('${kind}','${match.replace(/'/g,'')}')">Silenzia</button></p>`;
-  dlg.showModal();
-}
-async function silenceGo(kind,match){
-  await fetch('/api/silences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,match,hours:+$('silH').value})});
-  dlg.close();loadSilences();loadNotifs();loadAnom();loadHealth();
-}
 async function loadSilences(){
   try{const l=await get('/api/silences');
     $('slist').innerHTML=l.length?l.map(x=>`<div>${esc(kindL(x.kind))}${x.match?' · '+esc(x.match):''} <span class="mut">fino a ${fmtDT(x.until)}</span> <button onclick="unsilence(${x.id})">✕</button></div>`).join(''):'<div>Nessuno</div>'}catch(e){}
@@ -891,7 +807,7 @@ async function analyze(kind,id){
   const r=await fetch(kind==='job'?`/api/jobanalysis/analyze?job=${encodeURIComponent(id)}`:`/api/analyze?kind=${kind}&id=${id}`,{method:'POST'});
   if(!r.ok){const e=await r.json().catch(()=>({detail:r.status}));qoaAlert('Claude non disponibile: '+(e.detail||e.error));return}
   pending.add(kind+':'+id);
-  const b=$('anaBtn'); if(b){b.disabled=true;b.textContent='⏳ Claude sta analizzando…'}
+  const b=$('anaBtn'); if(b){b.disabled=true;b.textContent='Claude sta analizzando…'}
   pollAnalyzer();
 }
 async function pollAnalyzer(){
@@ -899,7 +815,7 @@ async function pollAnalyzer(){
     const st=await get('/api/analyzer'); renderClaude(st);
     const done=[...pending].filter(k=>{const j=st.jobs.find(x=>x.key===k);return j&&(j.status==='done'||j.status==='error')});
     for(const k of done){pending.delete(k);const j=st.jobs.find(x=>x.key===k);
-      if(j.status==='error'){const m=$('anaMsg');if(m)m.textContent='Errore: '+j.error;const b=$('anaBtn');if(b){b.disabled=false;b.textContent='🧠 Riprova'}}
+      if(j.status==='error'){const m=$('anaMsg');if(m)m.textContent='Errore: '+j.error;const b=$('anaBtn');if(b){b.disabled=false;b.textContent='Riprova'}}
       else if(j.kind==='blocking'&&dlg.open){eventDetail(j.id)}}
     if(done.length){loadAnom();loadNotifs()}
   }catch(e){}
@@ -949,16 +865,6 @@ async function loadHealth(){
   if(window.toolSwitchRefresh)window.toolSwitchRefresh();
 }
 let HEALTH=null;
-function healthDlg(){
-  const h=HEALTH;if(!h)return;
-  $('dlgTitle').textContent='Stato in breve';
-  const hid=h.hidden||[];
-  $('dlgBody').innerHTML=`<h3>${esc(h.headline)}</h3>`+(h.items.length?h.items.map((i,ix)=>`<div class="rec"><span class="tag ${i.level==='crit'?'bad':i.level==='warn'?'warn':''}">${i.level==='crit'?'grave':i.level==='warn'?'attenzione':'nota'}</span> ${esc(i.text)}
-    <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${i.target!=='rt'?`<button onclick="dlg.close();showTab('${i.target}')">Apri</button>`:''}
-    <button onclick="healthSnooze(${ix},4)" title="Nasconde questa voce; ricompare se succede qualcosa di nuovo">🔕 4 h</button><button onclick="healthSnooze(${ix},24)">🔕 24 h</button><button onclick="healthSnooze(${ix},168)">🔕 7 giorni</button></div></div>`).join(''):'<p class="mut">Nessun incidente in corso, nessun job a rischio, nessun errore recente.</p>')
-    +(hid.length?`<p class="mut" style="margin-top:12px">${hid.length} voce/i nascoste (${hid.filter(x=>x.silenced).length?'alcune già coperte da un silenzio, ':''}ricompaiono da sole se succede qualcosa di nuovo). <button onclick="healthRestore()">Mostra di nuovo tutto</button></p>`:'');
-  dlg.showModal();
-}
 async function healthSnooze(ix,hours){const i=HEALTH.items[ix];if(!i)return;
   await post('/api/health/snooze',{key:i.key,marker:i.marker||0,hours,label:i.text});await loadHealth();healthDlg()}
 async function healthRestore(){await post('/api/health/restore',{});await loadHealth();healthDlg()}
@@ -985,6 +891,7 @@ $('range').onchange=()=>{ZOOM=null;reloadAll()};
 initCharts();setInterval(loadHealth,20000);
 reloadAll();setInterval(refresh,4000);setInterval(loadAnom,15000);setInterval(()=>{loadSlow();loadSeries();loadGantt();loadByUser();loadNotes()},15000);setInterval(()=>{loadRecurring();loadMaint()},120000);setInterval(loadSsas,30000);
 </script>
+<script src="/static/v96.js"></script>
 <script src="/static/jobs.js"></script>
 <script src="/static/incidents.js"></script>
 <script src="/static/v6.js"></script>

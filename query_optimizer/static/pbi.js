@@ -75,7 +75,7 @@
       `<circle cx="${w - 2}" cy="${(h - 3 - (last - mn) / r * (h - 6)).toFixed(1)}" r="2.6" fill="${hot ? 'var(--warn)' : 'var(--acc)'}"/></svg>`;
   }
   const SLA = {ok: 'in tempo', wait: 'atteso', risk: 'a rischio', late: 'in ritardo', miss: 'mancata', off: 'non oggi'};
-  const slaChip = x => x ? `<span class="sla ${x.state}" title="${esc(x.why)}">⏰ ${esc(x.deadline)} · ${SLA[x.state] || x.state}</span>` : '';
+  const slaChip = x => x ? `<span class="sla ${x.state}" title="${esc(x.why)}">${esc(x.deadline)} · ${SLA[x.state] || x.state}</span>` : '';
   function prog(r) {      // previsione di fine di un refresh in corso, dalla mediana delle durate
     if (!r.eta_ts) return `<span class="mut">in corso da ${dur((now() - r.start_ts) / 60)}</span>`;
     const tot = r.eta_ts - r.start_ts, done = now() - r.start_ts, p = Math.min(100, done / tot * 100), over = done > tot;
@@ -99,23 +99,35 @@
 
   // ---------- stato ----------
   let OV = null, ETAG = '', CUR = 'home', TL_HOURS = 24, timer = null;
-  const VIEWS = [
-    ['Stato', [['home', 'Panoramica', '◉'], ['ds', 'Dataset', '▤'], ['tl', 'Timeline refresh', '≡'], ['err', 'Errori per causa', '⚠'], ['plan', 'Scadenze e orari', '⏰']]],
-    ['Sorgenti', [['rs', 'Report Server', '▦'], ['ssas', 'Modello SSAS', '◈']]],
-    ['Configurazione', [['map', 'Mapping tabelle → job', '⇄'], ['disc', 'Discovery SQL', '⌕'], ['log', 'Log', '☰'], ['set', 'Impostazioni', '⚙']]]
+  const VIEWS = [      // v9.6: 6 voci invece di 11; le pagine vicine sono schede della stessa voce
+    ['', [['oggi', 'Oggi', [['home', 'Oggi']]], ['dataset', 'Dataset', [['ds', 'Dataset']]], ['orari', 'Orari', [['tl', 'Linea del tempo'], ['plan', 'Scadenze e fasce orarie']]],
+      ['errori', 'Errori', [['err', 'Per causa'], ['log', 'Registro']]], ['report', 'Report e modello', [['rs', 'Report Server'], ['ssas', 'Modello SSAS']]]]],
+    ['Configurazione', [['job', 'Job collegati', [['map', 'Tabelle e job'], ['disc', 'Ricerca automatica']]], ['imp', 'Impostazioni', [['set', 'Impostazioni']]]]]
   ];
+  const ICO = {oggi: '<path d="M3 12h4l3 8 4-16 3 8h4"/>', dataset: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    orari: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', errori: '<path d="M12 3 2 20h20L12 3zM12 10v4M12 17v.5"/>', report: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    job: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m9 11 6-4M9 13l6 4"/>', imp: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
+  const ico = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[id] || ''}</svg>`;
+  const GROUPS = VIEWS.flatMap(([, it]) => it);
+  const groupOf = v => GROUPS.find(([, , tabs]) => tabs.some(([t]) => t === v)) || GROUPS[0];
   function buildSide() {
-    $('side').innerHTML = VIEWS.map(([g, it]) => `<div class="g">${g}</div>` + it.map(([id, l, ic]) =>
-      `<button data-v="${id}"><span class="ic" aria-hidden="true">${ic}</span>${esc(l)}<span class="bd" id="bd-${id}" hidden></span></button>`).join('')).join('');
+    $('side').innerHTML = VIEWS.map(([g, it]) => (g ? `<div class="g">${g}</div>` : '') + it.map(([id, l, tabs]) =>
+      `<button data-g="${id}" data-v="${tabs[0][0]}"><span class="ic">${ico(id)}</span>${esc(l)}<span class="bd" id="bd-${id}" hidden></span></button>`).join('')).join('');
     $('side').querySelectorAll('button').forEach(b => b.onclick = () => show(b.dataset.v));
   }
   function show(v) {
+    if (!R[v]) v = 'home';
     CUR = v; try { history.replaceState(null, '', '#' + v); } catch (e) {}
-    $('side').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    (R[v] || R.home)($('main'));
+    const [gid, , tabs] = groupOf(v);
+    $('side').querySelectorAll('button').forEach(b => { const on = b.dataset.g === gid; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+    $('main').innerHTML = (tabs.length > 1 ? `<div class="tabs" role="tablist">${tabs.map(([t, l]) => `<button role="tab" aria-selected="${t === v}" class="${t === v ? 'on' : ''}" data-t="${t}">${esc(l)}</button>`).join('')}</div>` : '') + '<div id="view"></div>';
+    $('main').querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.t));
+    scrollTo(0, 0);
+    R[v]($('view'));
   }
 
-  async function loadOverview(force) {
+  
+async function loadOverview(force) {
     try {
       const r = await fetch('/api/pbi/overview?hours=' + TL_HOURS, {headers: (!force && ETAG) ? {'If-None-Match': ETAG} : {}});
       if (r.status === 401) { location = '/login'; return false; }
@@ -126,67 +138,99 @@
     } catch (e) { $('pollPill').className = 'pill crit'; $('pollPill').textContent = 'errore: ' + e.message; return false; }
   }
   function header() {
-    const a = OV.auth || {}, p = OV.status || {};
-    $('authPill').className = 'pill ' + (a.ok ? 'ok' : 'warn');
-    $('authPill').textContent = a.ok ? ('Power BI · ' + (a.account || a.mode)) : 'Power BI non collegato';
-    $('authPill').title = a.why || '';
-    $('pollPill').className = 'pill ' + ((p.errors || []).length ? 'warn' : '');
-    $('pollPill').textContent = p.ts ? 'letto ' + rel(p.ts) + (p.took_s != null ? ` (${p.took_s}s)` : '') : 'mai letto';
-    $('pollPill').title = (p.errors || []).join('\n');
-    const f = (OV.counts || {}).Failed || 0, b = $('bd-ds');
-    if (b) { b.hidden = !f; b.textContent = f; }
-    const sm = ((OV.sla || {}).miss || 0) + ((OV.sla || {}).late || 0), b2 = $('bd-plan');
-    if (b2) { b2.hidden = !sm; b2.textContent = sm; }
+    const a = OV.auth || {}, p = OV.status || {}, errs = p.errors || [];
+    $('authPill').hidden = !!a.ok; $('authPill').className = 'pill warn'; $('authPill').textContent = 'Power BI non collegato'; $('authPill').title = a.why || '';
+    $('pollPill').className = 'pill plain' + (errs.length ? ' warn' : '');
+    $('pollPill').textContent = p.ts ? 'controllato ' + rel(p.ts) : 'mai controllato';
+    $('pollPill').title = errs.join('\n') || 'Ultima lettura dello stato dei refresh';
+    const bad = (id, n) => { const b = $('bd-' + id); if (b) { b.hidden = !n; b.textContent = n; } };
+    bad('oggi', problems().length);
+    bad('orari', ((OV.sla || {}).miss || 0) + ((OV.sla || {}).late || 0));
+    const g = $('side').querySelector('[data-g=report]'); if (g) g.hidden = !OV.rs && !OV.ssas;
   }
-  async function tick() {
+  
+async function tick() {
     if (document.hidden) return;
     const changed = await loadOverview();
-    if (changed && ['home', 'ds', 'tl', 'ssas', 'plan'].includes(CUR)) R[CUR]($('main'), true);
+    if (changed && ['home', 'ds', 'tl', 'ssas', 'plan'].includes(CUR)) R[CUR]($('view'), true);
   }
 
   // ---------- viste ----------
   const R = {};
-  const head = (t, lead, right) => `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 class="t">${t}</h2><p class="lead">${lead || ''}</p></div><div class="row">${right || ''}</div></div>`;
+  const head = (t, lead, right) => `<div class="row hd"><div><h2 class="t">${t}</h2><p class="lead">${lead || ''}</p></div><div class="row">${right || ''}</div></div>`;
   const skel = n => Array.from({length: n}, () => '<div class="skel"></div>').join('');
 
+  // quando: giorno in parole e ora («oggi 05:23»), più facile da leggere di «10 h fa» quando conta la freschezza dei dati
+  function quando(ts) {
+    if (!ts) return 'più di 15 giorni fa';
+    const d = new Date(ts * 1000), g = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts * 1000).setHours(0, 0, 0, 0)) / 864e5);
+    const ora = d.toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+    return (g === 0 ? 'oggi' : g === 1 ? 'ieri' : d.toLocaleDateString('it-IT', {weekday: 'short', day: 'numeric', month: 'short'})) + ' ' + ora;
+  }
+  const isBad = d => d.status === 'Failed' || d.status === 'Disabled';
+  // un problema per dataset, dal più grave: {r, k, title, why, todo}
+  function problems() {
+    const out = [];
+    OV.datasets.forEach(r => {
+      const s = r.sla || {}, slow = r.status === 'Unknown' && !r.end_ts && r.median_min && r.dur_min > 2 * r.median_min;
+      if (!isBad(r) && !slow && !['miss', 'late', 'risk'].includes(s.state)) return;
+      const c = r.cause || {}, sla = ['miss', 'late', 'risk'].includes(s.state) ? s.why : '';
+      const p = isBad(r) ? {k: 'crit', title: r.status === 'Disabled' ? 'Refresh disattivato' : (c.title || 'Refresh fallito'), why: c.title ? '' : (r.error || ''), todo: c.todo || ''}
+        : slow ? {k: 'warn', title: `In corso da ${dur(r.dur_min)}, di solito ne bastano ${dur(r.median_min)}`, why: '', todo: 'Apri il dataset per vedere se su SQL Server c\'è un blocco o un job in ritardo.'}
+          : {k: s.state === 'miss' ? 'crit' : 'warn', title: {miss: 'Scadenza mancata', late: 'Aggiornato in ritardo', risk: 'Scadenza a rischio'}[s.state], why: '', todo: ''};
+      if (sla) p.why = [p.why, `Scadenza: ${sla}${r.contact ? ` (referente ${r.contact})` : ''}`].filter(Boolean).join(' · ');
+      out.push({r, ...p});
+    });
+    return out.sort((a, b) => (a.k === 'crit' ? 0 : 1) - (b.k === 'crit' ? 0 : 1) || (b.r.start_ts || 0) - (a.r.start_ts || 0));
+  }
+  let ALLP = false;
   R.home = function (el) {
     if (!OV) { el.innerHTML = skel(8); return; }
-    const c = OV.counts, a = OV.auth || {};
-    let warn = '';
-    if (!a.ok) warn = `<div class="info" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">Power BI non collegato.</b> ${esc(a.why || '')} <button class="pbi" onclick="PBI.show('set')">Vai a Impostazioni</button></div>`;
-    else if (!OV.monitored) warn = `<div class="info" style="margin-bottom:14px">Nessun dataset monitorato. <button class="pbi" onclick="PBI.browse()">Carica i dataset da Power BI</button> oppure importa il vecchio PBI Manager da <a href="#set" onclick="PBI.show('set')">Impostazioni</a>.</div>`;
-    const kpi = (l, v, s, col, go) => `<div class="kpi" style="--c:${col}" onclick="${go}"><div class="l"><i></i>${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-    const att = [...OV.datasets.filter(r => r.sla && r.sla.state === 'miss').map(r => ({r, why: r.sla.why + (r.contact ? ` · referente ${r.contact}` : ''), k: 'crit', c: slaChip(r.sla)})),
-      ...OV.failures.map(r => ({r, why: r.error || 'refresh fallito', k: 'crit'})),
-      ...OV.datasets.filter(r => r.sla && ['risk', 'late'].includes(r.sla.state)).map(r => ({r, why: r.sla.why, k: 'warn', c: slaChip(r.sla)})),
-      ...OV.running.filter(r => r.median_min && r.dur_min > 2 * r.median_min).map(r => ({r, why: `in corso da ${dur(r.dur_min)}, di solito ${dur(r.median_min)}`, k: 'warn'}))];
-    const sl = OV.sla || {}, slT = Object.values(sl).reduce((a, b) => a + b, 0) - (sl.off || 0), slBad = (sl.miss || 0) + (sl.late || 0);
-    el.innerHTML = head('Panoramica Power BI', `${OV.monitored} dataset monitorati su ${OV.known} conosciuti · ${OV.mappings} mapping tabelle → job` + (OV.demo ? ' · <b style="color:var(--warn)">dati dimostrativi</b>' : ''),
-      `<button class="ghost" onclick="PBI.browse()">Carica da Power BI</button>`) + warn +
-      `<div class="kpis">${kpi('Aggiornati', c.Completed, 'ultimo refresh riuscito', 'var(--ok)', "PBI.dsFilter('Completed')")}${kpi('Falliti', c.Failed, 'ultimo refresh fallito', 'var(--crit)', "PBI.dsFilter('Failed')")}` +
-      `${kpi('In corso', c.Unknown, 'refresh in esecuzione', 'var(--run)', "PBI.dsFilter('Unknown')")}${kpi('Mai letti', c.Never + c.Other, 'senza storico o annullati', 'var(--mut)', "PBI.dsFilter('')")}` +
-      (slT ? kpi('Scadenze di oggi', `${(sl.ok || 0)}/${slT}`, slBad ? `${slBad} mancate${sl.risk ? ' · ' + sl.risk + ' a rischio' : ''}` : sl.risk ? `${sl.risk} a rischio` : 'tutte in tempo o attese', slBad ? 'var(--crit)' : sl.risk ? 'var(--warn)' : 'var(--ok)', "PBI.show('plan')") : '') +
-      `${kpi('Orchestrazione', OV.auto_orchestrate ? 'attiva' : 'manuale', OV.auto_orchestrate ? 'retry job + refresh automatici' : 'pipeline solo su richiesta', OV.auto_orchestrate ? 'var(--pbi)' : 'var(--mut)', "PBI.show('set')")}</div>` +
-      `<div class="grid">
-        <div class="card"><h3>Cosa richiede attenzione <span class="mut" style="text-transform:none;letter-spacing:0">${att.length || ''}</span></h3>${att.length ? `<table class="att"><tbody>${att.slice(0, 10).map(x =>
-          `<tr class="clk" data-ds="${esc(x.r.dataset_id)}"><td style="width:118px">${x.c || chip(x.r.status)}</td><td style="width:38%"><b>${esc(x.r.dataset_name)}</b><div class="mut">${esc(x.r.workspace_name)} · ${rel(x.r.start_ts)}</div></td><td><div class="why ${x.k}" title="${esc(x.why)}">${esc(x.why)}</div></td></tr>`).join('')}</tbody></table>`
-          : '<div class="empty">✓ Nessun refresh fallito o anomalo</div>'}</div>
-        ${OV.running.length ? `<div class="card"><h3>In corso adesso <span class="mut" style="text-transform:none;letter-spacing:0">${OV.running.length}</span></h3><table class="att"><tbody>${OV.running.slice(0, 8).map(r =>
-          `<tr class="clk" data-ds="${esc(r.dataset_id)}"><td style="width:45%"><b>${esc(r.dataset_name)}</b><div class="mut">${esc(r.workspace_name)} · partito ${rel(r.start_ts)}</div></td><td>${prog(r)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-        <div class="card"><h3>Esiti degli ultimi 15 giorni <span class="legend"><span><i style="background:var(--ok)"></i>riusciti</span><span><i style="background:var(--crit)"></i>falliti</span></span></h3><div id="daily"></div></div>
-        <div class="card wide"><h3>Refresh delle ultime ${TL_HOURS} ore <button class="ghost" onclick="PBI.show('tl')">Apri la timeline</button></h3><div id="miniTl"></div></div>
-        <div class="card"><h3>Attività recente <button class="ghost" onclick="PBI.show('log')">Tutto il log</button></h3>${logTable(OV.log, true)}</div>
-        ${OV.rs ? `<div class="card"><h3>Report Server · report più lenti (24 h)</h3>${rsTable(OV.rs.reports.slice(0, 6), true)}</div>` : ''}
-        ${OV.ssas ? `<div class="card"><h3>Modello SSAS</h3>${ssasSummary(OV.ssas)}</div>` : ''}
-        ${OV.gateways && (OV.gateways.items || []).length ? `<div class="card"><h3>Gateway dati <span class="mut" style="text-transform:none;letter-spacing:0">letto ${rel(OV.gateways.ts)}</span></h3><table><tbody>${OV.gateways.items.map(g =>
-          `<tr><td><b>${esc(g.name)}</b><div class="mut">${esc(g.type || '')}</div></td><td class="num">${g.status === 'Live' ? '<span class="chip ok">online</span>' : `<span class="chip crit">${esc(g.status)}</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      </div>`;
+    const c = OV.counts, a = OV.auth || {}, P = problems(), crit = P.filter(x => x.k === 'crit').length, sl = OV.sla || {};
+    if (!OV.monitored || (!a.ok && !OV.datasets.length)) {      // primo avvio: i passi, uno alla volta
+      const s1 = a.ok, step = (n, ok, t, d, b) => `<div class="step ${ok ? 'done' : ''}"><span class="n">${ok ? '✓' : n}</span><div><b>${t}</b><div class="mut">${d}</div></div>${b}</div>`;
+      el.innerHTML = head('Inizia da qui', 'Due passi e QOA controlla i refresh dei tuoi dataset.') + '<div class="card" style="max-width:760px">' +
+        step(1, s1, 'Collega Power BI', s1 ? 'Collegato come ' + esc(a.account || a.mode || '') : esc(a.why || 'Accedi con il tuo account Microsoft.'), s1 ? '' : `<button class="pri" onclick="PBI.show('set')">Collega</button>`) +
+        step(2, false, 'Scegli i dataset da controllare', 'QOA legge l\'elenco da Power BI, poi spunti quelli che ti interessano.', `<button class="${s1 ? 'pri' : ''}" ${s1 ? '' : 'disabled'} onclick="PBI.browse()">Scegli i dataset</button>`) +
+        `</div><p class="mut">Usavi il PBI Manager? <a href="#set" onclick="PBI.show('set')">Importa i suoi dati dalle Impostazioni</a>.</p>`;
+      return;
+    }
+    const lv = !a.ok ? 'warn' : crit ? 'crit' : P.length ? 'warn' : 'ok';
+    const title = !a.ok ? 'Power BI non collegato' : P.length ? `${P.length} dataset da sistemare` : 'Tutto aggiornato';
+    const sub = !a.ok ? 'I dati qui sotto sono fermi all\'ultima lettura.' : P.length ? `${OV.monitored - P.length} su ${OV.monitored} non hanno problemi` : `${OV.monitored} dataset controllati, nessun problema`;
+    const slT = Object.values(sl).reduce((x, y) => x + y, 0) - (sl.off || 0), slBad = (sl.miss || 0) + (sl.late || 0);
+    const tile = (l, v, s, cls, go) => `<button class="tile" onclick="${go}"><span class="l">${l}</span><span class="v ${cls}">${v}</span><span class="s">${s}</span></button>`;
+    const gwOff = ((OV.gateways || {}).items || []).filter(g => g.status !== 'Live');
+    const shown = ALLP ? P : P.slice(0, 6);
+    const deadlines = OV.datasets.filter(d => d.sla && d.sla.state !== 'off').sort((x, y) => x.sla.deadline.localeCompare(y.sla.deadline));
+    el.innerHTML = head('Oggi', 'Quali dataset hanno un problema, perché e cosa fare.' + (OV.demo ? ' <b style="color:var(--warn)">Dati dimostrativi.</b>' : '')) +
+      `<div class="band"><div class="status ${lv}"><i></i><div><b>${title}</b><span>${sub}</span>${a.ok ? '' : `<button class="pri" style="margin-top:8px" onclick="PBI.show('set')">Collega</button>`}</div></div>
+        ${tile('Aggiornati', c.Completed, `su ${OV.monitored} controllati`, '', "PBI.dsFilter('Completed')")}${tile('Falliti', c.Failed, 'ultimo refresh', c.Failed ? 'crit' : '', "PBI.dsFilter('Failed')")}${tile('In corso', c.Unknown, 'adesso', '', "PBI.dsFilter('Unknown')")}
+        ${slT ? tile('Scadenze di oggi', `${sl.ok || 0}/${slT}`, slBad ? `${slBad} non rispettat${slBad === 1 ? 'a' : 'e'}` : sl.risk ? `${sl.risk} a rischio` : sl.wait ? 'le altre sono attese' : 'tutte rispettate', slBad ? 'crit' : sl.risk ? 'warn' : '', "PBI.show('plan')") : ''}</div>
+      ${gwOff.length ? `<div class="info" style="border-color:var(--crit);margin-bottom:14px"><b style="color:var(--crit)">Gateway non raggiungibile: ${gwOff.map(g => esc(g.name)).join(', ')}.</b> I refresh che leggono SQL Server falliscono finché non torna online.</div>` : ''}
+      <div class="cols"><section class="card"><h3>Da sistemare</h3>${shown.map(problemRow).join('') || '<div class="empty">Nessun problema: gli ultimi refresh sono andati a buon fine.</div>'}
+        ${P.length > shown.length ? `<button class="ghost" id="allP" style="margin-top:10px">Mostra gli altri ${P.length - shown.length}</button>` : ''}</section>
+       <div class="stack">${OV.running.length ? `<section class="card"><h3>In corso adesso</h3>${OV.running.slice(0, 8).map(r => `<div class="line" data-ds="${esc(r.dataset_id)}" tabindex="0" role="button"><b>${esc(r.dataset_name)}</b>${prog(r)}</div>`).join('')}</section>` : ''}
+        ${deadlines.length ? `<section class="card"><h3>Scadenze di oggi</h3>${deadlines.slice(0, 8).map(d => `<div class="line two" data-ds="${esc(d.dataset_id)}" tabindex="0" role="button" title="${esc(d.sla.why)}"><span><b>${esc(d.dataset_name)}</b><small>entro le ${esc(d.sla.deadline)}</small></span><span class="sla ${d.sla.state}">${SLA[d.sla.state]}</span></div>`).join('')}</section>` : ''}
+        <section class="card"><h3>Ultimi 15 giorni <span class="legend"><span><i style="background:var(--ok)"></i>riusciti</span><span><i style="background:var(--crit)"></i>falliti</span></span></h3><div id="daily"></div></section></div></div>`;
     daily($('daily'), OV.daily);
-    timeline($('miniTl'), OV.timeline, OV.now - TL_HOURS * 3600, OV.now, 14);
-    el.querySelectorAll('tr[data-ds]').forEach(tr => tr.onclick = () => openDs(tr.dataset.ds));
+    if ($('allP')) $('allP').onclick = () => { ALLP = true; R.home(el); };
+    el.querySelectorAll('button[data-rf]').forEach(b => b.onclick = e => { e.stopPropagation(); refreshDs(b.dataset.rf); });
+    bindLines(el);
   };
+  function problemRow(x) {
+    const r = x.r, rep = isBad(r) && r.fails_7d > 2 ? ` · fallito ${r.fails_7d} volte su ${r.runs_7d} in 7 giorni` : '';
+    return `<div class="prob ${x.k}"><div class="pt"><b>${esc(r.dataset_name)}</b> <span class="mut">${esc(r.workspace_name || '')}${r.muted_until ? ' · avvisi silenziati' : ''}</span></div>
+      <div class="pw">${esc(x.title)}</div>${x.why ? `<div class="mut">${esc(x.why.slice(0, 220))}</div>` : ''}${x.todo ? `<div class="pd"><b>Cosa fare.</b> ${esc(x.todo)}</div>` : ''}
+      <div class="mut">${r.last_ok ? 'Dati fermi a ' + quando(r.last_ok) : 'Nessun refresh riuscito negli ultimi 15 giorni'}${rep}</div>
+      <div class="row pa">${r.status === 'Failed' && r.source !== 'rs' ? `<button class="pri" data-rf="${esc(r.dataset_id)}">Riprova il refresh</button>` : ''}<button data-ds="${esc(r.dataset_id)}">Apri il dataset</button></div></div>`;
+  }
+  function bindLines(root) {
+    root.querySelectorAll('[data-ds]').forEach(e => { e.onclick = () => openDs(e.dataset.ds); if (e.getAttribute('role') === 'button') e.onkeydown = k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); openDs(e.dataset.ds); } }; });
+  }
 
-  function daily(el, rows) {
+  
+function daily(el, rows) {
     if (!rows.length) { el.innerHTML = '<div class="empty">Ancora nessuno storico</div>'; return; }
     const mx = Math.max(...rows.map(r => r.ok + r.ko), 1), W = 100 / rows.length;
     el.innerHTML = `<svg viewBox="0 0 100 46" preserveAspectRatio="none" style="width:100%;height:150px">` + rows.map((r, i) => {
@@ -232,69 +276,76 @@
     el.querySelectorAll('a[data-ds]').forEach(a => a.onclick = e => { e.preventDefault(); openDs(a.dataset.ds); });
   }
 
+  const EV = {REFRESH_FAILED: 'Refresh fallito', CHECK_REFRESH: 'Controllo del refresh', PBI_TRIGGER: 'Refresh avviato', PBI_REFRESH_DONE: 'Refresh finito', PBI_REFRESH_TIMEOUT: 'Refresh troppo lungo',
+    MAPPING_SAVE: 'Collegamento salvato', MAPPING_DELETE: 'Collegamento eliminato', NO_MAPPING: 'Tabella senza job', JOB_NOT_FOUND: 'Job non trovato', JOB_STATUS_CHECK: 'Controllo del job', JOB_ERROR: 'Job in errore', JOB_START: 'Job avviato',
+    MANUAL_RETRY_REQUIRED: 'Serve un rilancio a mano', RETRY_ATTEMPT: 'Nuovo tentativo', RETRY_SUCCESS: 'Tentativo riuscito', RETRY_EXHAUSTED: 'Tentativi finiti', IMPORT_LEGACY: 'Import dal PBI Manager', BROWSE: 'Lettura da Power BI',
+    LINK_ALL: 'Tabelle collegate', DISCOVERY_IMPORT: 'Collegamenti importati', NO_TABLES_CONFIGURED: 'Nessuna tabella collegata', PIPELINE_ABORTED: 'Pipeline interrotta', BULK_REFRESH: 'Refresh multiplo', BULK_PIPELINE: 'Pipeline multipla', DEMO: 'Dati dimostrativi'};
   function logTable(rows, compact) {
     if (!rows || !rows.length) return '<div class="empty">Nessun evento</div>';
-    return `<div class="scroll ${compact ? 's' : ''}"><table><thead><tr><th>Ora</th><th>Esito</th><th>Evento</th>${compact ? '' : '<th>Dataset</th><th>Tabella / job</th>'}<th>Messaggio</th></tr></thead><tbody>` +
-      rows.map(r => `<tr><td class="mut" style="white-space:nowrap">${hm(r.ts)}</td><td>${chip(r.status)}</td><td class="mono">${esc(r.event_type)}${r.attempt ? ' #' + r.attempt : ''}</td>` +
-        (compact ? '' : `<td>${esc(r.dataset_name || r.dataset_id || '')}</td><td>${esc([r.schema_name, r.table_name].filter(Boolean).join('.'))}${r.job_name ? `<div class="mut">${esc(r.job_name)}</div>` : ''}</td>`) +
-        `<td title="${esc(r.message)}">${esc((r.message || '').slice(0, compact ? 110 : 400))}${r.actor ? ` <span class="mut">· ${esc(r.actor)}</span>` : ''}</td></tr>`).join('') + '</tbody></table></div>';
+    return `<div class="scroll"><table><thead><tr><th>Ora</th><th>Evento</th>${compact ? '' : '<th>Dataset</th><th class="hmob">Tabella o job</th>'}<th>Messaggio</th></tr></thead><tbody>` +
+      rows.map(r => `<tr><td class="mut" style="white-space:nowrap">${hm(r.ts)}</td><td style="white-space:nowrap"><span class="ev ${(ST[r.status] || [''])[0]}">${esc(EV[r.event_type] || r.event_type)}</span>${r.attempt ? ' <span class="mut">n. ' + r.attempt + '</span>' : ''}</td>` +
+        (compact ? '' : `<td>${esc(r.dataset_name || r.dataset_id || '')}</td><td class="hmob">${esc([r.schema_name, r.table_name].filter(Boolean).join('.'))}${r.job_name ? `<div class="mut">${esc(r.job_name)}</div>` : ''}</td>`) +
+        `<td title="${esc(r.message)}">${esc((r.message || '').slice(0, compact ? 160 : 400))}${r.actor && r.actor !== 'monitor' ? ` <span class="mut">· ${esc(r.actor)}</span>` : ''}</td></tr>`).join('') + '</tbody></table></div>';
   }
 
-  // ---------- Dataset ----------
-  let DSF = {q: '', st: '', ws: '', sort: 'status'};
+let DSF = {q: '', st: '', ws: '', sort: 'status'};
   const SEL = new Set();
+  const OUT = {Completed: ['ok', 'riuscito'], Failed: ['crit', 'fallito'], Disabled: ['crit', 'disattivato'], Cancelled: ['warn', 'annullato'], Unknown: ['run', 'in corso']};
+  const outs = v => v && v.length ? `<span class="outs" role="img" aria-label="Ultimi ${v.length} refresh: ${v.filter(x => x === 'Completed').length} riusciti" title="Ultimi ${v.length} refresh, il più recente a destra: ${v.map(x => (OUT[x] || ['', x || 'esito non letto'])[1]).join(', ')}">${v.map(x => `<i class="${(OUT[x] || [''])[0]}"></i>`).join('')}</span>` : '<span class="mut">—</span>';
+  const DSST = [['', 'Tutti', () => true], ['Failed', 'Falliti', isBad], ['Unknown', 'In corso', d => d.status === 'Unknown'], ['Completed', 'Aggiornati', d => d.status === 'Completed'], ['sla', 'Con scadenza', d => !!d.sla]];
   R.ds = function (el, refresh) {
     if (!OV) { el.innerHTML = skel(10); return; }
-    const wss = [...new Set(OV.datasets.map(d => d.workspace_name))].sort();
+    const wss = [...new Set(OV.datasets.map(d => d.workspace_name || ''))].sort();
     if (!refresh || !$('dsBody')) {
-      el.innerHTML = head('Dataset monitorati', 'Stato dell\'ultimo refresh, durata rispetto alla mediana, ultimi 14 refresh. Clic su una riga per tabelle, job, storico e azioni.',
-        `<button class="ghost" onclick="PBI.pick()">＋ Scegli dataset</button><button class="ghost" onclick="PBI.browse()">Carica da Power BI</button><a class="pill" href="/api/pbi/datasets.csv" style="text-decoration:none;padding:5px 11px" title="Stato di tutti i dataset monitorati in CSV (Excel)">⤓ CSV</a>`) +
-        `<div class="filters"><input type="search" id="dsQ" placeholder="Filtra per nome o workspace…" style="min-width:240px" value="${esc(DSF.q)}">
-         <div class="seg" id="dsSt">${[['', 'Tutti'], ['Failed', 'Falliti'], ['Unknown', 'In corso'], ['Completed', 'Aggiornati'], ['sla', 'Con scadenza']].map(([k, l]) => `<button data-k="${k}" class="${DSF.st === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-         <select id="dsWs"><option value="">Tutti i workspace</option>${wss.map(w => `<option ${DSF.ws === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
+      el.innerHTML = head('Dataset', 'Apri una riga per vedere causa, storico e job collegati. Spunta più righe per agire su tutte insieme.',
+        `<button onclick="PBI.browse()">Scegli i dataset da controllare</button><a class="btn ghost" href="/api/pbi/datasets.csv">Esporta in Excel</a>`) +
+        `<div class="filters"><input type="search" id="dsQ" placeholder="Cerca per nome, workspace o referente" aria-label="Cerca" style="min-width:270px" value="${esc(DSF.q)}">
+         <div class="seg" id="dsSt"></div>${wss.length > 1 ? `<select id="dsWs" aria-label="Workspace"><option value="">Tutti i workspace</option>${wss.map(w => `<option ${DSF.ws === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>` : ''}
          <span class="mut" id="dsCount"></span></div>
-         <div class="card" style="padding:0"><div class="scroll" style="max-height:calc(100vh - 230px)"><table><thead><tr>
-         <th style="width:28px"><input type="checkbox" id="dsAll" title="Seleziona tutti i visibili" aria-label="Seleziona tutti"></th><th class="s" data-s="status">Stato</th><th class="s" data-s="name">Dataset</th><th class="s hmob" data-s="ws">Workspace</th><th class="s" data-s="last">Ultimo refresh</th><th class="s num hmob" data-s="dur">Durata</th>
-         <th class="hmob">Ultimi 14</th><th class="s num hmob" data-s="fails">Falliti 7g</th><th class="s hmob" data-s="sla">Scadenza</th><th></th></tr></thead><tbody id="dsBody"></tbody></table></div></div>
-         <div id="bulkBar" role="toolbar" aria-label="Azioni sui dataset selezionati"><b id="bkN"></b><span class="sp"></span><button class="pbi" data-b="refresh">⟳ Refresh</button><button class="ghost" data-b="pipeline">▶ Pipeline</button>
-           <button class="ghost" data-b="mute">🔕 Silenzia avvisi</button><button class="ghost" data-b="unmon">Smetti di monitorare</button><button class="ghost" data-b="clear">✕ Deseleziona</button></div>`;
+         <div class="card" style="padding:0"><div class="scroll" style="max-height:calc(100vh - 215px)"><table class="dst"><thead><tr>
+         <th style="width:34px"><input type="checkbox" id="dsAll" title="Seleziona tutti i visibili" aria-label="Seleziona tutti"></th><th class="s" data-s="name">Dataset</th><th class="s" data-s="status">Ultimo refresh</th><th class="s hmob" data-s="last">Dati aggiornati a</th><th class="s num hmob" data-s="dur">Durata</th>
+         <th class="s hmob" data-s="fails">Ultimi 10</th><th class="s hmob" data-s="sla">Scadenza</th><th></th></tr></thead><tbody id="dsBody"></tbody></table></div></div>
+         <div id="bulkBar" role="toolbar" aria-label="Azioni sui dataset selezionati"><b id="bkN"></b><span class="sp"></span><button class="pri" data-b="refresh">Avvia il refresh</button><button data-b="pipeline">Controlla i job e aggiorna</button>
+           <button data-b="mute">Silenzia avvisi</button><button data-b="unmon">Smetti di controllare</button><button class="ghost" data-b="clear">Deseleziona</button></div>`;
       $('dsAll').onchange = e => { (DSF._rows || []).forEach(d => e.target.checked ? SEL.add(d.dataset_id) : SEL.delete(d.dataset_id)); dsRows(); };
       $('bulkBar').querySelectorAll('button').forEach(b => b.onclick = () => bulk(b.dataset.b));
       $('dsQ').oninput = e => { DSF.q = e.target.value; dsRows(); };
-      $('dsWs').onchange = e => { DSF.ws = e.target.value; dsRows(); };
-      $('dsSt').querySelectorAll('button').forEach(b => b.onclick = () => { DSF.st = b.dataset.k; $('dsSt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); dsRows(); });
-      el.querySelectorAll('th.s').forEach(th => th.onclick = () => { DSF.sort = th.dataset.s; dsRows(); });
+      if ($('dsWs')) $('dsWs').onchange = e => { DSF.ws = e.target.value; dsRows(); };
+      el.querySelectorAll('th.s').forEach(th => { th.tabIndex = 0; th.onclick = () => { DSF.sort = th.dataset.s; dsRows(); }; th.onkeydown = e => { if (e.key === 'Enter') th.onclick(); }; });
     }
+    $('dsSt').innerHTML = DSST.map(([k, l, f]) => `<button data-k="${k}" class="${DSF.st === k ? 'on' : ''}" aria-pressed="${DSF.st === k}">${l} <small>${OV.datasets.filter(f).length}</small></button>`).join('');
+    $('dsSt').querySelectorAll('button').forEach(b => b.onclick = () => { DSF.st = b.dataset.k; R.ds(el, true); });
     dsRows();
   };
   function dsRows() {
     const q = DSF.q.toLowerCase(), order = {Failed: 0, Disabled: 0, Unknown: 1, Cancelled: 2, 'Mai letto': 3, Completed: 4};
-    let rows = OV.datasets.filter(d => (!q || (d.dataset_name + ' ' + d.workspace_name + ' ' + (d.contact || '')).toLowerCase().includes(q)) && (!DSF.ws || d.workspace_name === DSF.ws) &&
-      (!DSF.st || d.status === DSF.st || (DSF.st === 'Failed' && d.status === 'Disabled') || (DSF.st === 'sla' && d.sla)));
+    let rows = OV.datasets.filter(d => (!q || (d.dataset_name + ' ' + d.workspace_name + ' ' + (d.contact || '')).toLowerCase().includes(q)) && (!DSF.ws || d.workspace_name === DSF.ws) && (DSST.find(x => x[0] === DSF.st) || DSST[0])[2](d));
     const so = {miss: 0, late: 1, risk: 2, wait: 3, ok: 4, off: 5};
-    const key = {status: d => [order[d.status] ?? 3, -(d.start_ts || 0)], name: d => [d.dataset_name.toLowerCase()], ws: d => [d.workspace_name, d.dataset_name],
-      last: d => [-(d.start_ts || 0)], dur: d => [-(d.dur_min || 0)], fails: d => [-d.fails_7d], sla: d => [d.sla ? so[d.sla.state] : 9, d.sla ? d.sla.deadline : '']}[DSF.sort];
+    const key = {status: d => [order[d.status] ?? 3, -(d.start_ts || 0)], name: d => [d.dataset_name.toLowerCase()], last: d => [d.last_ok || 0], dur: d => [-(d.dur_min || 0)],
+      fails: d => [-(d.outcomes || []).filter(x => x === 'Failed').length], sla: d => [d.sla ? so[d.sla.state] : 9, d.sla ? d.sla.deadline : '']}[DSF.sort];
     rows = rows.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; });
     DSF._rows = rows;
-    $('dsCount').textContent = `${rows.length} / ${OV.datasets.length}`;
+    document.querySelectorAll('.dst th.s').forEach(th => th.classList.toggle('sorted', th.dataset.s === DSF.sort));
+    $('dsCount').textContent = rows.length === OV.datasets.length ? '' : `${rows.length} su ${OV.datasets.length}`;
     $('dsBody').innerHTML = rows.map(d => {
-      const slow = d.median_min && d.dur_min > d.median_min * 1.5, run = d.status === 'Unknown' && !d.end_ts;
-      return `<tr class="clk ${SEL.has(d.dataset_id) ? 'sel' : ''} ${d.muted_until ? 'muted' : ''}" data-ds="${esc(d.dataset_id)}"><td><input type="checkbox" data-sel="${esc(d.dataset_id)}" ${SEL.has(d.dataset_id) ? 'checked' : ''} aria-label="Seleziona ${esc(d.dataset_name)}"></td><td>${chip(d.status)}</td>
-        <td><b>${esc(d.dataset_name)}</b>${d.muted_until ? ` <span title="Avvisi silenziati fino alle ${hm(d.muted_until)}">🔕</span>` : ''}${d.source === 'rs' ? ' <span class="pill">Report Server</span>' : ''}
-          ${d.error ? `<div class="err" title="${esc(d.error)}">${esc(d.error)}</div>` : ''}${run ? `<div style="max-width:260px;margin-top:3px">${prog(d)}</div>` : ''}<div class="mut" style="font-size:11px;display:none" data-mob>${esc(d.workspace_name)}</div></td>
-        <td class="mut hmob">${esc(d.workspace_name)}</td><td title="${hm(d.start_ts)}">${rel(d.start_ts)}</td>
-        <td class="num hmob" ${slow ? 'style="color:var(--warn)" title="oltre 1,5× la mediana"' : ''}>${dur(d.dur_min)}${d.median_min ? `<div class="mut" style="font-size:11px">med. ${dur(d.median_min)}</div>` : ''}</td>
-        <td class="hmob">${spark(d.spark)}</td><td class="num hmob" ${d.fails_7d ? 'style="color:var(--crit)"' : ''}>${d.fails_7d}/${d.runs_7d}</td><td class="hmob">${slaChip(d.sla)}</td>
-        <td class="num">${d.source !== 'rs' ? `<button class="ghost" data-rf="${esc(d.dataset_id)}" title="Avvia il refresh in Power BI" aria-label="Refresh">⟳</button>` : ''}</td></tr>`;
-    }).join('') || '<tr><td colspan="10" class="empty">Nessun dataset con questi filtri</td></tr>';
+      const slow = d.median_min && d.dur_min > d.median_min * 1.5 && !isBad(d), run = d.status === 'Unknown' && !d.end_ts, id = esc(d.dataset_id);
+      return `<tr class="clk ${SEL.has(d.dataset_id) ? 'sel' : ''}" data-ds="${id}"><td><input type="checkbox" data-sel="${id}" ${SEL.has(d.dataset_id) ? 'checked' : ''} aria-label="Seleziona ${esc(d.dataset_name)}"></td>
+        <td><b class="dn" tabindex="0" role="button">${esc(d.dataset_name)}</b><div class="mut sm">${esc(d.workspace_name || '')}${d.source === 'rs' && d.workspace_name !== 'Report Server' ? ' · Report Server' : ''}${d.muted_until ? ` · <span title="fino a ${hm(d.muted_until)}">avvisi silenziati</span>` : ''}</div></td>
+        <td>${chip(d.status)} <span class="mut sm" title="${hm(d.start_ts)}">${d.start_ts ? rel(d.start_ts) : ''}</span>${isBad(d) ? `<div class="sm crit why1" title="${esc(d.error || '')}">${esc((d.cause && d.cause.title) || d.error || '')}</div>` : ''}${run ? `<div style="max-width:240px;margin-top:4px">${prog(d)}</div>` : ''}</td>
+        <td class="hmob">${quando(d.last_ok)}</td>
+        <td class="num hmob">${run || isBad(d) ? '—' : `<span ${slow ? 'class="warnc" title="più di una volta e mezza il solito"' : ''}>${dur(d.dur_min)}</span>`}${d.median_min ? `<div class="mut sm">di solito ${dur(d.median_min)}</div>` : ''}</td>
+        <td class="hmob">${outs(d.outcomes)}</td><td class="hmob">${d.sla ? `<span class="sla ${d.sla.state}" title="${esc(d.sla.why)}">${esc(d.sla.deadline)} ${SLA[d.sla.state]}</span>` : '<span class="mut">—</span>'}</td>
+        <td class="num">${d.source !== 'rs' && !run ? `<button data-rf="${id}" title="Avvia subito il refresh in Power BI">Aggiorna</button>` : ''}</td></tr>`;
+    }).join('') || '<tr><td colspan="8" class="empty">Nessun dataset con questi filtri</td></tr>';
     $('dsBody').querySelectorAll('input[data-sel]').forEach(i => i.onchange = () => { i.checked ? SEL.add(i.dataset.sel) : SEL.delete(i.dataset.sel); i.closest('tr').classList.toggle('sel', i.checked); bulkBar(); });
     $('dsAll').checked = rows.length > 0 && rows.every(d => SEL.has(d.dataset_id));
     bulkBar();
-    $('dsBody').querySelectorAll('tr[data-ds]').forEach(tr => tr.onclick = e => { if (e.target.closest('button,input')) return; openDs(tr.dataset.ds); });
+    $('dsBody').querySelectorAll('tr[data-ds]').forEach(tr => { tr.onclick = e => { if (e.target.closest('button,input')) return; openDs(tr.dataset.ds); }; tr.querySelector('.dn').onkeydown = e => { if (e.key === 'Enter') openDs(tr.dataset.ds); }; });
     $('dsBody').querySelectorAll('button[data-rf]').forEach(b => b.onclick = () => refreshDs(b.dataset.rf));
   }
 
-  function bulkBar() {
+  
+function bulkBar() {
     const b = $('bulkBar'); if (!b) return;
     [...SEL].forEach(id => { if (!OV.datasets.some(d => d.dataset_id === id)) SEL.delete(id); });
     b.classList.toggle('on', SEL.size > 0); $('bkN').textContent = `${SEL.size} ${SEL.size === 1 ? 'dataset selezionato' : 'dataset selezionati'}`;
@@ -321,14 +372,14 @@
         const r = await task(t, p => toast((pl ? 'Pipeline ' : 'Refresh ') + p));
         toast(`${r.ok} riusciti${r.errors.length ? `, ${r.errors.length} errori: ` + r.errors.map(e => e.error).slice(0, 2).join(' · ') : ''}`, !!r.errors.length);
       }
-      await loadOverview(true); R[CUR]($('main'), true);
+      await loadOverview(true); R[CUR]($('view'), true);
     } catch (e) { toast(e.message, true); }
   }
 
   async function refreshDs(id) {
     const d = (OV.datasets.find(x => x.dataset_id === id) || {}).dataset_name || id;
     if (!await ask({title: 'Avviare il refresh?', html: `Il refresh di <b>${esc(d)}</b> parte subito in Power BI, fuori dalla pianificazione. Lo stato si aggiorna da solo in questa pagina.`, ok: '⟳ Avvia il refresh', pbi: true})) return;
-    try { await post(`/api/pbi/dataset/${enc(id)}/refresh`); toast('Refresh avviato: lo stato si aggiorna da solo'); setTimeout(() => loadOverview(true).then(() => R[CUR]($('main'), true)), 1500); }
+    try { await post(`/api/pbi/dataset/${enc(id)}/refresh`); toast('Refresh avviato: lo stato si aggiorna da solo'); setTimeout(() => loadOverview(true).then(() => { R[CUR]($('view'), true); if (DS_OPEN === id) openDs(id, true); }), 1500); }
     catch (e) { toast(e.message, true); }
   }
 
@@ -337,56 +388,71 @@
   function closeDrawer() { $('drawer').classList.remove('open'); $('scrim').classList.remove('on'); DS_OPEN = null; }
   $('scrim').onclick = closeDrawer;
   addEventListener('keydown', e => { if (e.key === 'Escape' && DS_OPEN && !document.querySelector('dialog[open]')) closeDrawer(); });
-  async function openDs(id) {
+  let DTAB = 'r';
+  async function openDs(id, keepTab) {
+    if (!keepTab) DTAB = 'r';
     DS_OPEN = id;
     $('drawer').classList.add('open'); $('scrim').classList.add('on'); $('drawer').focus({preventScroll: true});
-    $('dh').innerHTML = `<div style="flex:1"><div class="skel" style="width:50%"></div></div><button class="ghost" onclick="PBI.close()">✕</button>`; $('db').innerHTML = skel(10);
+    if (!keepTab) { $('dh').innerHTML = `<div style="flex:1"><div class="skel" style="width:50%"></div></div><button class="ghost" onclick="PBI.close()" aria-label="Chiudi">✕</button>`; $('db').innerHTML = skel(10); }
     let d;
     try { d = await api('/api/pbi/dataset/' + enc(id)); } catch (e) { $('db').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
     if (DS_OPEN !== id) return;
-    const m = d.dataset, h = d.history, last = h[0], svc = (m.source || 'service') === 'service';
-    $('dh').innerHTML = `<div style="flex:1;min-width:0"><div class="dtitle">${esc(m.dataset_name || m.dataset_id)}</div><div class="mut">${esc(m.workspace_name)}${m.configured_by ? ' · proprietario ' + esc(m.configured_by) : ''}</div>
-      <div class="row" style="margin-top:8px">${last ? chip(last.status) + ` <span class="mut">${rel(last.start_ts)}</span>` : chip('Mai letto')}${d.p90_min ? `<span class="pill">p90 ${dur(d.p90_min)}</span>` : ''}
-      ${m.web_url ? `<a href="${esc(m.web_url)}" target="_blank" rel="noopener" class="pill" style="text-decoration:none">Apri in Power BI ↗</a>` : ''}</div></div>
+    const m = d.dataset, h = d.history, last = h[0], svc = (m.source || 'service') === 'service', o = OV.datasets.find(x => x.dataset_id === id) || {};
+    const okRun = h.find(x => x.status === 'Completed' && x.end_ts), bad = last && ['Failed', 'Disabled'].includes(last.status), P = problems().find(x => x.r.dataset_id === id), meta = d.meta || {};
+    const GG = {Monday: 'lun', Tuesday: 'mar', Wednesday: 'mer', Thursday: 'gio', Friday: 'ven', Saturday: 'sab', Sunday: 'dom'}, sc = d.schedule || {};
+    const days = (sc.days || []).map(x => GG[x] || x), dTxt = days.length === 7 ? 'ogni giorno' : days.join() === 'lun,mar,mer,gio,ven' ? 'dal lunedì al venerdì' : days.join(', ');
+    const sched = sc.enabled == null ? 'non disponibile' : sc.enabled ? `${dTxt} alle ${(sc.times || []).join(', ')}` : 'disattivata in Power BI';
+    $('dh').innerHTML = `<div style="flex:1;min-width:0"><div class="dtitle">${esc(m.dataset_name || m.dataset_id)}</div><div class="mut">${esc(m.workspace_name || '')}${m.web_url ? ` · <a href="${esc(m.web_url)}" target="_blank" rel="noopener">Apri in Power BI</a>` : ''}</div>
+      <div class="row" style="margin-top:12px">${svc ? '<button class="pri" id="aRf">Avvia il refresh</button>' : ''}<button id="aCl">Chiedi a Claude</button><button id="aMute">${d.muted_until ? 'Riattiva gli avvisi' : 'Silenzia gli avvisi'}</button><button class="ghost" id="aMon">${m.monitored ? 'Smetti di controllare' : 'Controlla questo dataset'}</button></div></div>
       <button class="ghost" onclick="PBI.close()" aria-label="Chiudi">✕</button>`;
-    const sched = d.schedule && d.schedule.enabled != null ? `${d.schedule.enabled ? 'Pianificato' : 'Pianificazione disattivata'}: ${(d.schedule.days || []).map(x => ({Monday: 'lun', Tuesday: 'mar', Wednesday: 'mer', Thursday: 'gio', Friday: 'ven', Saturday: 'sab', Sunday: 'dom'})[x] || x).join(', ')} alle ${(d.schedule.times || []).join(', ')}` : '';
-    $('db').innerHTML = `<div class="row">${svc ? `<button class="pbi" id="aRf">⟳ Refresh ora</button><button class="ghost" id="aPl" title="Controlla i job delle tabelle collegate, rilancia quelli in errore con la retry policy, poi avvia il refresh">▶ Esegui pipeline</button>` : ''}
-        <button class="ghost" id="aCl">✦ Chiedi a Claude</button><button class="ghost" id="aMute">${d.muted_until ? '🔔 Riattiva avvisi' : '🔕 Silenzia'}</button><button class="ghost" id="aMon">${m.monitored ? 'Smetti di monitorare' : 'Monitora'}</button></div>
-      ${d.muted_until ? `<div class="info" style="margin-top:10px">🔕 Avvisi silenziati fino a ${hm(d.muted_until)}</div>` : ''}
-      ${sched ? `<div class="info" style="margin-top:10px">🕑 ${esc(sched)}</div>` : ''}
-      <div id="clOut"></div>
-      <div class="sec">Scadenza e referente <button class="ghost" id="aMeta">✎ Modifica</button></div>
-      <div class="info" id="metaBox">${d.meta && d.meta.deadline ? `${slaChip(d.sla)} <span style="margin-left:6px">${esc(d.sla ? d.sla.why : '')}</span>` : 'Nessuna scadenza: indica entro che ora i dati devono essere pronti e il monitor ti avvisa se è a rischio o mancata.'}
-        ${d.meta && (d.meta.contact || d.meta.note) ? `<div style="margin-top:6px">${d.meta.contact ? '👤 ' + esc(d.meta.contact) : ''}${d.meta.note ? ` <span class="mut">· ${esc(d.meta.note)}</span>` : ''}</div>` : ''}</div>
-      <div class="sec">Durata degli ultimi refresh <span class="legend"><span><i style="background:var(--ok)"></i>riuscito</span><span><i style="background:var(--crit)"></i>fallito</span><span><i style="background:var(--run)"></i>in corso</span></span></div><div id="hist"></div>
-      ${last && last.error_message ? `<div class="sec">Ultimo errore</div><div class="info mono" style="color:var(--crit);white-space:pre-wrap">${esc(last.error_message)}</div>` : ''}
-      ${last && last.start_ts ? `<div class="sec">Cosa succedeva su SQL Server durante l'ultimo refresh <button class="ghost" id="aCtx">Mostra</button></div><div id="ctxBox"></div>` : ''}
-      ${svc ? `<div class="sec">Tabelle e job che alimentano il dataset <span class="row"><button class="ghost" id="aLoad">Carica tabelle e job</button><button class="ghost" id="aForce" title="Rilegge sorgenti e modello da Power BI (ignora la cache di 12 ore)">↻ Da Power BI</button><button class="ghost" id="aLink" title="Collega esplicitamente queste tabelle al dataset: la pipeline userà loro">Collega tutti al dataset</button></span></div><div id="tj"></div>` : ''}
-      ${svc ? `<div class="sec">Catena di dipendenze: job → tabelle → dataset</div><div id="lin" class="card" style="padding:8px;overflow:auto"></div>` : ''}
-      <div class="sec">Log del dataset</div>${logTable(d.log, true)}`;
+    const fact = (l, v, x) => `<div class="fact"><span class="l">${l}</span><span class="v">${v}</span>${x || ''}</div>`;
+    const tabs = [['r', 'Riepilogo'], ...(svc ? [['j', 'Tabelle e job']] : []), ['s', 'Storico']];
+    if (!tabs.some(t => t[0] === DTAB)) DTAB = 'r';
+    $('db').innerHTML = `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-dt="${k}">${l}</button>`).join('')}</div>
+      <div data-dp="r">${d.muted_until ? `<div class="info" style="margin-bottom:12px">Avvisi silenziati fino a ${hm(d.muted_until)}.</div>` : ''}
+        ${P ? `<div class="prob ${P.k}" style="margin-bottom:14px"><div class="pw">${esc(P.title)}</div>${P.why ? `<div class="mut">${esc(P.why)}</div>` : ''}${P.todo ? `<div class="pd"><b>Cosa fare.</b> ${esc(P.todo)}</div>` : ''}${bad && last.error_message ? `<details><summary>Messaggio di Power BI</summary><div class="mono" style="white-space:pre-wrap;margin-top:6px">${esc(last.error_message)}</div></details>` : ''}</div>`
+          : last ? `<div class="prob ok" style="margin-bottom:14px"><div class="pw">${last.status === 'Unknown' && !last.end_ts ? 'Refresh in corso' : last.status === 'Completed' ? 'Ultimo refresh riuscito' : chip(last.status)}</div>${o.status === 'Unknown' && !o.end_ts ? `<div style="max-width:360px">${prog(o)}</div>` : ''}</div>` : '<div class="info" style="margin-bottom:14px">Nessun refresh ancora letto per questo dataset.</div>'}
+        <div id="clOut"></div>
+        <div class="facts">${fact('Dati aggiornati a', okRun ? quando(okRun.end_ts) : 'nessun refresh riuscito')}${fact('Durata di solito', o.median_min ? dur(o.median_min) : '—', d.p90_min ? `<small>nei casi peggiori ${dur(d.p90_min)}</small>` : '')}${svc ? fact('Pianificazione', esc(sched)) : ''}
+          ${fact('Deve essere pronto entro', meta.deadline ? `${esc(meta.deadline)} ${d.sla ? `<span class="sla ${d.sla.state}">${SLA[d.sla.state]}</span>` : ''}` : 'nessuna scadenza', `<small>${meta.deadline ? (meta.days === 'all' ? 'tutti i giorni' : 'giorni feriali') : 'con una scadenza QOA ti avvisa se è a rischio'}</small><button class="ghost" id="aMeta">${meta.deadline ? 'Modifica' : 'Imposta una scadenza'}</button>`)}
+          ${meta.contact ? fact('Referente', esc(meta.contact)) : ''}${m.configured_by ? fact('Proprietario in Power BI', esc(m.configured_by)) : ''}</div>
+        ${meta.note ? `<div class="info" style="margin-top:12px">${esc(meta.note)}</div>` : ''}
+        <h4>Durata degli ultimi refresh <span class="legend"><span><i style="background:var(--ok)"></i>riuscito</span><span><i style="background:var(--crit)"></i>fallito</span><span><i style="background:var(--run)"></i>in corso</span></span></h4><div id="hist"></div>
+        ${last && last.start_ts ? '<h4>Cosa succedeva su SQL Server durante l\'ultimo refresh</h4><div id="ctxBox"></div>' : ''}</div>
+      ${svc ? `<div data-dp="j"><p class="lead">Le tabelle lette dal dataset e i job SQL Agent che le caricano. Se un job è in errore, il refresh porta dati vecchi.</p>
+        <div class="row"><button class="pri" id="aLoad">${d.tables_cache ? 'Rileggi lo stato dei job' : 'Trova tabelle e job'}</button><button id="aPl" title="Rilancia i job in errore, poi avvia il refresh">Controlla i job e aggiorna</button><button class="ghost" id="aLink" title="Da ora la pipeline userà esattamente queste tabelle">Collega tutti al dataset</button><button class="ghost" id="aForce" title="Ignora i dati letti nelle ultime 12 ore">Rileggi il modello da Power BI</button></div>
+        <div id="tj" style="margin-top:12px"></div><h4>Da quali job dipende</h4><div id="lin" class="card" style="padding:8px;overflow:auto"></div></div>` : ''}
+      <div data-dp="s"><h4 style="margin-top:0">Refresh</h4><div class="scroll s"><table><thead><tr><th>Inizio</th><th>Esito</th><th class="num">Durata</th><th>Messaggio</th></tr></thead><tbody>${h.slice(0, 60).map(x => `<tr><td style="white-space:nowrap">${hm(x.start_ts)}</td><td>${chip(x.status)}</td><td class="num">${dur(((x.end_ts || now()) - x.start_ts) / 60)}</td><td class="mut">${esc((x.error_message || '').slice(0, 200))}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nessun refresh letto</td></tr>'}</tbody></table></div>
+        <h4>Azioni di QOA su questo dataset</h4>${logTable(d.log, true)}</div>`;
+    const setTab = k => { DTAB = k; $('db').querySelectorAll('[data-dt]').forEach(b => { b.classList.toggle('on', b.dataset.dt === k); b.setAttribute('aria-selected', b.dataset.dt === k); }); $('db').querySelectorAll('[data-dp]').forEach(p => { p.hidden = p.dataset.dp !== k; }); };
+    $('db').querySelectorAll('[data-dt]').forEach(b => b.onclick = () => setTab(b.dataset.dt));
+    setTab(DTAB);
     histChart($('hist'), h);
-    $('aMeta').onclick = () => editMeta(m, d.meta || {});
+    $('aMeta').onclick = () => editMeta(m, meta);
     $('aMute').onclick = async () => {
       if (d.muted_until) { await post('/api/pbi/mute', {ids: [id], hours: 0}); toast('Avvisi riattivati'); }
       else { const hh = await ask({title: 'Silenziare gli avvisi di questo dataset?', html: `Refresh falliti, lunghi, scadenze e pipeline di <b>${esc(m.dataset_name)}</b> restano registrati ma non mandano notifiche.`,
-        choices: [{v: 4, label: '4 ore'}, {v: 24, label: '24 ore'}, {v: 168, label: '7 giorni'}], pick: 1, ok: '🔕 Silenzia'}); if (hh == null) return;
+        choices: [{v: 4, label: '4 ore'}, {v: 24, label: '24 ore'}, {v: 168, label: '7 giorni'}], pick: 1, ok: 'Silenzia'}); if (hh == null) return;
         await post('/api/pbi/mute', {ids: [id], hours: hh}); toast(`Avvisi silenziati per ${hh} ore`); }
-      await loadOverview(true); openDs(id);
+      await loadOverview(true); openDs(id, true);
     };
-    if ($('aCtx')) $('aCtx').onclick = async () => { $('ctxBox').innerHTML = skel(3); try { renderCtx($('ctxBox'), await api(`/api/pbi/dataset/${enc(id)}/context`)); } catch (e) { $('ctxBox').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    if ($('ctxBox')) { $('ctxBox').innerHTML = skel(2); api(`/api/pbi/dataset/${enc(id)}/context`).then(x => { if (DS_OPEN === id && $('ctxBox')) renderCtx($('ctxBox'), x); }).catch(e => { if ($('ctxBox')) $('ctxBox').innerHTML = `<div class="err">${esc(e.message)}</div>`; }); }
     if (svc) {
       $('aRf').onclick = () => refreshDs(id);
       $('aPl').onclick = () => runPipeline(id);
       $('aLoad').onclick = () => loadTJ(id, false);
       $('aForce').onclick = () => loadTJ(id, true);
-      $('aLink').onclick = async () => { try { const r = await post(`/api/pbi/dataset/${enc(id)}/link-all`); toast(`Collegate ${r.linked} tabelle/viste`); loadTJ(id, false); } catch (e) { toast(e.message, true); } };
+      $('aLink').onclick = async () => { try { const r = await post(`/api/pbi/dataset/${enc(id)}/link-all`); toast(`Collegate ${r.linked} tabelle e viste`); loadTJ(id, false); } catch (e) { toast(e.message, true); } };
       lineage($('lin'), m, d.tables_cache);
-      if (d.tables_cache) renderTJ(id, d.tables_cache); else $('tj').innerHTML = '<div class="info">Premi «Carica tabelle e job»: legge i database sorgente, individua le tabelle del modello e lo stato dei job SQL Agent che le caricano.</div>';
+      if (d.tables_cache) renderTJ(id, d.tables_cache); else $('tj').innerHTML = '<div class="info">Non ho ancora letto le tabelle di questo dataset. Premi «Trova tabelle e job»: ci vuole di solito meno di un minuto.</div>';
     }
-    $('aMon').onclick = async () => { await post('/api/pbi/datasets/monitor', {ids: [id], on: !m.monitored}); toast(m.monitored ? 'Non più monitorato' : 'Ora è monitorato'); await loadOverview(true); openDs(id); };
-    $('aCl').onclick = () => askClaude(m, h, d);
+    $('aMon').onclick = async () => {
+      if (m.monitored && !await ask({title: 'Smettere di controllare questo dataset?', html: `<b>${esc(m.dataset_name)}</b> esce dall'elenco e dagli avvisi. Lo storico resta e lo puoi rimettere da «Scegli i dataset da controllare».`, ok: 'Smetti di controllare', danger: true})) return;
+      await post('/api/pbi/datasets/monitor', {ids: [id], on: !m.monitored}); toast(m.monitored ? 'Non più controllato' : 'Ora è controllato'); await loadOverview(true); R[CUR]($('view'), true); openDs(id, true); };
+    $('aCl').onclick = () => { setTab('r'); askClaude(m, h, d); };
   }
-  function renderCtx(el, cx) {
+  
+function renderCtx(el, cx) {
     const items = [];
     if (cx.hint) items.push(`<div class="grp" style="margin:0 0 8px"><b>Probabile causa: ${esc(cx.hint.title)}</b><div class="todo">${esc(cx.hint.todo)}</div></div>`);
     const li = [];
@@ -404,12 +470,12 @@
   async function editMeta(m, meta) {
     $('dlgT').textContent = 'Scadenza e referente · ' + m.dataset_name;
     $('dlgB').innerHTML = `<div class="form">
-      <label for="mDl">Aggiornato entro le</label><div><input id="mDl" type="time" value="${esc(meta.deadline || '')}"><div class="mut" style="font-size:11px;margin-top:2px">vuoto = nessuna scadenza. Il monitor avvisa se a rischio (in base alla durata tipica) o mancata.</div></div>
+      <label for="mDl">Aggiornato entro le</label><div><input id="mDl" type="time" value="${esc(meta.deadline || '')}"><div class="mut" style="font-size:11px;margin-top:2px">Vuoto: nessuna scadenza. QOA avvisa quando è a rischio o mancata.</div></div>
       <label for="mDy">Giorni</label><select id="mDy"><option value="weekdays" ${meta.days !== 'all' ? 'selected' : ''}>Solo feriali (lun-ven)</option><option value="all" ${meta.days === 'all' ? 'selected' : ''}>Tutti i giorni</option></select>
       <label for="mCt">Referente</label><input id="mCt" value="${esc(meta.contact || '')}" placeholder="chi avvisare se i dati non sono pronti">
       <label for="mNo">Note</label><textarea id="mNo" rows="3" placeholder="a cosa serve, chi lo usa, cosa fare se fallisce">${esc(meta.note || '')}</textarea></div>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><span class="err" id="mErr"></span><button class="pri" id="mSave">Salva</button></div>`;
-    $('dlg').showModal();
+    $('dlg').showModal(); $('dlgB').focus();
     $('mSave').onclick = async () => {
       try { await post(`/api/pbi/dataset/${enc(m.dataset_id)}/meta`, {deadline: $('mDl').value, days: $('mDy').value, contact: $('mCt').value, note: $('mNo').value});
         $('dlg').close(); toast('Salvato'); await loadOverview(true); openDs(m.dataset_id); } catch (e) { $('mErr').textContent = e.message; }
@@ -417,7 +483,7 @@
   }
   function lineage(el, m, tj) {      // grafo job → tabelle → dataset, colorato con lo stato dei job
     if (!el) return;
-    if (!tj || !tj.rows || !tj.rows.length) { el.innerHTML = '<div class="empty">Carica «Tabelle e job» per vedere da quali job dipende il dataset.</div>'; return; }
+    if (!tj || !tj.rows || !tj.rows.length) { el.innerHTML = tj ? '<div class="empty">Nessun job collegato a questo dataset.</div>' : '<div class="empty">Premi «Trova tabelle e job» per vedere da quali job dipende il dataset.</div>'; return; }
     const rows = tj.rows.slice(0, 40), jobs = [...new Set(rows.map(r => r.job || '(nessun job)'))];
     const col = st => ({Failed: 'var(--crit)', Cancelled: 'var(--warn)', Retry: 'var(--warn)', Running: 'var(--run)', Succeeded: 'var(--ok)', View: 'var(--mut)'})[st] || 'var(--mut)';
     const RH = 24, H = Math.max(rows.length, jobs.length) * RH + 10, W = 760, x1 = 8, w1 = 210, x2 = 290, w2 = 250, x3 = 600, w3 = 150;
@@ -465,9 +531,9 @@
       (r.rows.length ? `<div class="row" style="margin:8px 0"><span class="mut">${r.rows.length} tabelle${bad ? ` · <b style="color:var(--crit)">${bad} con il job in errore</b>` : ''}</span></div>
       <div class="scroll s" style="max-height:380px"><table><thead><tr><th>Stato job</th><th>Tabella / vista</th><th>Job o procedura</th><th>Ultima esecuzione</th><th class="num">Durata</th><th></th></tr></thead><tbody>` +
         r.rows.map((x, i) => `<tr><td>${chip(x.status)}</td><td><span class="mut">[${esc(x.database)}]</span> ${esc(x.schema)}.<b>${esc(x.table)}</b>${x.linked ? ' <span class="pill" title="collegata esplicitamente">🔗</span>' : ''}</td>
-          <td>${esc(x.job || '—')}<div class="mut" style="font-size:11px">${esc(x.job_type)}${x.auto_retry === 0 ? ' · retry manuale' : x.max_retries ? ' · retry ×' + x.max_retries : ''}</div>${x.status === 'Failed' && x.message ? `<div class="err" title="${esc(x.message)}">${esc(x.message)}</div>` : ''}</td>
+          <td>${esc(x.job || '—')}<div class="mut" style="font-size:11px">${esc(JT[x.job_type] || x.job_type)}${x.auto_retry === 0 ? ' · rilancio a mano' : x.max_retries ? ` · fino a ${x.max_retries} tentativi` : ''}</div>${x.status === 'Failed' && x.message ? `<div class="err" title="${esc(x.message)}">${esc(x.message)}</div>` : ''}</td>
           <td class="mut" style="white-space:nowrap">${x.running_since ? 'in corso dal ' + esc(x.running_since.slice(11, 16)) : esc((x.last_run || '—').slice(0, 16))}</td><td class="num">${x.dur_s != null ? dur(x.dur_s / 60) : '—'}</td>
-          <td class="num" style="white-space:nowrap">${x.job_type === 'AGENT_JOB' && x.status !== 'Running' ? `<button class="ghost" data-job="${esc(x.job)}" title="Avvia il job SQL Agent">▶</button>` : ''}<button class="ghost" data-map="${i}" title="Modifica mapping e retry policy">✎</button></td></tr>`).join('') + '</tbody></table></div>' : '');
+          <td class="num" style="white-space:nowrap">${x.job_type === 'AGENT_JOB' && x.status !== 'Running' ? `<button class="ghost" data-job="${esc(x.job)}" title="Avvia il job SQL Agent">Avvia</button> ` : ''}<button class="ghost" data-map="${i}" title="Cambia il job e cosa fare se fallisce">Modifica</button></td></tr>`).join('') + '</tbody></table></div>' : '');
     el.querySelectorAll('button[data-job]').forEach(b => b.onclick = async () => {
       if (!await ask({title: 'Avviare il job SQL Agent?', html: `Il job <b>${esc(b.dataset.job)}</b> parte subito su SQL Server. Se è già in esecuzione non viene avviato una seconda volta.`, ok: '▶ Avvia il job'})) return;
       try { await post('/api/pbi/job/start', {job: b.dataset.job}); toast('Job avviato'); } catch (e) { toast(e.message, true); }
@@ -475,7 +541,7 @@
     el.querySelectorAll('button[data-map]').forEach(b => b.onclick = () => { const x = r.rows[+b.dataset.map]; editMapping({mapping_id: x.mapping_id, database_name: x.database, schema_name: x.schema, table_name: x.table}, () => loadTJ(id, false)); });
   }
   async function runPipeline(id) {
-    const force = await ask({title: 'Eseguire la pipeline?', html: 'La pipeline controlla i job SQL Agent che caricano le tabelle del dataset e rilancia quelli in errore con la loro retry policy. Poi:',
+    const force = await ask({title: 'Controllare i job e aggiornare?', html: 'QOA controlla i job SQL Agent che caricano le tabelle del dataset e rilancia quelli in errore, secondo le regole di ogni collegamento. Poi:',
       choices: [{v: '1', label: 'Avvia sempre il refresh', desc: 'anche se qualche tabella non è pronta (come il pulsante del PBI Manager)'},
         {v: '0', label: 'Avvia il refresh solo se tutte le tabelle sono pronte', desc: 'se un job resta in errore il refresh non parte e lo trovi nel log'}], ok: '▶ Esegui la pipeline'});
     if (force == null) return;
@@ -484,7 +550,7 @@
       toast('Pipeline avviata: segui il log del dataset');
       const r = await task(t);
       toast(r.error ? 'Pipeline: ' + r.error : `Pipeline terminata: ${r.tables_ok}/${r.tables_checked} tabelle pronte, refresh ${r.refresh_status || (r.refresh_triggered ? 'avviato' : 'non avviato')}`, !!r.error);
-      if (DS_OPEN === id) openDs(id);
+      if (DS_OPEN === id) openDs(id, true);
     } catch (e) { toast(e.message, true); }
   }
   async function askClaude(m, h, d) {
@@ -524,7 +590,7 @@
     catch (e) { toast(e.message, true); }
   }
   async function pick() {
-    $('dlgT').textContent = 'Dataset da monitorare'; $('dlgB').innerHTML = skel(6); $('dlg').showModal();
+    $('dlgT').textContent = 'Quali dataset controllare'; $('dlgB').innerHTML = skel(6); $('dlg').showModal(); $('dlgB').focus();
     const all = await api('/api/pbi/datasets');
     const render = () => {
       const q = ($('pkQ')?.value || '').toLowerCase();
@@ -548,7 +614,7 @@
   // ---------- Timeline ----------
   R.tl = function (el) {
     if (!OV) { el.innerHTML = skel(10); return; }
-    el.innerHTML = head('Timeline dei refresh', 'Quando girano i refresh, quanto durano e quali si sovrappongono. In alto il carico CPU di SQL Server nello stesso periodo.',
+    el.innerHTML = head('Linea del tempo', 'Quando girano i refresh, quanto durano e quali si sovrappongono. In alto la CPU di SQL Server nello stesso periodo.',
       `<div class="seg" id="tlH">${[[6, '6 ore'], [24, '24 ore'], [48, '48 ore'], [168, '7 giorni']].map(([h, l]) => `<button data-h="${h}" class="${TL_HOURS === h ? 'on' : ''}">${l}</button>`).join('')}</div>`) +
       `<div class="card"><div class="legend" style="margin-bottom:8px"><span><i style="background:var(--ok)"></i>riuscito</span><span><i style="background:var(--crit)"></i>fallito</span><span><i style="background:var(--run)"></i>in corso</span><span><i style="background:var(--warn)"></i>annullato</span><span><i style="background:var(--pbi)"></i>adesso</span><span><i style="background:#8493a366"></i>refresh contemporanei</span><span><i style="background:var(--acc);height:2px"></i>CPU SQL</span></div>
        <div id="tlLoad"></div><div id="tlBody"></div></div>`;
@@ -572,7 +638,7 @@
 
   // ---------- Errori per causa ----------
   R.err = async function (el) {
-    el.innerHTML = head('Errori per causa', 'I refresh falliti raggruppati per messaggio d\'errore (senza numeri, id e nomi variabili): quale problema si ripete, su quali dataset, e cosa fare.',
+    el.innerHTML = head('Errori per causa', 'Quale problema si ripete, su quali dataset e cosa fare.',
       `<div class="seg" id="erD">${[[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']].map(([d, l]) => `<button data-d="${d}" class="${(R.err.d || 14) === d ? 'on' : ''}">${l}</button>`).join('')}</div>`) + `<div id="erB">${skel(8)}</div>`;
     el.querySelectorAll('#erD button').forEach(b => b.onclick = () => { R.err.d = +b.dataset.d; R.err(el); });
     let g;
@@ -603,9 +669,9 @@
     const withSla = OV.datasets.filter(d => d.sla), so = {miss: 0, late: 1, risk: 2, wait: 3, ok: 4, off: 5};
     const slaHtml = withSla.length ? `<table><thead><tr><th>Dataset</th><th>Scadenza</th><th class="hmob">Situazione</th><th class="hmob">Referente</th></tr></thead><tbody>${withSla.sort((a, b) => so[a.sla.state] - so[b.sla.state] || a.sla.deadline.localeCompare(b.sla.deadline)).map(d =>
       `<tr class="clk" data-ds="${esc(d.dataset_id)}"><td><b>${esc(d.dataset_name)}</b><div class="mut">${esc(d.workspace_name)}</div></td><td>${slaChip(d.sla)}<div class="mut" style="font-size:11px">${d.sla.days === 'all' ? 'tutti i giorni' : 'feriali'}</div></td><td class="hmob">${esc(d.sla.why)}${d.status === 'Unknown' && !d.end_ts ? `<div style="max-width:240px;margin-top:4px">${prog(d)}</div>` : ''}</td><td class="hmob">${esc(d.contact || '')}</td></tr>`).join('')}</tbody></table>`
-      : '<div class="empty">Nessuna scadenza impostata. Apri un dataset → «Scadenza e referente» per dire entro che ora i dati devono essere pronti.</div>';
+      : '<div class="empty">Nessuna scadenza impostata. Apri un dataset e premi «Imposta una scadenza» per dire entro che ora i dati devono essere pronti.</div>';
     if (refresh && $('plSla')) { $('plSla').innerHTML = slaHtml; bindDs($('plSla')); return; }
-    el.innerHTML = head('Scadenze e orari dei refresh', 'Entro quando ogni dataset deve essere pronto, e in quali ore i refresh si affollano: utile per spostare le pianificazioni nelle fasce libere.',
+    el.innerHTML = head('Scadenze e fasce orarie', 'Entro quando ogni dataset deve essere pronto e in quali ore i refresh si affollano.',
       `<div class="seg" id="plD">${[[14, '2 settimane'], [28, '4 settimane'], [56, '8 settimane']].map(([d, l]) => `<button data-d="${d}" class="${(R.plan.d || 28) === d ? 'on' : ''}">${l}</button>`).join('')}</div>`) +
       `<div class="grid"><div class="card wide"><h3>Scadenze di oggi</h3><div id="plSla">${slaHtml}</div></div>
        <div class="card wide"><h3>Mappa oraria dei refresh <span class="legend" style="text-transform:none;letter-spacing:0"><span>colore = minuti di refresh attivi per settimana</span><span><i style="background:var(--crit);border-radius:50%"></i>con fallimenti</span></span></h3><div id="plHm">${skel(6)}</div></div></div>`;
@@ -638,11 +704,12 @@
         ${compact ? '' : `<td class="num" ${r.slow ? 'style="color:var(--warn)"' : ''}>${r.slow}</td><td class="num" ${r.errors ? 'style="color:var(--crit)"' : ''}>${r.errors}</td>`}</tr>`; }).join('') + '</tbody></table></div>';
   }
   R.rs = async function (el) {
-    el.innerHTML = head('Power BI Report Server', 'Report più lenti, dove va il tempo (recupero dati, elaborazione, rendering) e chi li usa. Dati da ExecutionLog3 del catalogo.',
+    el.innerHTML = head('Power BI Report Server', 'I report più lenti, dove va il tempo e chi li usa.',
       `<select id="rsH"><option value="24">24 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select>`) + `<div id="rsB">${skel(8)}</div>`;
     const load = async () => {
       const h = +$('rsH').value, r = await api('/api/pbi/reports?hours=' + h);
       if (!r.reports.length && !(OV && OV.rs)) { $('rsB').innerHTML = `<div class="info">Report Server non attivo o ancora senza dati. Attivalo da <a href="#set" onclick="PBI.show('set')">Impostazioni</a> (serve la lettura del database ReportServer).</div>`; return; }
+      if (!r.reports.length) { $('rsB').innerHTML = '<div class="card"><div class="empty">Nessun report aperto in questo periodo.</div></div>'; return; }
       const mx = Math.max(...r.hourly.map(x => x.n), 1);
       $('rsB').innerHTML = `<div class="legend" style="margin-bottom:8px"><span><i style="background:var(--acc)"></i>recupero dati</span><span><i style="background:var(--pbi)"></i>elaborazione</span><span><i style="background:var(--ok)"></i>rendering</span></div>
         <div class="grid"><div class="card wide"><h3>Report</h3>${rsTable(r.reports)}</div>
@@ -661,7 +728,7 @@
   }
   R.ssas = function (el) {
     const s = OV && OV.ssas;
-    el.innerHTML = head('Modello tabulare SSAS', 'Sessioni, comandi e processing del modello che alimenta i report (stessi dati della scheda SSAS del monitor SQL Server).') +
+    el.innerHTML = head('Modello tabulare SSAS', 'Chi sta usando il modello che alimenta i report e quali comandi sono in corso.') +
       (!s ? `<div class="info">Nessun server SSAS configurato: aggiungilo in Impostazioni del monitor SQL Server, sezione «SSAS (opzionale)».</div>` :
         `<div class="grid">${s.servers.map(v => `<div class="card wide"><h3>${esc(v.name)} ${v.ok ? '<span class="chip ok">ok</span>' : `<span class="chip crit">${esc(v.error || '')}</span>`}</h3>
         <div class="sec">Comandi in corso</div><table><thead><tr><th>Sessione</th><th class="num">Durata</th><th class="num">CPU</th><th>Comando</th></tr></thead><tbody>${(v.commands || []).map(c => `<tr><td>${esc(c.SESSION_SPID)}</td><td class="num">${dur((c.COMMAND_ELAPSED_TIME_MS || 0) / 60000)}</td><td class="num">${dur((c.COMMAND_CPU_TIME_MS || 0) / 60000)}</td><td class="mono">${esc((c.COMMAND_TEXT || '').slice(0, 300))}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">nessuno</td></tr>'}</tbody></table>
@@ -670,45 +737,49 @@
 
   // ---------- Mapping ----------
   R.map = async function (el) {
-    el.innerHTML = head('Mapping tabelle → job', 'Quale job SQL Agent, procedura o vista aggiorna ogni tabella letta dai dataset, con la retry policy usata dalla pipeline.',
-      `<button class="pri" onclick="PBI.editMapping({})">＋ Nuovo mapping</button>`) +
+    el.innerHTML = head('Tabelle e job', 'Quale job carica ogni tabella letta dai dataset, e cosa fare quando fallisce. QOA lo usa per capire se i dati sono pronti.',
+      `<button class="pri" onclick="PBI.editMapping({})">Aggiungi un collegamento</button>`) +
       `<div class="filters"><input type="search" id="mpQ" placeholder="Tabella, job, procedura o database…" style="min-width:300px"><span class="mut" id="mpN"></span></div><div class="card" style="padding:0"><div class="scroll" style="max-height:calc(100vh - 230px)" id="mpB">${skel(8)}</div></div>`;
     let h;
     const load = async () => {
       const rows = await api('/api/pbi/mappings?limit=3000&q=' + enc($('mpQ').value));
-      $('mpN').textContent = rows.length + ' mapping' + (rows.length >= 3000 ? ' (primi 3000: filtra)' : '');
-      $('mpB').innerHTML = `<table><thead><tr><th>Database</th><th>Tabella / vista</th><th>Tipo</th><th>Job o procedura</th><th>Retry</th><th>Note</th><th></th></tr></thead><tbody>` +
-        rows.map((m, i) => `<tr class="clk" data-i="${i}"><td class="mut">${esc(m.database_name)}</td><td>${esc(m.schema_name)}.<b>${esc(m.table_name)}</b>${m.is_active ? '' : ' <span class="pill">disattivo</span>'}</td><td><span class="pill">${esc(m.job_type)}</span></td>
-          <td>${esc(m.job_name || (m.proc_name ? m.proc_schema + '.' + m.proc_name : '—'))}</td><td class="mut">${m.max_retries != null ? (m.auto_retry ? `${m.max_retries}× ogni ${m.retry_delay_seconds}s ×${m.backoff_factor}` : 'manuale') : 'predefinita'}</td><td class="mut">${esc(m.notes || '')}</td>
+      $('mpN').textContent = rows.length + (rows.length === 1 ? ' collegamento' : ' collegamenti') + (rows.length >= 3000 ? ' (i primi 3000: usa la ricerca)' : '');
+      $('mpB').innerHTML = `<table><thead><tr><th>Database</th><th>Tabella / vista</th><th>Caricata da</th><th>Job o procedura</th><th class="hmob">Se fallisce</th><th class="hmob">Note</th><th></th></tr></thead><tbody>` +
+        rows.map((m, i) => `<tr class="clk" data-i="${i}"><td class="mut">${esc(m.database_name)}</td><td>${esc(m.schema_name)}.<b>${esc(m.table_name)}</b>${m.is_active ? '' : ' <span class="pill">disattivo</span>'}</td><td>${esc(JT[m.job_type] || m.job_type)}</td>
+          <td>${esc(m.job_name || (m.proc_name ? m.proc_schema + '.' + m.proc_name : '—'))}</td><td class="mut hmob">${m.max_retries != null ? (m.auto_retry ? `${m.max_retries} ${m.max_retries === 1 ? 'tentativo' : 'tentativi'}, il primo dopo ${m.retry_delay_seconds} s` : 'rilancio a mano') : 'regola predefinita'}</td><td class="mut hmob">${esc(m.notes || '')}</td>
           <td class="num"><button class="ghost danger" data-del="${m.mapping_id}">Elimina</button></td></tr>`).join('') + '</tbody></table>';
       $('mpB').querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; editMapping(rows[+tr.dataset.i], load); });
       $('mpB').querySelectorAll('button[data-del]').forEach(b => b.onclick = async () => { const x = rows.find(r => String(r.mapping_id) === b.dataset.del) || {};
-        if (!await ask({title: 'Eliminare il mapping?', html: `Il mapping <b>${esc(x.schema_name)}.${esc(x.table_name)}</b> → ${esc(x.job_name || x.proc_name || 'vista')} viene eliminato con la sua retry policy. La pipeline non controllerà più questa tabella.`, ok: 'Elimina', danger: true})) return; await api('/api/pbi/mappings/' + b.dataset.del, {method: 'DELETE'}); load(); });
+        if (!await ask({title: 'Eliminare il collegamento?', html: `Il collegamento tra <b>${esc(x.schema_name)}.${esc(x.table_name)}</b> e ${esc(x.job_name || x.proc_name || 'la vista')} viene eliminato. La pipeline non controllerà più questa tabella.`, ok: 'Elimina', danger: true})) return; await api('/api/pbi/mappings/' + b.dataset.del, {method: 'DELETE'}); load(); });
     };
     $('mpQ').oninput = () => { clearTimeout(h); h = setTimeout(load, 250); };
     load().catch(e => { $('mpB').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
   };
+  const JT = {AGENT_JOB: 'Job SQL Agent', STORED_PROC: 'Procedura', VIEW: 'Vista'};
   async function editMapping(m, after) {
     if (m.mapping_id && !m.job_type) { const r = await api('/api/pbi/mappings?limit=50&q=' + enc(m.table_name)); m = r.find(x => x.mapping_id === m.mapping_id) || m; }
-    $('dlgT').textContent = m.mapping_id ? `Mapping ${m.schema_name}.${m.table_name}` : 'Nuovo mapping';
+    $('dlgT').textContent = m.mapping_id ? `${m.schema_name}.${m.table_name}` : 'Nuovo collegamento';
     const v = (k, d) => esc(m[k] ?? d ?? '');
     $('dlgB').innerHTML = `<div class="form">
       <label>Database</label><input id="fDb" value="${v('database_name')}"><label>Schema</label><input id="fSc" value="${v('schema_name', 'dbo')}"><label>Tabella o vista</label><input id="fTb" value="${v('table_name')}">
-      <label>Tipo</label><select id="fTy">${['AGENT_JOB', 'STORED_PROC', 'VIEW'].map(t => `<option ${m.job_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <label>Job SQL Agent</label><input id="fJb" value="${v('job_name')}"><label>Schema procedura</label><input id="fPs" value="${v('proc_schema', 'dbo')}"><label>Procedura</label><input id="fPn" value="${v('proc_name')}">
+      <label>Caricata da</label><select id="fTy">${Object.entries(JT).map(([t, l]) => `<option value="${t}" ${m.job_type === t ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label data-ty="AGENT_JOB">Nome del job</label><input data-ty="AGENT_JOB" id="fJb" value="${v('job_name')}"><label data-ty="STORED_PROC AGENT_JOB">Schema della procedura</label><input data-ty="STORED_PROC AGENT_JOB" id="fPs" value="${v('proc_schema', 'dbo')}"><label data-ty="STORED_PROC AGENT_JOB">Procedura</label><input data-ty="STORED_PROC AGENT_JOB" id="fPn" value="${v('proc_name')}">
       <label>Attivo</label><input type="checkbox" id="fAc" ${m.is_active === 0 ? '' : 'checked'} style="justify-self:start">
-      <label>Retry automatico</label><input type="checkbox" id="fAr" ${m.auto_retry === 0 ? '' : 'checked'} style="justify-self:start">
-      <label>Tentativi massimi</label><input id="fMr" type="number" min="1" max="20" value="${v('max_retries', 3)}"><label>Attesa base (s)</label><input id="fRd" type="number" min="0" value="${v('retry_delay_seconds', 60)}">
-      <label>Fattore di backoff</label><input id="fBf" type="number" step="0.1" min="1" value="${v('backoff_factor', 2)}"><label>Avvisa dal tentativo</label><input id="fAa" type="number" min="1" value="${v('alert_after_attempt', 1)}">
+      <label>Se fallisce, rilancialo da solo</label><input type="checkbox" id="fAr" ${m.auto_retry === 0 ? '' : 'checked'} style="justify-self:start">
+      <label data-rt>Tentativi massimi</label><input data-rt id="fMr" type="number" min="1" max="20" value="${v('max_retries', 3)}"><label data-rt>Attesa prima del rilancio (s)</label><input data-rt id="fRd" type="number" min="0" value="${v('retry_delay_seconds', 60)}">
+      <label data-rt>Moltiplica l'attesa a ogni tentativo per</label><input data-rt id="fBf" type="number" step="0.1" min="1" value="${v('backoff_factor', 2)}"><label data-rt>Avvisa dal tentativo</label><input data-rt id="fAa" type="number" min="1" value="${v('alert_after_attempt', 1)}">
       <label>Note</label><input id="fNo" value="${v('notes')}"></div>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><span class="err" id="fErr"></span><button class="pri" id="fSave">Salva</button></div>`;
-    $('dlg').showModal();
+    const ty = () => $('dlgB').querySelectorAll('[data-ty]').forEach(e => { e.hidden = !e.dataset.ty.includes($('fTy').value); });
+    const rt = () => $('dlgB').querySelectorAll('[data-rt]').forEach(e => { e.hidden = !$('fAr').checked; });
+    $('fTy').onchange = ty; ty(); $('fAr').onchange = rt; rt();
+    $('dlg').showModal(); $('dlgB').focus();
     $('fSave').onclick = async () => {
       try {
         await post('/api/pbi/mappings', {database_name: $('fDb').value.trim(), schema_name: $('fSc').value.trim(), table_name: $('fTb').value.trim(), job_type: $('fTy').value,
           job_name: $('fJb').value.trim(), proc_schema: $('fPs').value.trim(), proc_name: $('fPn').value.trim(), is_active: $('fAc').checked ? 1 : 0, notes: $('fNo').value,
           auto_retry: $('fAr').checked ? 1 : 0, max_retries: +$('fMr').value, retry_delay_seconds: +$('fRd').value, backoff_factor: +$('fBf').value, alert_after_attempt: +$('fAa').value});
-        $('dlg').close(); toast('Mapping salvato'); after && after();
+        $('dlg').close(); toast('Collegamento salvato'); if (after) after(); else if (CUR === 'map') R.map($('view'));
       } catch (e) { $('fErr').textContent = e.message; }
     };
   }
@@ -716,10 +787,10 @@
   // ---------- Discovery ----------
   let DISC = null;
   R.disc = async function (el) {
-    el.innerHTML = head('Discovery SQL', 'Trova da solo quali procedure scrivono quali tabelle, quali job SQL Agent le eseguono e quali viste ne dipendono. I database sono analizzati in parallelo.') +
+    el.innerHTML = head('Ricerca automatica', 'QOA legge procedure, viste e job dei database scelti (Discovery) e propone i collegamenti tra tabelle e job. Decidi tu quali importare.') +
       `<div class="grid"><div class="card"><h3>Database <span class="row"><button class="ghost" id="dcAll">Tutti</button><button class="ghost" id="dcNone">Nessuno</button></span></h3><input type="search" id="dcF" placeholder="Filtra database…" style="width:100%;margin-bottom:8px"><div class="scroll s" id="dcDbs">${skel(5)}</div>
-        <div class="row" style="margin-top:10px"><button class="pbi" id="dcGo">⌕ Scopri</button><span class="mut" id="dcSt"></span></div></div>
-        <div class="card"><h3>Come funziona</h3><div class="mut">1. sys.sql_expression_dependencies: procedure → tabelle lette e scritte<br>2. testo delle procedure: <span class="mono">SELECT/INSERT … INTO</span> (anche cross-database)<br>3. viste → tabelle base (anche vista su vista)<br>4. passi T-SQL dei job: <span class="mono">EXEC procedura</span><br><br>Il risultato è tabella/vista → procedura → job, da importare nei mapping.</div></div>
+        <div class="row" style="margin-top:10px"><button class="pri" id="dcGo">Cerca i collegamenti</button><span class="mut" id="dcSt"></span></div></div>
+        <div class="card"><h3>Come funziona</h3><ol class="mut" style="margin:0;padding-left:18px;line-height:1.7"><li>Scegli i database da cui leggono i tuoi dataset.</li><li>QOA legge procedure, viste e job per capire quale job scrive ogni tabella. Su SQL Server non modifica niente.</li><li>Controlla l'elenco e importa i collegamenti giusti.</li></ol></div>
         <div class="card wide" id="dcRes" hidden></div></div>`;
     let dbs = [];
     try { dbs = await api('/api/pbi/databases'); } catch (e) { $('dcDbs').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
@@ -740,7 +811,7 @@
   function discRes() {
     const el = $('dcRes'); el.hidden = false;
     const nuovi = DISC.rows.filter(r => !r.exists).length;
-    el.innerHTML = `<h3>Risultato: ${DISC.rows.length} mapping (${nuovi} nuovi) <span class="row"><input type="search" id="drQ" placeholder="Filtra…"><button class="ghost" id="drSel">Seleziona i nuovi</button><button class="pri" id="drImp">Importa selezionati</button></span></h3>
+    el.innerHTML = `<h3>Trovati ${DISC.rows.length} collegamenti, ${nuovi} nuovi <span class="row"><input type="search" id="drQ" placeholder="Filtra…"><button class="ghost" id="drSel">Seleziona i nuovi</button><button class="pri" id="drImp">Importa selezionati</button></span></h3>
       ${DISC.error ? `<div class="info" style="color:var(--warn)">${esc(DISC.error)}</div>` : ''}<div class="mut" style="margin-bottom:6px">${DISC.procs} dipendenze procedura→tabella · ${DISC.views} vista→tabella · ${DISC.jobs} job→procedura</div>
       <div class="scroll"><table><thead><tr><th></th><th>Database</th><th>Tabella / vista</th><th>Procedura</th><th>Job</th><th></th></tr></thead><tbody id="drB"></tbody></table></div>`;
     const draw = () => { const q = $('drQ').value.toLowerCase();
@@ -751,16 +822,16 @@
     $('drImp').onclick = async () => { const rows = DISC.rows.filter(r => r._sel); if (!rows.length) return toast('Nessuna riga selezionata', true);
       let ov = false;
       if (rows.some(r => r.exists)) {
-        const c = await ask({title: 'Alcuni mapping esistono già', html: `${rows.filter(r => r.exists).length} delle ${rows.length} righe selezionate hanno già un mapping.`,
-          choices: [{v: 'skip', label: 'Importa solo i nuovi', desc: 'i mapping esistenti restano come sono (consigliato se li hai corretti a mano)'}, {v: 'over', label: 'Sovrascrivi anche gli esistenti', desc: 'job e procedura presi dalla Discovery'}], ok: 'Importa'});
+        const c = await ask({title: 'Alcuni collegamenti esistono già', html: `${rows.filter(r => r.exists).length} delle ${rows.length} righe selezionate sono già collegate.`,
+          choices: [{v: 'skip', label: 'Importa solo i nuovi', desc: 'quelli esistenti restano come sono (consigliato se li hai corretti a mano)'}, {v: 'over', label: 'Sovrascrivi anche gli esistenti', desc: 'job e procedura presi dalla Discovery'}], ok: 'Importa'});
         if (c == null) return; ov = c === 'over';
       }
-      const r = await post('/api/pbi/discovery/import', {rows, overwrite: ov}); toast(`${r.imported} mapping importati`); rows.forEach(x => { x.exists = true; x._sel = false; }); draw(); };
+      const r = await post('/api/pbi/discovery/import', {rows, overwrite: ov}); toast(`${r.imported} collegamenti importati`); rows.forEach(x => { x.exists = true; x._sel = false; }); draw(); };
   }
 
   // ---------- Log ----------
   R.log = function (el) {
-    el.innerHTML = head('Log Power BI', 'Controlli, refresh, avvii di job, retry e pipeline: chi, cosa e con che esito.', `<a class="pill" href="/api/pbi/logs.csv" id="lgCsv" style="text-decoration:none">⤓ Esporta CSV</a>`) +
+    el.innerHTML = head('Registro', 'Tutto quello che QOA ha controllato o avviato, e con che esito.', `<a class="btn ghost" href="/api/pbi/logs.csv" id="lgCsv">Esporta in Excel</a>`) +
       `<div class="filters"><input type="search" id="lgQ" placeholder="Parola chiave, job, dataset…" style="min-width:260px"><select id="lgS"><option value="">Tutti gli esiti</option><option value="ERROR">Errori</option><option value="WARN">Attenzione</option><option value="SUCCESS">Riusciti</option><option value="INFO">Info</option></select><span class="mut" id="lgN"></span></div>
       <div class="card" style="padding:0" id="lgB">${skel(8)}</div>`;
     let h;
@@ -775,62 +846,76 @@
 
   // ---------- Impostazioni ----------
   R.set = async function (el) {
-    el.innerHTML = head('Impostazioni Power BI', 'Accesso a Power BI, frequenza dei controlli, orchestrazione, Report Server e import dal vecchio PBI Manager.') + `<div id="stB">${skel(10)}</div>`;
+    el.innerHTML = head('Impostazioni Power BI', 'Collegamento, avvisi e Report Server.') + `<div id="stB">${skel(10)}</div>`;
     let s, st;
     try { [s, st] = await Promise.all([api('/api/settings'), api('/api/pbi/status')]); } catch (e) { $('stB').innerHTML = `<div class="err">${esc(e.message)} (le impostazioni richiedono il ruolo amministratore)</div>`; return; }
     const g = s.groups.find(x => x.id === 'pbi'), vals = s.values, a = st.auth || {};
-    const field = f => { const v = vals[f.key], id = 'k_' + f.key;
-      let inp = f.type === 'bool' ? `<input type="checkbox" id="${id}" ${v ? 'checked' : ''} style="justify-self:start">` :
-        f.type === 'choice' ? `<select id="${id}">${f.choices.map(c => `<option ${c === v ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` :
-        f.type === 'secret' ? `<input type="password" id="${id}" placeholder="${v && v.set ? '•••••• (impostato: lascia vuoto per non cambiarlo)' : 'non impostato'}" autocomplete="new-password">` :
-        f.type === 'list' ? `<input id="${id}" value="${esc((v || []).join(', '))}">` : `<input id="${id}" ${f.type === 'int' ? 'type="number"' : ''} value="${esc(v ?? '')}">`;
-      return `<label for="${id}" title="${esc(f.help || '')}">${esc(f.label)}</label><div>${inp}${f.help ? `<div class="mut" style="font-size:11px;margin-top:2px">${esc(f.help)}</div>` : ''}</div>`; };
-    $('stB').innerHTML = `<div class="grid">
-      <div class="card"><h3>Accesso a Power BI</h3><div class="row" style="margin-bottom:10px">${a.ok ? `<span class="chip ok">collegato</span> <b>${esc(a.account || '')}</b>` : `<span class="chip warn">non collegato</span> <span class="mut">${esc(a.why || '')}</span>`}</div>
-        <div class="row">${(vals.pbi_auth_mode || 'delegated') === 'delegated' ? `<button class="pbi" id="stLogin">Accedi con Microsoft</button>${a.ok ? '<button class="ghost" id="stOut">Esci</button>' : ''}` : ''}<button class="ghost" id="stTest">Prova connessione</button></div>
-        <div id="stCode" style="margin-top:12px"></div>
-        <div class="info" style="margin-top:12px">Modalità <b>delegated</b>: il monitor usa il tuo account Microsoft. Serve un'app Entra ID «public client» (App registrations → Authentication → Allow public client flows; API permissions → Power BI Service → Delegated). Il token resta in <span class="mono">data\\pbi_msal_cache.json</span> sul server.<br>
-        Modalità <b>service_principal</b>: app con secret, abilitata nel portale di amministrazione di Power BI.</div></div>
-      <div class="card"><h3>Importa dal PBI Manager</h3><div class="mut" style="margin-bottom:8px">Copia dataset, dataset monitorati, tabelle collegate, mapping, retry policy, storico refresh e log da <span class="mono">orchestrator.db</span>. Dal file <span class="mono">.env</span> accanto legge solo <span class="mono">MONITORED_DATASETS</span>, nessuna password.</div>
-        <div class="row"><input id="lgPath" placeholder="C:\\…\\PBI_Manager\\orchestrator.db" style="flex:1;min-width:240px"><button class="pri" id="lgImp">Importa</button></div><div id="lgOut" class="mut" style="margin-top:8px"></div></div>
-      <div class="card wide"><h3>Parametri</h3><div class="form">${g.fields.map(field).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:14px"><span class="err" id="stErr"></span><button class="pri" id="stSave">Salva impostazioni</button></div></div></div>`;
-    let saveOnly = false;
-    $('stSave').onclick = async () => {
-      const body = {};
-      g.fields.forEach(f => { const e = $('k_' + f.key); if (!e) return;
-        if (f.type === 'bool') body[f.key] = e.checked; else if (f.type === 'secret') { if (e.value) body[f.key] = e.value; }
-        else if (f.type === 'int') body[f.key] = +e.value; else body[f.key] = e.value; });
-      try { const r = await api('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); toast(r.changed && r.changed.length ? 'Salvato: ' + r.changed.join(', ') : 'Nessuna modifica'); await loadOverview(true); if (!saveOnly) R.set(el); }
-      catch (e) { $('stErr').textContent = e.message; throw e; }
+    const field = f => { const v = vals[f.key], id = 'k_' + f.key, opt = f.options || (f.choices || []).map(c => [c, c]);
+      const inp = f.type === 'bool' ? `<input type="checkbox" class="sw" role="switch" id="${id}" ${v ? 'checked' : ''}>` :
+        f.type === 'choice' ? `<select id="${id}">${opt.map(([c, l]) => `<option value="${esc(c)}" ${c === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` :
+        f.type === 'secret' ? `<input type="password" id="${id}" placeholder="${v && v.set ? 'impostato: lascia vuoto per non cambiarlo' : 'non impostato'}" autocomplete="new-password">` :
+        f.type === 'list' ? `<input id="${id}" value="${esc((v || []).join(', '))}">` : `<input id="${id}" ${f.type === 'int' ? `type="number" min="${f.min ?? ''}" max="${f.max ?? ''}"` : ''} value="${esc(v ?? '')}">`;
+      return `<div class="sf" data-k="${f.key}"><label for="${id}">${esc(f.label)}${f.help ? `<small>${esc(f.help)}</small>` : ''}</label>${inp}</div>`; };
+    const by = {}; g.fields.forEach(f => { const k = f.adv ? 'adv' : f.sec || 'gen'; (by[k] = by[k] || []).push(f); });
+    const card = (t, k, before, after) => by[k] ? `<section class="card"><h3>${t}</h3>${before || ''}${by[k].map(field).join('')}${after || ''}</section>` : '';
+    $('stB').innerHTML = `<div class="stack" style="max-width:820px">
+      ${card('Collegamento a Power BI', 'Accesso a Power BI', `<div class="conn ${a.ok ? 'ok' : 'warn'}"><div><b>${a.ok ? 'Collegato' : 'Non collegato'}</b><div class="mut">${esc(a.ok ? (a.account || '') : (a.why || ''))}</div></div>
+          <div class="row"><button class="${a.ok ? '' : 'pri'}" id="stLogin">${a.ok ? 'Cambia account' : 'Accedi con Microsoft'}</button>${a.ok ? '<button class="ghost" id="stOut">Esci</button>' : ''}<button class="ghost" id="stTest">Prova la connessione</button></div></div><div id="stCode"></div>`,
+        `<details class="help"><summary>Dove trovo questi dati?</summary><p>Con <b>Il mio account Microsoft</b> serve un'app Entra ID di tipo «public client»: in App registrations apri Authentication e attiva «Allow public client flows»; in API permissions aggiungi Power BI Service, permessi Delegated. Client ID e Tenant ID sono nella pagina Overview dell'app.</p><p>Con <b>App Entra ID con secret</b> l'app deve essere abilitata nel portale di amministrazione di Power BI. Il token di accesso resta su questo PC, nella cartella data.</p></details>`)}
+      ${card('Avvisi e rilancio automatico', 'Avvisi e orchestrazione')}
+      ${card('Report Server', 'Report Server')}
+      <details class="card adv"><summary>Opzioni avanzate</summary>${[...(by.gen || []), ...(by.adv || [])].map(field).join('')}</details>
+      <details class="card adv"><summary>Importa dal PBI Manager</summary><p class="mut">Copia dataset, collegamenti con i job, regole dei tentativi, storico e registro da <span class="mono">orchestrator.db</span>. Nessuna password viene letta.</p>
+        <div class="row"><input id="lgPath" aria-label="Percorso di orchestrator.db" placeholder="C:\\…\\PBI_Manager\\orchestrator.db" style="flex:1;min-width:240px"><button id="lgImp">Importa</button></div><div id="lgOut" class="mut" style="margin-top:8px"></div></details>
+      <div class="savebar"><span id="stN" class="mut">Nessuna modifica</span><span class="err" id="stErr"></span><span class="sp"></span><button class="ghost" id="stUndo" disabled>Annulla modifiche</button><button class="pri" id="stSave" disabled>Salva</button></div>
+      <p class="mut">QOA ${esc(s.version || '')}. Le altre impostazioni sono nella sezione <a href="/sql">SQL Server</a>, menu Impostazioni.</p></div>`;
+    const read = f => { const e = $('k_' + f.key); return f.type === 'bool' ? e.checked : f.type === 'int' ? (e.value === '' ? null : +e.value) : e.value; };
+    const orig = f => f.type === 'secret' ? '' : f.type === 'list' ? (vals[f.key] || []).join(', ') : f.type === 'bool' ? !!vals[f.key] : f.type === 'int' ? vals[f.key] : String(vals[f.key] ?? '');
+    const changed = () => g.fields.filter(f => read(f) !== orig(f));
+    const upd = () => {
+      const cur = Object.fromEntries(g.fields.map(f => [f.key, read(f)]));
+      g.fields.forEach(f => { $('stB').querySelector(`.sf[data-k="${f.key}"]`).hidden = f.key !== 'pbi_enabled' && !Object.entries(f.when || {}).every(([k, w]) => k === 'pbi_enabled' || cur[k] === w); });
+      if ($('stLogin')) $('stLogin').hidden = cur.pbi_auth_mode === 'service_principal';
+      const n = changed().length; $('stN').textContent = n ? `${n} modific${n === 1 ? 'a' : 'he'} da salvare` : 'Nessuna modifica'; $('stSave').disabled = $('stUndo').disabled = !n; $('stErr').textContent = '';
     };
-    $('stTest').onclick = async () => { try { const r = await post('/api/pbi/auth/test'); $('stCode').innerHTML = r.ok ? `<div class="info" style="border-color:var(--ok)">✓ Connessione riuscita: ${r.workspaces} workspace visibili</div>` : `<div class="info" style="border-color:var(--crit);color:var(--crit)">✕ ${esc(r.error || 'errore')}</div>`; } catch (e) { toast(e.message, true); } };
+    $('stB').querySelectorAll('.sf input,.sf select').forEach(e => { e.oninput = e.onchange = upd; });
+    upd();
+    const save = async () => {
+      const ch = changed(); if (!ch.length) return;
+      const body = {}; ch.forEach(f => { body[f.key] = read(f); });
+      try { await api('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); } catch (e) { $('stErr').textContent = e.message; throw e; }
+    };
+    $('stUndo').onclick = () => R.set(el);
+    $('stSave').onclick = async () => { try { await save(); toast('Impostazioni salvate'); await loadOverview(true); R.set(el); } catch (e) { /* già mostrato */ } };
+    $('stTest').onclick = async () => { $('stCode').innerHTML = '<div class="info">Provo la connessione…</div>'; try { await save(); const r = await post('/api/pbi/auth/test'); $('stCode').innerHTML = r.ok ? `<div class="info" style="border-color:var(--ok)">Connessione riuscita: vedo ${r.workspaces} workspace.</div>` : `<div class="info" style="border-color:var(--crit);color:var(--crit)">${esc(r.error || 'errore')}</div>`; } catch (e) { $('stCode').innerHTML = ''; toast(e.message, true); } };
     if ($('stOut')) $('stOut').onclick = async () => { await post('/api/pbi/auth/logout'); toast('Uscito'); await loadOverview(true); R.set(el); };
-    if ($('stLogin')) $('stLogin').onclick = async () => {
-      try { saveOnly = true; try { await $('stSave').onclick(); } finally { saveOnly = false; }      // salva prima i parametri modificati (Client ID, tenant...): serve per il login
+    $('stLogin').onclick = async () => {
+      try { await save();      // salva prima i parametri modificati (Client ID, tenant...): serve per il login
         const r = await post('/api/pbi/auth/device');
-        $('stCode').innerHTML = `<div class="mut">Apri <a href="${esc(r.verification_uri)}" target="_blank" rel="noopener">${esc(r.verification_uri)}</a> e inserisci il codice:</div><div class="row" style="margin-top:6px"><span class="code">${esc(r.user_code)}</span><button class="ghost" id="cpy">Copia</button></div><div class="mut" id="lgWait" style="margin-top:6px">In attesa che tu completi l'accesso…</div>`;
+        $('stCode').innerHTML = `<div class="info"><div>1. Copia il codice. 2. Apri <a href="${esc(r.verification_uri)}" target="_blank" rel="noopener">${esc(r.verification_uri)}</a>, incollalo e accedi.</div><div class="row" style="margin-top:8px"><span class="code">${esc(r.user_code)}</span><button id="cpy">Copia</button></div><div id="lgWait" style="margin-top:6px">Aspetto che tu completi l'accesso…</div></div>`;
         $('cpy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(r.user_code).then(() => toast('Codice copiato'));
         for (let i = 0; i < 180; i++) { await new Promise(x => setTimeout(x, 3000)); const s2 = await api('/api/pbi/status');
-          if (s2.auth.ok) { toast('Accesso a Power BI riuscito: leggo lo stato dei refresh…'); post('/api/pbi/poll').catch(() => {}); await loadOverview(true); R.set(el); setTimeout(() => loadOverview(true).then(() => header()), 4000); return; }
-          if (s2.auth.flow_error) { $('lgWait').innerHTML = `<span style="color:var(--crit)">${esc(s2.auth.flow_error)}</span>`; return; } }
+          if (s2.auth.ok) { toast('Collegato: leggo lo stato dei refresh…'); post('/api/pbi/poll').catch(() => {}); await loadOverview(true); if (CUR === 'set') R.set($('view')); setTimeout(() => loadOverview(true), 4000); return; }
+          if (s2.auth.flow_error) { if ($('lgWait')) $('lgWait').innerHTML = `<span style="color:var(--crit)">${esc(s2.auth.flow_error)}</span>`; return; } }
       } catch (e) { toast(e.message, true); }
     };
     $('lgImp').onclick = async () => { try { const r = await post('/api/pbi/import-legacy', {path: $('lgPath').value});
-      $('lgOut').innerHTML = `✓ Importati: ${r.datasets} dataset (${r.monitored} monitorati), ${r.mappings} mapping, ${r.policies} retry policy, ${r.tables} tabelle collegate, ${r.refreshes} refresh, ${r.logs} righe di log.`; await loadOverview(true); }
+      $('lgOut').innerHTML = `Importati: ${r.datasets} dataset (${r.monitored} controllati), ${r.mappings} collegamenti, ${r.policies} regole dei tentativi, ${r.tables} tabelle, ${r.refreshes} refresh, ${r.logs} righe di registro.`; await loadOverview(true); }
       catch (e) { $('lgOut').innerHTML = `<span style="color:var(--crit)">${esc(e.message)}</span>`; } };
   };
 
-  // ---------- ricerca rapida (Ctrl+K) ----------
+  
+// ---------- ricerca rapida (Ctrl+K) ----------
   let PAL = [], PALI = 0, palH;
   function palOpen() {
     $('palQ').value = ''; palDraw(); $('pal').showModal(); setTimeout(() => $('palQ').focus(), 20);
   }
   function palItems(q, jobs) {
     const L = q.toLowerCase(), out = [];
-    VIEWS.forEach(([g, it]) => it.forEach(([id, l, ic]) => { if (!L || l.toLowerCase().includes(L)) out.push({ic, t: l, k: 'sezione', go: () => show(id)}); }));
+    GROUPS.forEach(([gid, gl, tabs]) => tabs.forEach(([id, l]) => { const t = tabs.length > 1 ? `${gl}: ${l}` : l; if (!L || t.toLowerCase().includes(L)) out.push({ic: ico(gid), t, k: 'pagina', go: () => show(id)}); }));
     if (OV) OV.datasets.filter(d => !L || (d.dataset_name + ' ' + d.workspace_name).toLowerCase().includes(L)).slice(0, L ? 30 : 8)
-      .forEach(d => out.push({ic: '▤', t: d.dataset_name, s: d.workspace_name, k: (ST[d.status] || ['', d.status])[1], go: () => openDs(d.dataset_id)}));
-    (jobs || []).forEach(j => out.push({ic: '⚙', t: j, s: 'job SQL Agent: quali dataset ne dipendono', k: 'job', go: () => impact(j)}));
+      .forEach(d => out.push({ic: ico('dataset'), t: d.dataset_name, s: d.workspace_name, k: (ST[d.status] || ['', d.status])[1], go: () => openDs(d.dataset_id)}));
+    (jobs || []).forEach(j => out.push({ic: ico('job'), t: j, s: 'job SQL Agent: quali dataset ne dipendono', k: 'job', go: () => impact(j)}));
     [['Aggiorna ora lo stato dei refresh', () => $('pollBtn').click()], ['Cambia tema', () => $('themeBtn').click()], ['Vai al monitor SQL Server', () => { location = '/sql'; }],
       ['Esporta i dataset in CSV', () => { location = '/api/pbi/datasets.csv'; }]].forEach(([t, go]) => { if (!L || t.toLowerCase().includes(L)) out.push({ic: '›', t, k: 'azione', go}); });
     return out.slice(0, 60);
@@ -867,13 +952,12 @@
     $('themeBtn').textContent = {dark: '🌙', light: '☀', auto: '◐'}[t] || '🌙';
     document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t; }
   $('themeBtn').onclick = () => { let t = 'dark'; try { t = localStorage.getItem('qoaTheme') || 'dark'; } catch (e) {} t = {dark: 'light', light: 'auto', auto: 'dark'}[t]; try { localStorage.setItem('qoaTheme', t); } catch (e) {} theme(); };
-  $('pollBtn').onclick = async () => { $('pollBtn').disabled = true; try { const {task: t} = await post('/api/pbi/poll'); await task(t); await loadOverview(true); R[CUR]($('main'), true); toast('Stato aggiornato'); } catch (e) { toast(e.message, true); } finally { $('pollBtn').disabled = false; } };
+  $('pollBtn').onclick = async () => { $('pollBtn').disabled = true; try { const {task: t} = await post('/api/pbi/poll'); await task(t); await loadOverview(true); R[CUR]($('view'), true); toast('Stato aggiornato'); } catch (e) { toast(e.message, true); } finally { $('pollBtn').disabled = false; } };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-  window.PBI = {show, close: closeDrawer, browse, pick, editMapping, openDs, dsFilter: s => { DSF.st = s; show('ds'); }};
+  window.PBI = {show, close: closeDrawer, browse, pick, editMapping, openDs, dsFilter: s => { DSF.st = s; DSF.q = ''; DSF.ws = ''; show('ds'); }};
   theme(); buildSide();
-  api('/api/status').then(s => { $('verPill').textContent = 'v' + s.version + (s.demo ? ' · demo' : ''); }).catch(() => {});
   const start = (location.hash || '#home').slice(1);
   show(R[start] ? start : 'home');
-  loadOverview(true).then(() => R[CUR]($('main')));
+  loadOverview(true).then(() => R[CUR]($('view'), true));
   timer = setInterval(tick, 20000);
 })();

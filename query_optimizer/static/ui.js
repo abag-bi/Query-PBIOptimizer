@@ -13,7 +13,7 @@
     document.body.appendChild(b); b.showModal();
     return b;
   }
-  const btns = (ok, cancel) => `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">${cancel ? `<button data-v="0">${e(cancel)}</button>` : ''}<button data-v="1" style="background:var(--acc,#4f9cf9);color:#fff">${e(ok)}</button></div>`;
+  const btns = (ok, cancel) => `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">${cancel ? `<button data-v="0">${e(cancel)}</button>` : ''}<button data-v="1" class="primary" style="background:var(--acc,#4f9cf9);color:#fff">${e(ok)}</button></div>`;
   window.qoaConfirm = (text, ok = 'Conferma') => new Promise(res => {
     const b = box(`<p style="margin:0">${e(text)}</p>` + btns(ok, 'Annulla'), (ev, b) => { const v = ev.target.dataset && ev.target.dataset.v; if (v != null || ev.target === b) { b.remove(); res(v === '1'); } });
     b.querySelector('[data-v="1"]').focus();
