@@ -17,9 +17,9 @@ def test_self_cmd_and_root():
 
 def test_entrypoint_version_and_help():
     from query_optimizer import __version__
-    r = subprocess.run([sys.executable, "-I", str(ROOT / "qoa_exe.py"), "version"], capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(ROOT / "qoa_exe.py"), "version"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
     assert r.stdout.strip() == __version__
-    r = subprocess.run([sys.executable, "-I", str(ROOT / "qoa_exe.py"), "help"], capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(ROOT / "qoa_exe.py"), "help"], capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
     assert "QOA.exe password" in r.stdout and "mcp" in r.stdout
 
 

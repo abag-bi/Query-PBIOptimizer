@@ -178,6 +178,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
   <span style="flex:1"></span>
   <button id="palBtn2" class="hbtn hsearch" onclick="v7.palette()" title="Cerca sezioni, job, viste salvate e azioni (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="hlbl">Cerca pagine, job, viste…</span><kbd>Ctrl K</kbd></button>
   <button id="clpBtn" class="hbtn hclaude" onclick="v7.claude()" title="Pannello Claude"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg><span class="hlbl">Claude</span></button>
+  <button id="guideBtn" class="ibtn" onclick="guideOpen()" title="Come faccio a…" aria-label="Guida: come faccio a…"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.4M12 16.8h.01"/></svg></button>
   <button id="bell" class="ibtn" onclick="toggleNotif()" title="Notifiche" aria-label="Notifiche" style="position:relative"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span id="badge" style="display:none;position:absolute;top:-6px;right:-6px;background:var(--crit);color:#fff;border-radius:99px;font-size:10px;padding:1px 6px"></span></button>
   <span class="mut" id="upd"></span>
   <div class="umenu"><button id="umBtn" class="hbtn" onclick="toggleUm(event)" aria-haspopup="true" aria-expanded="false" title="Impostazioni, report, tema, stato del sistema"><span id="umAv" class="av">QOA</span><span aria-hidden="true">▾</span></button>
@@ -185,6 +186,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
       <div class="umhead" id="umWho">Menu</div>
       <div class="umstat"><span id="srv" class="pill">…</span><span id="ver" class="pill" title="Versione in esecuzione"></span><span id="cl" class="pill">Claude…</span><span id="conn" class="pill">…</span><span id="peers"></span></div>
       <button role="menuitem" onclick="closeUm();openSettings()">⚙ Impostazioni</button>
+      <button role="menuitem" onclick="closeUm();guideOpen()">❔ Come faccio a…</button>
       <button role="menuitem" onclick="location='/api/export/report?hours=24'" title="Report in Markdown delle ultime 24 ore">📄 Report 24 h</button>
       <div class="umrow"><span>Tema <span class="mut" style="font-size:11px">(tasto T)</span></span><button id="themeBtn" onclick="cycleTheme()" title="Scuro / chiaro / automatico">🌙</button></div>
       <button id="pushBtn" role="menuitem" onclick="enablePush()" style="display:none">🔔 Attiva notifiche</button>
@@ -205,10 +207,12 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
     <div class="card hm-state"><span id="hmLight" class="light"></span><div><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em">Stato del server</div><div id="hmWord" class="w">…</div><div id="hmHead" class="mut"></div></div></div>
     <div id="hmKpis"></div>
   </section>
+  <div id="hmToday"></div>
   <section class="grid2">
     <div class="card"><h2>Cosa richiede attenzione <span class="mut" style="text-transform:none">voci uguali raggruppate · <span id="hmUpd"></span></span></h2><div id="hmItems" class="scroll" style="max-height:420px"></div></div>
     <div class="card"><h2>Prossime ore <span class="mut" style="text-transform:none">job in corso e in arrivo</span></h2><div id="hmInc" class="scroll" style="max-height:420px"></div></div>
   </section>
+  <div id="hmWeek"></div>
   <section class="card"><h2>CPU SQL, ultime 8 ore <button onclick="showTab('rt')">Apri il tempo reale</button></h2><div class="chart"><canvas id="hmChart"></canvas></div></section>
 </main>
 <main id="mainRT">
@@ -815,8 +819,9 @@ function actionsHtml(acts){
     return `<div class="act">📝 <b>${esc(a.label)}</b>${why}</div>`}).join('');
 }
 async function setAuto(on){const st=await (await fetch('/api/auto_analyze?enabled='+on,{method:'POST'})).json();renderClaude(st)}
+const kindL=k=>(window.GUIDE&&GUIDE.kinds[k])||k;
 function silenceDlg(kind,match){
-  $('dlgBody').innerHTML=`<h3>🔕 Silenzia avvisi</h3><p>Tipo: <b>${esc(kind)}</b>${match?` · solo se contiene <b>${esc(match)}</b>`:' · <b>tutti</b> gli avvisi di questo tipo'}</p>
+  $('dlgBody').innerHTML=`<h3>🔕 Silenzia avvisi</h3><p>Tipo: <b>${esc(kindL(kind))}</b>${match?` · solo se contiene <b>${esc(match)}</b>`:' · <b>tutti</b> gli avvisi di questo tipo'}</p>
    <p>Per <select id="silH"><option value="1">1 ora</option><option value="8">8 ore</option><option value="24" selected>24 ore</option><option value="168">7 giorni</option></select>
    <span class="mut">Gli eventi restano registrati ma senza notifiche (push, webhook) e senza contare come non letti.</span></p>
    <p><button style="background:var(--acc);color:#fff" onclick="silenceGo('${kind}','${match.replace(/'/g,'')}')">Silenzia</button></p>`;
@@ -828,7 +833,7 @@ async function silenceGo(kind,match){
 }
 async function loadSilences(){
   try{const l=await get('/api/silences');
-    $('slist').innerHTML=l.length?l.map(x=>`<div>${esc(x.kind)}${x.match?' · '+esc(x.match):''} <span class="mut">fino a ${fmtDT(x.until)}</span> <button onclick="unsilence(${x.id})">✕</button></div>`).join(''):'<div>Nessuno</div>'}catch(e){}
+    $('slist').innerHTML=l.length?l.map(x=>`<div>${esc(kindL(x.kind))}${x.match?' · '+esc(x.match):''} <span class="mut">fino a ${fmtDT(x.until)}</span> <button onclick="unsilence(${x.id})">✕</button></div>`).join(''):'<div>Nessuno</div>'}catch(e){}
 }
 async function unsilence(id){await fetch('/api/silences/'+id,{method:'DELETE'});loadSilences()}
 async function askClaude(kind,id){
@@ -876,7 +881,7 @@ async function enablePush(){
 async function testPush(){
   const r=await (await fetch('/api/push/test',{method:'POST'})).json();
   if(!r.sent&&Notification.permission==='granted')new Notification('✅ Test notifica',{body:'Notifica locale (nessuna iscrizione push attiva).'});
-  else if(!r.sent)qoaAlert('Abilita prima le notifiche con il pulsante in alto.');
+  else if(!r.sent)qoaAlert('Abilita prima le notifiche: menu in alto a destra, «Attiva notifiche».');
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='open-notification'){const m=/notif=(\d+)/.exec(e.data.url||'');if(m)openNotif(+m[1])}});
 {const m=/notif=(\d+)/.exec(location.hash);if(m)setTimeout(()=>openNotif(+m[1]),600)}
@@ -987,5 +992,6 @@ reloadAll();setInterval(refresh,4000);setInterval(loadAnom,15000);setInterval(()
 <script src="/static/v7.js"></script>
 <script src="/static/v7views.js"></script>
 <script src="/static/v92.js"></script>
+<script src="/static/v95.js"></script>
 </body>
 </html>

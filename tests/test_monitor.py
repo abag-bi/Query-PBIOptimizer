@@ -183,7 +183,7 @@ def test_recurrence_and_saved_analysis(cfg, tmp_path, monkeypatch):
         time.time = real
     evs = db.query("SELECT id, signature FROM blocking_events ORDER BY id")
     assert len(evs) >= 2 and evs[0]["signature"] == evs[1]["signature"]
-    assert any("already seen" in a["message"] for a in db.query("SELECT message FROM anomalies WHERE kind='blocking'"))
+    assert any("già visto" in a["message"] for a in db.query("SELECT message FROM anomalies WHERE kind='blocking'"))
 
     import importlib
     import query_optimizer.mcp_server as m

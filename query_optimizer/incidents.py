@@ -203,6 +203,8 @@ def resolve(db: Storage, iid: int, outcome: str, cause: str, action: str, who: s
         raise KeyError(iid)
     db.execute("UPDATE incidents SET outcome=?, cause_note=?, action_note=?, resolved_by=?, resolved_ts=?, status='closed' WHERE id=?",
                (outcome, (cause or "").strip()[:600], (action or "").strip()[:600], who, time.time(), iid))
+    from . import noise
+    noise.record(db, iid)       # v9.5: per proporre meno rumore dopo più falsi allarmi uguali
     db.audit(who, "incident_resolved", None, {"incident": iid, "outcome": outcome})
     return get(db, iid)
 

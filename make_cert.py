@@ -76,7 +76,7 @@ def make(out: Path, extra: list[str]) -> dict:
         new_ca = False
     else:
         cakey = ec.generate_private_key(ec.SECP256R1())
-        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"QOA local CA ({socket.gethostname()})"),
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"QOA local CA ({socket.gethostname()})"[:64]),
                           x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Query Optimizer & Analyzer")])
         ca = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(cakey.public_key())
               .serial_number(x509.random_serial_number()).not_valid_before(now - dt.timedelta(days=1))
@@ -100,9 +100,10 @@ def make(out: Path, extra: list[str]) -> dict:
     names, ips = sorted(set(names)), sorted(set(ips))
     san = [x509.DNSName(n) for n in names] + [x509.IPAddress(ipaddress.ip_address(i)) for i in ips]
     key = ec.generate_private_key(ec.SECP256R1())
+    # v9.5: il CN ammette al massimo 64 caratteri (nomi di PC in dominio lunghi); quelli completi stanno in subjectAltName
     cn = next((n for n in names if "." in n), names[0] if names else "qoa")
     crt = (x509.CertificateBuilder()
-           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])).issuer_name(ca.subject)
+           .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn[:64])])).issuer_name(ca.subject)
            .public_key(key.public_key()).serial_number(x509.random_serial_number())
            .not_valid_before(now - dt.timedelta(days=1)).not_valid_after(now + dt.timedelta(days=825))
            .add_extension(x509.SubjectAlternativeName(san), critical=False)

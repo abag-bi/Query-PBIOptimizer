@@ -213,6 +213,15 @@ FROM sys.dm_exec_query_stats qs CROSS APPLY sys.dm_exec_sql_text(qs.sql_handle) 
 ORDER BY qs.total_worker_time DESC;
 """
 
+PROCSTATS_SQL = """
+SET NOCOUNT ON;
+SELECT TOP 300 DB_NAME(database_id) AS db, OBJECT_NAME(object_id, database_id) AS obj, SUM(execution_count) AS execs,
+       SUM(total_elapsed_time) AS elapsed, SUM(total_worker_time) AS worker, SUM(total_logical_reads) AS reads
+FROM sys.dm_exec_procedure_stats
+WHERE database_id > 4 AND database_id < 32767 AND OBJECT_NAME(object_id, database_id) IS NOT NULL
+GROUP BY database_id, object_id ORDER BY SUM(total_elapsed_time) DESC;
+"""
+
 KILL_PREVIEW_SQL = """
 SET NOCOUNT ON;
 SELECT s.session_id, s.login_name, s.host_name, s.program_name, s.status, s.is_user_process,

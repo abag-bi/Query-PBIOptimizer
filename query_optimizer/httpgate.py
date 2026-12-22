@@ -8,6 +8,7 @@ It listens on `ssl_http_port` (default: port + 10; 0 = off) on the same interfac
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -65,13 +66,19 @@ def make_handler(cfg, ca_file: Path):
     return Handler
 
 
+class GateServer(ThreadingHTTPServer):
+    # v9.5: su Windows SO_REUSEADDR lascia aprire una porta già usata da un altro programma, e le richieste finiscono a caso
+    # all'uno o all'altro; altrove serve solo a riaprire subito la porta dopo un riavvio.
+    allow_reuse_address = os.name != "nt"
+
+
 def start(cfg) -> ThreadingHTTPServer | None:
     port = gate_port(cfg)
     if not port:
         return None
     ca = Path(cfg.db_path).parent / "certs" / "qoa-ca.crt"
     try:
-        srv = ThreadingHTTPServer((cfg.host, port), make_handler(cfg, ca))
+        srv = GateServer((cfg.host, port), make_handler(cfg, ca))
     except OSError as e:
         log.warning("HTTP side door on port %s not started: %s", port, e)
         return None

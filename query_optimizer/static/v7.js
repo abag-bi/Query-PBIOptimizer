@@ -111,6 +111,7 @@
         get('/api/health/summary'), get('/api/live'), get('/api/incidents?days=2'), get('/api/metrics?minutes=480').catch(() => []),
         get('/api/eta').catch(() => null), get('/api/upcoming?hours=8').catch(() => [])
       ]);
+      if (window.todayLoad) todayLoad();
       renderHome(h, live, inc, met);
       renderNext(eta, up);
     } catch (e) { /* login redirect o server giù: riprova al prossimo giro */ }
@@ -182,6 +183,8 @@
     const nav = []; GROUPS.forEach(([g, items]) => items.forEach(([id, label]) => nav.push({t: label, k: 'pagina', run: () => showTab(id)})));
     EXTRA.forEach(([id, l]) => nav.push({t: l, k: HUB_OF[id] ? 'in ' + label(HUB_OF[id]) : 'pagina', run: () => showTab(id)}));
     return nav.concat([
+      ...((window.GUIDE && GUIDE.items) || []).map(i => ({t: i.q, w: i.words, k: 'come fare', run: () => guideOpen('', i.id)})),
+      {t: 'Guida «Come faccio a…»', k: 'comando', run: () => guideOpen()},
       {t: 'Impostazioni', k: 'comando', run: () => openSettings()},
       {t: 'Notifiche', k: 'comando', run: () => toggleNotif()},
       {t: 'Cambia tema (scuro, chiaro, automatico)', k: 'comando', run: () => cycleTheme()},
@@ -201,7 +204,7 @@
   function palRender() {
     const q = ($('palQ').value || '').trim().toLowerCase();
     const all = baseCommands().concat(palDyn);
-    palItems = (q ? all.filter(i => i.t.toLowerCase().includes(q)) : all.slice(0, 12)).slice(0, 14);
+    palItems = (q ? all.filter(i => i.t.toLowerCase().includes(q)).concat(all.filter(i => i.w && !i.t.toLowerCase().includes(q) && i.w.includes(q))) : all.slice(0, 12)).slice(0, 14);
     palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
     $('palList').innerHTML = palItems.length ? palItems.map((i, n) => `<button class="${n === palSel ? 'on' : ''}" data-n="${n}"><span>${esc(i.t)}</span><span class="mut">${esc(i.k)}</span></button>`).join('') : '<div class="empty">Nessun risultato.</div>';
   }

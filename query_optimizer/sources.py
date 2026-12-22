@@ -180,6 +180,21 @@ class SqlServerSource:
                 out["ssis"] = ssis.collect(self, 30)
             except Exception as e:  # noqa: BLE001
                 out["errors"]["ssis"] = f"{type(e).__name__}: {str(e)[:200]}"
+        if "procstats" in parts:
+            out["procstats"] = safe("procstats", Q.PROCSTATS_SQL)
+        if "offline_qs" in parts:      # v9.5: query lente mentre il monitor era spento
+            from . import querystore
+            conn = None
+            try:
+                conn = self.connect()
+                out["offline_qs"] = querystore.window(conn, self._kv_maintenance_dbs(), *self.offline_window)
+            except Exception as e:  # noqa: BLE001
+                out["errors"]["offline_qs"] = f"{type(e).__name__}: {str(e)[:200]}"
+            finally:
+                try:
+                    conn and conn.close()
+                except Exception:  # noqa: BLE001
+                    pass
         if "querystore" in parts:
             from . import querystore
             conn = None
@@ -381,6 +396,14 @@ class DemoSource:
         if "querystore" in parts:
             from . import querystore
             out["querystore"] = querystore.demo()
+        if "procstats" in parts:       # contatori cumulativi che crescono come sul server vero
+            hours = (time.time() - 1_760_000_000) / 3600
+            out["procstats"] = [{"db": "Amilon_DW_v4_0", "obj": o, "execs": int(hours * n), "elapsed": int(hours * n) * int(s * 1e6), "worker": int(hours * n * s * 7e5), "reads": int(hours * n * 90_000)}
+                                for o, n, s in (("usp_CaricaFactVoucher", 1, 412), ("usp_AggiornaClienti", 4, 38), ("usp_ReportVendite", 12, 6.5))]
+        if "offline_qs" in parts:
+            t0, t1 = self.offline_window
+            out["offline_qs"] = {"enabled": ["Amilon_DW_v4_0"], "errors": {}, "rows": [
+                {"query_id": 4411, "execs": 3, "total_ms": 1_236_000.0, "max_ms": 431_000.0, "obj": "usp_CaricaFactVoucher", "stmt": "INSERT INTO dbo.FACTVoucher SELECT ...", "db": "Amilon_DW_v4_0"}]}
         if "jobhist" in parts or "jobdefs" in parts:
             from . import job_history
             if "jobhist" in parts:

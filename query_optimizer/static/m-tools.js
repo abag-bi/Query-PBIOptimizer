@@ -14,6 +14,8 @@ const TOOLS = [
   ['slo', '🎯', 'Obiettivi (SLO)', 'Rispettati o a rischio'],
   ['server', '🌐', 'Tutti i server', 'Stato di ogni istanza QOA'],
   ['silenzi', '🔕', 'Silenzi attivi', 'Avvisi messi a tacere, da riattivare'],
+  ['guida', '❔', 'Come faccio a…', 'Attivare opzioni e gestire avvisi, telefono, job'],
+  ['modifiche', '✔', 'Verifica modifiche', 'Le correzioni segnate e se hanno funzionato'],
   ['note', '✎', 'Annotazioni', 'Note sulla timeline (anche quelle dal telefono)'],
   ['claude', '🧠', 'Chiedi a Claude', 'Una domanda libera sul server: parte solo se premi Invia'],
 ];
@@ -65,6 +67,20 @@ const VIEWS = {
     el.innerHTML = `<div class="card"><h2>Aperti <span class="r">${open.length}</span></h2>${open.map(row).join('') || '<div class="empty">Nessun incidente aperto ✓</div>'}</div>
       <div class="card"><h2>Chiusi di recente <span class="r">${closed.length}</span></h2>${closed.slice(0, 30).map(row).join('') || '<div class="empty">Nessuno</div>'}</div>`;
     el.querySelectorAll('[data-inc]').forEach(r => r.onclick = () => incSheet(+r.dataset.inc));
+  },
+
+  async guida(el) {
+    const d = await api('/api/guide');
+    const row = i => `<details class="gd"><summary>${esc(i.q)}${i.on === true ? ' <span class="tag" style="color:var(--ok)">attivo</span>' : i.on === false ? ' <span class="tag">spento</span>' : ''}</summary><ol>${i.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${i.note ? `<div class="small mut">${esc(i.note)}</div>` : ''}</details>`;
+    el.innerHTML = `<div class="card"><input type="text" id="gd-q" placeholder="Cerca, per esempio «Slack»"></div><div id="gd-l"></div><div class="small mut" style="padding:0 4px">Le impostazioni si cambiano dalla dashboard sul PC.</div>`;
+    const draw = () => { const q = $('#gd-q').value.trim().toLowerCase(); $('#gd-l').innerHTML = d.groups.map(g => { const l = d.items.filter(i => i.group === g && (!q || (i.q + ' ' + i.words).toLowerCase().includes(q))); return l.length ? `<div class="card"><h2>${esc(g)}</h2>${l.map(row).join('')}</div>` : ''; }).join('') || '<div class="empty">Nessun risultato</div>'; };
+    $('#gd-q').oninput = draw; draw();
+  },
+
+  async modifiche(el) {
+    const L = await api('/api/fixes');
+    el.innerHTML = `<div class="card">${L.map(a => `<div class="row" style="display:block"><div class="t">${esc(a.text)}</div><div class="s">${esc(a.target)} · ${ago(a.ts)}</div>
+      <div class="small"><b style="color:${{migliorato: 'var(--ok)', peggiorato: 'var(--crit)'}[a.result.verdict] || 'var(--mut)'}">${esc(a.result.verdict)}</b> ${esc(a.result.text)}</div></div>`).join('') || '<div class="empty">Nessuna modifica segnata. Si segnano dal PC, in Cambiamenti, Registro modifiche.</div>'}</div>`;
   },
 
   async blocchi(el) {
@@ -179,6 +195,33 @@ const VIEWS = {
   },
 };
 
+// ---- v9.5: novità nella schermata «Ora» (le stesse della pagina iniziale sul PC)
+function noiseCard(p) {
+  const t = p.threshold, adm = S.role === 'admin';
+  return `<div class="noise" data-case="${esc(p.case)}"><div>${esc(p.text)}</div><div class="btns" style="flex-wrap:wrap">${p.silence ? `<button class="btn p" data-n="silence">Silenzia solo questo caso (${p.silence.days} giorni)</button>` : ''}
+    ${t && adm ? `<button class="btn" data-n="threshold">${t.value < t.current ? 'Abbassa' : 'Alza'} la soglia da ${esc(t.current)} a ${esc(t.value)}</button>` : ''}<button class="btn" data-n="dismiss">Lascia com'è</button></div>${t && adm ? `<div class="small mut">Soglia: ${esc(t.label)}</div>` : ''}</div>`;
+}
+function noiseWire(root, inSheet) {
+  root.querySelectorAll('.noise').forEach(el => el.querySelectorAll('[data-n]').forEach(b => { b.onclick = async () => {
+    try { const r = await api('/api/noise', {method: 'POST', body: {case: el.dataset.case, action: b.dataset.n}}); toast(r.detail); if (inSheet) closeSheet(); loadSummary(); } catch (e) { toast(e.message); }
+  }; }));
+}
+let TODAY_SIG = '';
+function renderToday() {
+  const s = S.sum, el = $('#today'), wk = $('#week'); if (!el || !s) return;
+  const op = canOp() && S.online, sig = JSON.stringify([s.recap, s.week, s.noise, s.fixes, op]);
+  if (sig === TODAY_SIG) return; TODAY_SIG = sig;
+  const r = s.recap, w = s.week;
+  el.innerHTML = (r ? `<div class="card"><h2>💤 ${esc(r.title)}</h2>${r.bullets.map(b => `<div class="small" style="margin:5px 0">• ${esc(b)}</div>`).join('')}<div class="small mut" style="margin-top:6px">${esc(r.limits.join(' '))}</div>${op ? '<div class="btns"><button class="btn" id="rc-seen">Ho visto</button></div>' : ''}</div>` : '')
+    + (s.fixes || []).map(a => `<div class="card"><h2>✔ Verifica conclusa: ${esc(a.result.verdict)}</h2><div class="small">${esc(a.text)} (${esc(a.target)})</div><div class="small mut">${esc(a.result.text)}</div>${op ? `<div class="btns"><button class="btn" data-fs="${a.id}">Ho visto</button></div>` : ''}</div>`).join('')
+    + (op ? (s.noise || []).map(p => `<div class="card"><h2>🔕 Meno avvisi come questo?</h2>${noiseCard(p)}</div>`).join('') : '');
+  wk.innerHTML = w && w.items.length ? `<div class="card"><h2>🎯 Da fare questa settimana</h2>${w.items.map((i, n) => `<details class="gd"><summary>${n + 1}. ${esc(i.title)}${i.min_week >= 1 ? ` <span style="color:var(--ok)">≈ ${dur(i.min_week * 60)} / sett.</span>` : ''}</summary><div class="small">${esc(i.why)}</div><div class="small" style="margin-top:6px"><b>Cosa fare.</b> ${esc(i.action)}</div></details>`).join('')}</div>` : '';
+  noiseWire(el);
+  const act = u => async () => { try { await api(u, {method: 'POST', body: {}}); loadSummary(); } catch (e) { toast(e.message); } };
+  if ($('#rc-seen')) $('#rc-seen').onclick = act('/api/offline/seen');
+  el.querySelectorAll('[data-fs]').forEach(b => { b.onclick = act('/api/fixes/' + b.dataset.fs + '/seen'); });
+}
+
 async function incSheet(id) {
   sheet('<div class="empty"><span class="spin"></span></div>');
   const x = await api('/api/incidents/' + id);
@@ -194,8 +237,9 @@ async function incSheet(id) {
   if (x.outcome && $('#inc-out')) $('#inc-out').value = x.outcome;
   const sv = $('#inc-save');
   if (sv) sv.onclick = async () => {
-    try { await api('/api/incidents/' + id + '/resolve', {method: 'POST', body: {outcome: $('#inc-out').value, cause: $('#inc-cause').value, action: $('#inc-act').value}});
-      toast('Salvato: al prossimo caso simile lo ritroverai'); closeSheet(); if (T.view === 'incidenti') toolOpen('incidenti', false); loadSummary(); } catch (e) { toast(e.message); }
+    try { const r = await api('/api/incidents/' + id + '/resolve', {method: 'POST', body: {outcome: $('#inc-out').value, cause: $('#inc-cause').value, action: $('#inc-act').value}});
+      toast('Salvato: al prossimo caso simile lo ritroverai');
+      if (r.noise) { sheet(`<h3>Meno avvisi come questo?</h3>${noiseCard(r.noise)}`); noiseWire(document.querySelector('#sheet') || document, true); } else closeSheet(); if (T.view === 'incidenti') toolOpen('incidenti', false); loadSummary(); } catch (e) { toast(e.message); }
   };
   const hide = h => async () => { await api('/api/health/snooze', {method: 'POST', body: {key: 'inc:' + id, marker: x.last_ts, hours: h, label: 'Incidente #' + id}}); toast('Nascosto'); closeSheet(); };
   if ($('#inc-h24')) { $('#inc-h24').onclick = hide(24); $('#inc-h7').onclick = hide(168); }

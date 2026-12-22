@@ -184,7 +184,11 @@ def _verify(rootp: Path, expected: str, previous: str, wait_start: int, extra: d
         if not started and os.name == "nt" and not _qoa_running():    # il Setup non l'ha riavviato: lo avvio io
             started = True
             _ulog(rootp, "QOA non è ripartito dopo il Setup: lo avvio")
-            _restart(rootp)
+            try:
+                _restart(rootp)
+            except OSError as e:      # v9.5: exe rovinato: prima il guardiano si fermava qui senza rimettere la versione precedente
+                _ulog(rootp, f"la nuova QOA.exe non si avvia ({e}): rimetto subito la precedente")
+                break
     res = {"ts": time.time(), "version": expected, "ok": ok, "seen": seen, **extra, "t_start": round(time.time() - t0, 1)}
     _ulog(rootp, f"nuova versione {'pronta' if ok else 'NON partita'} dopo {res['t_start']} s" + (f" (risponde la {seen})" if seen and not ok else ""))
     if not ok:

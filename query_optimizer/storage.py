@@ -39,6 +39,9 @@ CREATE TABLE IF NOT EXISTS resources(ts REAL PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS qstats(ts REAL, h TEXT, so INTEGER, execs INTEGER, worker INTEGER, reads INTEGER,
   elapsed INTEGER, db TEXT, obj TEXT, stmt TEXT);
 CREATE INDEX IF NOT EXISTS ix_qstats_ts ON qstats(ts);
+CREATE TABLE IF NOT EXISTS procstats(ts REAL, db TEXT, obj TEXT, execs INTEGER, elapsed INTEGER, worker INTEGER, reads INTEGER);
+CREATE INDEX IF NOT EXISTS ix_procstats_obj ON procstats(db, obj, ts);
+CREATE INDEX IF NOT EXISTS ix_procstats_ts ON procstats(ts);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, actor TEXT, action TEXT,
   session_id INTEGER, detail TEXT);
 CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY, p256dh TEXT, auth TEXT, ua TEXT, created REAL);
@@ -78,7 +81,9 @@ MIGRATIONS = {
     "metrics": [("memory_gb", "REAL"), ("target_gb", "REAL"), ("grants_pending", "INTEGER")],
     "blocking_events": [("signature", "TEXT"), ("analysis", "TEXT"), ("root_cause", "TEXT"),
                         ("resolution", "TEXT"), ("analyzed_at", "REAL"), ("analysis_source", "TEXT")],
-    "incidents": [("triage", "TEXT"), ("assignee", "TEXT"), ("triage_note", "TEXT"), ("ticket", "TEXT")],
+    "incidents": [("triage", "TEXT"), ("assignee", "TEXT"), ("triage_note", "TEXT"), ("ticket", "TEXT"),
+                  ("case_key", "TEXT"), ("case_value", "REAL")],   # v9.5: di quale avviso si trattava (noise.py)
+    "annotations": [("target_kind", "TEXT"), ("target", "TEXT"), ("check_days", "INTEGER"), ("result", "TEXT"), ("result_seen", "INTEGER")],   # v9.5: fixes.py
     "anomalies": [("analysis", "TEXT"), ("analyzed_at", "REAL"), ("analysis_source", "TEXT"), ("incident_id", "INTEGER")],
 }
 
@@ -184,6 +189,7 @@ class Storage:
             self.conn.execute("DELETE FROM anomalies WHERE ts < ?", (cutoff,))
             self.conn.execute("DELETE FROM action_requests WHERE created < ?", (time.time() - 7 * 86400,))
             self.conn.execute("DELETE FROM blocking_events WHERE COALESCE(resolved_at,last_seen) < ?", (cutoff,))
+            self.conn.execute("DELETE FROM procstats WHERE ts < ?", (time.time() - max(45, retention_days) * 86400,))   # v9.5: serve il «prima» delle correzioni
             if job_days:  # job history is tiny (one row per run/step) and is kept much longer than the samples
                 jcut = time.time() - max(job_days, retention_days) * 86400
                 self.conn.execute("DELETE FROM job_runs WHERE run_start < ?", (jcut,))

@@ -64,7 +64,7 @@ async function incOpen(id) {
   const hush = `<div class="tools" style="margin:6px 0"><span class="mut">Non mi serve:</span>
     <button onclick="incHide(${x.id},${x.last_ts},24)" title="Lo toglie dallo stato in breve; ricompare se arrivano eventi nuovi">🙈 Nascondi 24 h</button>
     <button onclick="incHide(${x.id},${x.last_ts},168)">🙈 7 giorni</button>
-    ${root ? `<button onclick="incDlg.close();silenceDlg('${esc(root)}','${esc(ent).replace(/'/g, '')}')" title="Niente più notifiche per questo tipo di avviso">🔕 Silenzia «${esc(root)}»${ent ? ' · ' + esc(ent) : ''}</button>` : ''}</div>`;
+    ${root ? `<button onclick="incDlg.close();silenceDlg('${esc(root)}','${esc(ent).replace(/'/g, '')}')" title="Niente più notifiche per questo tipo di avviso">🔕 Silenzia «${esc(kindL(root))}»${ent ? ' · ' + esc(ent) : ''}</button>` : ''}</div>`;
   $('incBody').innerHTML = `<p><span class="tag ${SEVC[x.severity]}">${esc(sevL(x.severity))}</span> <b>${esc(x.title)}</b> <span class="mut">${fmtDT(x.first_ts)} → ${fmtDT(x.last_ts)} · ${x.status === 'open' ? 'in corso' : 'chiuso'}</span></p>${hush}
     <div class="rec"><div class="rt">${esc(x.root_cause || '')}</div></div>
     ${x.suggestion ? `<div class="banner good">💡 ${esc(x.suggestion)}</div>` : ''}
@@ -86,6 +86,7 @@ async function incHide(id, marker, hours) {
 async function incSave(id) {
   const r = await post('/api/incidents/' + id + '/resolve', {outcome: $('incOut').value, cause: $('incCause').value, action: $('incAct').value});
   $('incSaved').textContent = r.outcome ? '✔ salvato: al prossimo caso simile lo ritroverai' : (r.detail || r.error || 'errore');
+  if (r.noise && window.noiseHtml) { const b = document.createElement('div'); b.innerHTML = noiseHtml(r.noise); $('incSaved').closest('p').after(b); noiseBind(b, [r.noise]); b.scrollIntoView({block: 'nearest'}); }
   incLoad();
   if (typeof loadHealth === 'function') loadHealth();
 }

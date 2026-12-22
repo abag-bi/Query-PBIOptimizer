@@ -37,7 +37,7 @@ def _fake_root(tmp_path):
 def test_run_update_ok(tmp_path, monkeypatch):
     root = _fake_root(tmp_path)
     calls = []
-    monkeypatch.setattr(su.subprocess, "run", lambda cmd, **kw: (calls.append((cmd, kw)), type("R", (), {"returncode": 0})())[1])
+    monkeypatch.setattr(su.subprocess, "run", lambda cmd, **kw: (calls.append((cmd, kw)), type("R", (), {"returncode": 0, "stdout": ""})())[1])
     monkeypatch.setattr(su, "_wait_version", lambda exp, sec: (True, exp))
     r = su.run_update("C:/x/QOA-Setup-9.3.0.exe", "9.3.0", str(root), "9.2.1")
     assert r["ok"] and r["setup_rc"] == 0 and "t_start" in r
@@ -50,7 +50,7 @@ def test_run_update_ok(tmp_path, monkeypatch):
 
 def test_run_update_failed_setup_restores_at_once(tmp_path, monkeypatch):
     root = _fake_root(tmp_path)
-    monkeypatch.setattr(su.subprocess, "run", lambda cmd, **kw: type("R", (), {"returncode": 2})())
+    monkeypatch.setattr(su.subprocess, "run", lambda cmd, **kw: type("R", (), {"returncode": 2, "stdout": ""})())
     waited = []
     monkeypatch.setattr(su, "_wait_version", lambda exp, sec: (waited.append(sec), (False, ""))[1])
     monkeypatch.setattr(su, "_restart", lambda rootp: None)
@@ -69,3 +69,23 @@ def test_download_reuses_verified_file(tmp_path, monkeypatch):
     assert not (tmp_path / "download.lock").exists()
     (tmp_path / asset["name"]).write_bytes(b"corrotto!!!")          # stessa lunghezza, firma diversa: va riscaricato
     assert not su._ready(tmp_path / asset["name"], asset)
+
+
+def test_run_update_broken_exe_is_rolled_back(tmp_path, monkeypatch):
+    """v9.5: se la nuova QOA.exe non si può nemmeno avviare il guardiano non deve fermarsi: rimette la precedente."""
+    root = _fake_root(tmp_path)
+    monkeypatch.setattr(su.subprocess, "run", lambda cmd, **kw: type("R", (), {"returncode": 0, "stdout": ""})())
+    monkeypatch.setattr(su, "_wait_version", lambda exp, sec: (False, ""))
+    monkeypatch.setattr(su, "_stop_qoa", lambda rootp: None)
+    monkeypatch.setattr(su, "_qoa_running", lambda: False)
+    started = []
+
+    def restart(rootp):
+        started.append((rootp / "QOA.exe").read_bytes())
+        if started[-1] == b"new":
+            raise OSError("%1 non è un'applicazione di Win32 valida")
+    monkeypatch.setattr(su, "_restart", restart)
+    monkeypatch.setattr(su, "os", type("O", (), {"name": "nt", "environ": su.os.environ, "replace": su.os.replace}))
+    r = su.run_update("setup.exe", "9.9.0", str(root), "9.5.0", wait_start=5)
+    assert not r["ok"] and r["restored"] and started == [b"new", b"old"]
+    assert (root / "QOA.exe").read_bytes() == b"old"

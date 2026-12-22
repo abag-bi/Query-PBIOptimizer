@@ -370,7 +370,8 @@ class ClaudeAnalyzer:
             if proc is not None:
                 try:
                     proc.kill()
-                    err = proc.stderr.read(2000).decode("utf-8", "replace") if proc.poll() is not None else ""
+                    proc.wait(5)      # v9.5: senza attesa poll() poteva dire «ancora vivo» e l'errore andava perso
+                    err = proc.stderr.read(2000).decode("utf-8", "replace")
                     res["stderr"] = err.strip()[-600:]
                 except Exception:  # noqa: BLE001
                     pass
@@ -411,7 +412,12 @@ class ClaudeAnalyzer:
         cmd = [self._cli(), "-p", "--output-format", "json", "--mcp-config", self._mcp_config(), "--strict-mcp-config",
                "--allowedTools", ",".join(f"mcp__query-optimizer__{t}" for t in READ_TOOLS),
                "--disallowedTools", ",".join(f"mcp__query-optimizer__{t}" for t in DENIED) + ",Bash,Edit,Write",
-               "--max-turns", str(self.cfg.claude_max_turns), "--append-system-prompt", SYSTEM]
+               "--max-turns", str(self.cfg.claude_max_turns)]
+        if cmd[0].lower().endswith((".cmd", ".bat")):
+            # v9.5: claude installato con npm è un claude.cmd: cmd.exe interpreta < > | delle istruzioni. Passano da stdin.
+            prompt = SYSTEM + "\n\n" + prompt
+        else:
+            cmd += ["--append-system-prompt", SYSTEM]
         cwd = Path(self.cfg.db_path).parent
         proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=self.cfg.claude_timeout_sec,
                               cwd=cwd, encoding="utf-8",

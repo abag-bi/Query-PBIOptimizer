@@ -133,7 +133,9 @@ def _startup(on: bool | None) -> bool:
         return False
     import winreg
     cmd = f'"{sys.executable}"' if FROZEN else f'"{sys.executable}" "{HERE / "qoa_exe.py"}"'
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+    # v9.5: CreateKeyEx e non OpenKey. In un profilo Windows nuovo la chiave Run non esiste ancora: l'errore chiudeva
+    # l'icona appena avviata, e con lei il monitor
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
         if on is None:
             try:
                 return winreg.QueryValueEx(k, NAME)[0] == cmd
@@ -155,6 +157,19 @@ def _hide_console() -> None:
         w = ctypes.windll.kernel32.GetConsoleWindow()
         if w:
             ctypes.windll.user32.ShowWindow(w, 0)
+
+
+def _tray_log(msg: str) -> None:
+    """v9.5: data/tray.log. L'icona gira senza console: prima, se si chiudeva da sola, non restava traccia del perché."""
+    try:
+        from query_optimizer.frozen import rotate_log
+        d = app_dir() / "data"
+        d.mkdir(exist_ok=True)
+        rotate_log(d / "tray.log", max_bytes=500_000, keep=1)
+        with open(d / "tray.log", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + f"[{os.getpid()}] {msg}\n")
+    except OSError:
+        pass
 
 
 def cmd_tray(args: list[str]) -> int:
@@ -187,6 +202,7 @@ def cmd_tray(args: list[str]) -> int:
         multi = (app_dir() / "servers.json").exists() and not demo     # v9: più server da Impostazioni → Server
         state["proc"] = subprocess.Popen(self_cmd("multi") if multi else self_cmd("run", *(["--demo"] if demo else [])), cwd=app_dir(), stdout=out, stderr=out,
                                          creationflags=flags, env={**os.environ, "QOA_SUPERVISED": "1", "QOA_PARENT_PID": str(os.getpid())})
+        _tray_log(f"monitor avviato (pid {state['proc'].pid})")
 
     def watch():
         spawn()
@@ -197,6 +213,7 @@ def cmd_tray(args: list[str]) -> int:
             p = state["proc"]
             if p.poll() is not None and not state["stop"]:
                 state["restarts"] += 1
+                _tray_log(f"monitor chiuso (codice {p.returncode}), lo riavvio")
                 time.sleep(min(5 * state["restarts"], 60))
                 spawn()
 
@@ -216,6 +233,12 @@ def cmd_tray(args: list[str]) -> int:
             except subprocess.TimeoutExpired:
                 p.kill()
         icon.stop()
+
+    def startup_on() -> bool:
+        try:
+            return _startup(None)
+        except OSError:                  # registro non accessibile (criteri aziendali): il menu resta, senza spunta
+            return False
 
     def toggle_startup(icon, item):
         _startup(not _startup(None))
@@ -275,17 +298,30 @@ def cmd_tray(args: list[str]) -> int:
     menu = M(
         I("Apri dashboard", lambda *_: webbrowser.open(_url()), default=True),
         I("Installa sul telefono (QR)", lambda *_: webbrowser.open(_url() + "/m/setup")),
-        I("Avvia con Windows", toggle_startup, checked=lambda _i: _startup(None), enabled=os.name == "nt"),
+        I("Avvia con Windows", toggle_startup, checked=lambda _i: startup_on(), enabled=os.name == "nt"),
         M.SEPARATOR,
         I("Cerca aggiornamenti", check_now),
         I("Cartella dei dati e log", open_path(log)),
         I(f"QOA v{__version__}", None, enabled=False),
         I("Esci", quit_),
     )
-    icon = pystray.Icon("QOA", icon_image(), f"QOA v{__version__}", menu)
-    threading.Thread(target=watch, daemon=True).start()
+    _tray_log(f"QOA {__version__} avviato, cartella temporanea {getattr(sys, '_MEIPASS', '-')}")
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
     threading.Thread(target=update_loop, daemon=True).start()
-    icon.run()
+    try:
+        pystray.Icon("QOA", icon_image(), f"QOA v{__version__}", menu).run()
+        why = "l'icona si è chiusa"
+    except Exception:  # noqa: BLE001
+        import traceback
+        why = "l'icona non funziona: " + traceback.format_exc()
+    if state["stop"]:
+        _tray_log("chiuso da «Esci»")
+        return 0
+    # v9.5: senza icona il monitor deve continuare. Se questo processo finisse, Windows cancellerebbe anche la cartella
+    # temporanea che il monitor sta usando.
+    _tray_log(why + ". Il monitor continua senza icona")
+    watcher.join()
     return 0
 
 
