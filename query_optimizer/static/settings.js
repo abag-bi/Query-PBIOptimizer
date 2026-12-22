@@ -15,15 +15,27 @@ const OFF_HINT = {
   slack: '<b>Slack è spento.</b> Attiva l\'interruttore e incolla l\'URL del webhook. Se non puoi creare app Slack, crea in Slack un flusso di Workflow Builder che parte «Da un webhook», con le variabili <code>text</code> e <code>link</code>, e incolla il suo URL.',
   teams: '<b>Teams è spento.</b> In un canale Teams scegli «Flussi di lavoro» → «Invia webhook avvisi a un canale» e incolla qui l\'URL che ti dà.',
   email: '<b>Email spenta.</b> Servono almeno un destinatario e il server di posta (per Office 365: smtp.office365.com, porta 587, STARTTLS).',
-  push: '<b>Notifiche push spente.</b> Accendile qui, poi da ogni browser o telefono premi il campanello in alto e consenti le notifiche.',
+  push: '<b>Notifiche push spente.</b> Accendile qui, poi in ogni browser apri il menu in alto a destra e premi «Attiva notifiche». Sul telefono: scheda Altro.',
 };
 
-async function openSettings(page) {
+async function openSettings(page, key) {
   SET = await get('/api/settings'); SETDIRTY = {}; SETERR = {}; SETQ = '';
   if (page && (setGroup(page) || SET.pages[page])) SETG = page;
   if (!setGroup(SETG) && !SET.pages[SETG]) SETG = 'home';
+  const f = key && setField(key);
+  if (f && f.adv) SETADV[SETG] = true;
   if (!setDlg.open) setDlg.showModal();
-  renderSetNav(); renderSet();
+  renderSetNav(); renderSet(); $('setBody').scrollTop = 0;
+  if (key) setPoint(key);
+}
+// v9.5: dalla guida si arriva sull'impostazione giusta, evidenziata. Se è nascosta (dipende da un interruttore) indica l'interruttore.
+function setPoint(key) {
+  let row = $('r_' + key);
+  if (!row) { const f = setField(key), dep = f && Object.keys(f.when || {}).find(k => $('r_' + k)); if (dep) row = $('r_' + dep); }
+  if (!row) return;
+  row.scrollIntoView({block: 'center'}); row.classList.add('point');
+  const inp = row.querySelector('input,select,textarea'); if (inp) inp.focus({preventScroll: true});
+  setTimeout(() => row.classList.remove('point'), 4000);
 }
 const setGroup = id => SET.groups.find(g => g.id === id);
 const setField = k => { for (const g of SET.groups) { const f = g.fields.find(x => x.key === k); if (f) return f; } return null; };
@@ -168,6 +180,7 @@ function renderGroup(b, g) {
     + (adv.length ? `<details class="sadv" ${SETADV[g.id] ? 'open' : ''}><summary>Opzioni avanzate <span class="mut">(${adv.length})</span></summary>${cardHtml(adv)}</details>` : '')
     + (g.id === 'history' ? '<div id="histBox" class="scard sinfo"></div>' : '');
   bindFields(b);
+  guideLinks(b, g.id);
   const det = b.querySelector('details.sadv'); if (det) det.addEventListener('toggle', () => { SETADV[g.id] = det.open; });
   b.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', () => setAction(g.id, acts[+btn.dataset.act], btn)));
   if (g.id === 'history') histRender();
@@ -177,9 +190,21 @@ function renderSearch(b) {
   const hits = SET.groups.map(g => ({g, fs: g.fields.filter(f => !f.hidden && (f.label + ' ' + (f.help || '') + ' ' + f.key).toLowerCase().includes(SETQ))})).filter(x => x.fs.length);
   const n = hits.reduce((a, x) => a + x.fs.length, 0);
   b.innerHTML = `<h3>Risultati per «${esc(SETQ)}»</h3><p class="sd">${n === 1 ? '1 impostazione trovata' : n + ' impostazioni trovate'}.</p>`
-    + (hits.map(x => `<div class="sgt"><a href="#" data-page="${esc(x.g.id)}">${esc(x.g.title)} ›</a></div><div class="scard">${x.fs.map(fieldHtml).join('')}</div>`).join('') || '<div class="empty">Nessuna impostazione corrisponde.</div>');
+    + (hits.map(x => `<div class="sgt"><a href="#" data-page="${esc(x.g.id)}">${esc(x.g.title)} ›</a></div><div class="scard">${x.fs.map(fieldHtml).join('')}</div>`).join('') || '<div class="empty">Nessuna impostazione corrisponde.</div>') + '<p class="mut">Non la trovi? <a href="#" id="setGuide">Cerca nella guida «Come faccio a…»</a></p>';
+  $('setGuide').addEventListener('click', e => { e.preventDefault(); window.guideOpen && guideOpen(SETQ); });
   bindFields(b);
   b.querySelectorAll('a[data-page]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); SETQ = ''; SETG = a.dataset.page; renderSetNav(); renderSet(); }));
+}
+// v9.5: in ogni pagina, le domande della guida che la riguardano
+async function guideLinks(b, gid) {
+  if (!window.guideData) return;
+  const d = await guideData(), hits = d.items.filter(i => i.open.page === gid);
+  if (!hits.length || SETG !== gid || SETQ) return;
+  const p = document.createElement('p'); p.className = 'sguide';
+  p.innerHTML = '<span class="mut">Come faccio a…</span> ' + hits.map(i => `<a href="#" data-g="${esc(i.id)}">${esc(i.q[0].toLowerCase() + i.q.slice(1))}</a>`).join('<span class="mut"> · </span>');
+  b.querySelectorAll('.sguide').forEach(x => x.remove());
+  b.querySelector('.shead').after(p);
+  p.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); guideOpen('', a.dataset.g); }));
 }
 async function setAction(gid, a, btn) {
   const m = $('setActMsg');
@@ -189,7 +214,7 @@ async function setAction(gid, a, btn) {
     if (a.run) { await a.run(); m.innerHTML = ''; updStatusRender(); return; }
     const r = await fetch(a.url, {method: 'POST'}), j = await r.json().catch(() => ({}));
     let ok = r.ok && j.ok !== false, txt = j.detail || '';
-    if (a.url === '/api/push/test') { ok = j.sent > 0; txt = ok ? `Inviata a ${j.sent} ${j.sent === 1 ? 'dispositivo' : 'dispositivi'}.` : (j.subscriptions ? 'Invio non riuscito.' : 'Nessun browser o telefono iscritto: attiva le notifiche dal campanello in alto.'); }
+    if (a.url === '/api/push/test') { ok = j.sent > 0; txt = ok ? `Inviata a ${j.sent} ${j.sent === 1 ? 'dispositivo' : 'dispositivi'}.` : (j.subscriptions ? 'Invio non riuscito.' : 'Nessun browser o telefono iscritto: apri il menu in alto a destra e premi «Attiva notifiche».'); }
     m.innerHTML = `<span class="${ok ? 'good' : 'bad'}">${ok ? '✔ ' : '✖ '}${esc(txt || (ok ? 'Fatto.' : 'Errore'))}</span>`;
   } catch (e) { m.innerHTML = `<span class="bad">✖ ${esc(e.message)}</span>`; } finally { btn.disabled = false; }
 }

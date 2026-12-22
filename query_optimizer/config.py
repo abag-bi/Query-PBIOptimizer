@@ -69,12 +69,14 @@ class Config:
     spike_window: int = 60             # samples used for the rolling baseline
     ple_critical: int = 300            # seconds
     anomaly_cooldown_sec: int = 300
+    offline_recap_min: int = 30        # v9.5: after a pause this long (PC off, server unreachable) build one recap of what happened (0 = off)
 
     # --- Slow collectors (resources, jobs, deadlocks, query stats) ---
     slow_interval_sec: int = 60
     jobs_refresh_sec: int = 900
     deadlock_refresh_sec: int = 300
     qstats_refresh_sec: int = 300
+    procstats_refresh_sec: int = 1800  # v9.5: cumulative times of the procedures, used to check fixes before/after (0 = off)
     job_history_days: int = 60
     job_slow_factor: float = 2.0       # running job is "slow" above factor * p90 of its history
     # --- Job analysis (copy of msdb job history kept by the monitor, steps included) ---

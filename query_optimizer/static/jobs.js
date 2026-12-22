@@ -65,7 +65,7 @@ function recRow(r, i) {
     <b>${esc(r.job)}</b><span class="rs">${esc(r.title)}</span>${gain ? `<span class="rg">≈ ${gain}</span>` : ''}<span class="rx" aria-hidden="true"></span></summary>
     <div class="rd"><div class="rw">${esc(r.why)}</div><div class="ra">Cosa fare: ${esc(r.action)}</div>
     ${r.sql ? `<details><summary class="mut">SQL proposto (da eseguire a mano)</summary><pre class="mono">${esc(r.sql)}</pre><button onclick="navigator.clipboard.writeText(${JSON.stringify(r.sql).replace(/"/g, '&quot;')})">copia</button></details>` : ''}
-    <div style="margin-top:6px"><button onclick="jaOpen(${j})">Apri il job</button></div></div></details>`;
+    <div style="margin-top:6px"><button onclick="jaOpen(${j})">Apri il job</button> <button onclick="fixDlg({target_kind:'job',target:${j},text:${JSON.stringify('Corretto: ' + r.title).replace(/"/g, '&quot;')}})">L'ho corretto, misura l'effetto</button></div></div></details>`;
 }
 
 function recHtml(r, withJob) {
@@ -145,6 +145,7 @@ function jaRenderDetail(d) {
     <span class="stat"><b>${r.cpu_s != null ? fs(r.cpu_s) : '–'}</b><span>CPU / esec.</span></span><span class="stat"><b>${big(r.reads)}</b><span>letture / esec.</span></span><span class="stat"><b>${r.blocked_s != null ? fs(r.blocked_s) : '–'}</b><span>bloccato / esec.</span></span></div>
   <div class="btns" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">
     <button id="jaAna" style="background:var(--acc);color:#fff" onclick="jaAnalyze()">🧠 Analizza con Claude</button>
+    <button onclick="fixDlg({target_kind:'job',target:JA.job})">✔ Ho fatto una modifica, misura l'effetto</button>
     <button onclick="jaPlans()">📐 Piani e statistiche (live)</button>
     <button onclick="navigator.clipboard.writeText('Analizza il job SQL Agent ${esc(d.job).replace(/'/g, '')} con il tool get_job_analysis e dimmi come migliorarlo.')">copia prompt per Claude Desktop</button></div>
   <div id="jaClaude">${claudeBox(d)}</div>

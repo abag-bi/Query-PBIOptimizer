@@ -62,7 +62,7 @@ def summary(db: Storage, cfg, collector=None, now: float | None = None) -> dict:
             "ja", key=f"jobfail:{f['job']}", marker=f["last"], kinds=("job_failed",))
     todo = db.query("SELECT COUNT(*) c, MAX(last_ts) m FROM incidents WHERE status='closed' AND outcome IS NULL AND last_ts >= ? AND n_events >= 2", (now - 7 * 86400,))[0]
     if todo["c"]:
-        add("info", f"{todo['c']} incidenti chiusi da annotare (così il monitor impara)", "inc", key="inc-todo", marker=todo["m"] or 0)
+        add("info", ("1 incidente chiuso" if todo["c"] == 1 else f"{todo['c']} incidenti chiusi") + " da annotare (così il monitor impara)", "inc", key="inc-todo", marker=todo["m"] or 0)
     rank = {"crit": 2, "warn": 1, "info": 0}
     level = max((i["level"] for i in items), key=lambda l: rank[l], default="ok")
     nw = sum(1 for i in items if i["level"] in ("warn", "crit"))

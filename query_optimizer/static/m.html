@@ -107,6 +107,7 @@ a{color:var(--acc)}
 .tl .ic{font-size:22px}.tl b{font-size:14px}.tl small{font-size:11.5px;color:var(--mut);line-height:1.3}
 .tlhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}.tlhead b{flex:1;font-size:15px}.tlhead .btn{padding:7px 10px}
 .ptr{text-align:center;color:var(--mut);font-size:12px;height:0;overflow:hidden;transition:height .15s}
+.gd{border-top:1px solid var(--line)}.gd summary{padding:12px 2px;cursor:pointer;line-height:1.4}.gd ol{margin:0 0 8px;padding-left:22px;line-height:1.55}.gd .small{margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -121,7 +122,9 @@ a{color:var(--acc)}
 
   <!-- ORA -->
   <section id="tab-ora" class="on">
+    <div id="today"></div>
     <div class="grid" id="tiles"></div>
+    <div id="week"></div>
     <div class="card" id="c-blocks"><h2>⛓ Blocchi in corso <span class="r" id="blk-n"></span></h2><div id="blocks"></div></div>
     <div class="card"><h2>⏱ Job in esecuzione <span class="r" id="job-n"></span></h2><div id="jobs"></div></div>
     <div class="card"><h2>⚡ Richieste più lunghe adesso</h2><div id="reqs"></div></div>
@@ -320,6 +323,7 @@ function renderSummary() {
   const un = s.unread || {}; const n = (un.critical || 0) + (un.warning || 0);
   const nb = $('#nb-ev'); nb.hidden = !n; nb.textContent = n > 99 ? '99+' : n;
   renderBanners();
+  if (typeof renderToday === 'function') renderToday();
   renderRecent();
 }
 function renderBanners() {

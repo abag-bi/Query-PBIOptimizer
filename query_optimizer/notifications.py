@@ -10,7 +10,7 @@ TITLES = {
     "memory_grant": "Richieste in attesa di memoria", "io_latency": "Latenza I/O alta", "collector_down": "Monitor non raccoglie dati", "maintenance": "Manutenzione consigliata", "ssas_long": "SSAS: comando molto lungo", "pbi_refresh_failed": "Power BI: refresh fallito", "pbi_refresh_long": "Power BI: refresh molto lungo", "pbi_orchestration": "Power BI: orchestrazione", "pbi_sla": "Power BI: scadenza dataset", "pbi_gateway": "Power BI: gateway non online", "pbi_auth": "Power BI: accesso scaduto",
     "job_regression": "Job che peggiora", "plan_regression": "Piano di esecuzione peggiorato (Query Store)",
     "baseline_deviation": "Fuori dal normale per questo giorno e ora", "job_forecast": "Job in corso: rischio sforamento",
-    "update": "Nuova versione di QOA",
+    "update": "Nuova versione di QOA", "offline": "Riepilogo dopo una pausa di QOA", "fix_result": "Verifica di una correzione conclusa",
 }
 
 HINTS = {

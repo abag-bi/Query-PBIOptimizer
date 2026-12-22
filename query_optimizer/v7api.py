@@ -148,7 +148,14 @@ def compare(db: Storage, a0: float, a1: float, b0: float, b1: float) -> dict:
 def changes(db: Storage, days: int) -> list[dict]:
     now = time.time()
     out = []
-    for a in db.query("SELECT id, ts, text, kind, author FROM annotations WHERE ts >= ? ORDER BY ts DESC", (now - days * 86400,)):
+    from . import fixes
+    for a in db.query("SELECT * FROM annotations WHERE ts >= ? ORDER BY ts DESC", (now - days * 86400,)):
+        if a.get("target"):       # v9.5: effetto misurato sul job o sulla procedura indicati, non su tutto il server
+            r = fixes.with_result(db, a, now)["result"]
+            out.append({**{k: a[k] for k in ("id", "ts", "text", "kind", "author", "target", "target_kind", "check_days")},
+                        "verdict": r["verdict"], "detail": r["text"], "done": r["done"], "until": r["until"], "before": r["before"], "after": r["after"]})
+            continue
+        a = {k: a[k] for k in ("id", "ts", "text", "kind", "author")}
         ts = a["ts"]
         before = _window_stats(db, ts - 86400, ts)
         after_end = min(now, ts + 86400)

@@ -370,7 +370,8 @@ class ClaudeAnalyzer:
             if proc is not None:
                 try:
                     proc.kill()
-                    err = proc.stderr.read(2000).decode("utf-8", "replace") if proc.poll() is not None else ""
+                    proc.wait(5)      # v9.5: senza attesa poll() poteva dire «ancora vivo» e l'errore andava perso
+                    err = proc.stderr.read(2000).decode("utf-8", "replace")
                     res["stderr"] = err.strip()[-600:]
                 except Exception:  # noqa: BLE001
                     pass

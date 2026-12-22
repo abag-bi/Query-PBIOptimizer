@@ -53,6 +53,8 @@ GROUPS: list[dict] = [
         {"key": "dynamic_baselines", "sec": "Come arrivano gli avvisi", "label": "Confronta con il normale per giorno e ora", "type": "bool", "help": "Avvisa solo se una metrica è fuori dal solito per quel giorno e quell'ora. Servono almeno 3 giorni di dati."},
         {"key": "anomaly_cooldown_sec", "sec": "Come arrivano gli avvisi", "label": "Pausa tra due avvisi uguali (s)", "type": "int", "min": 30},
         {"key": "notify_escalate_min", "sec": "Come arrivano gli avvisi", "label": "Ripeti i critici non letti dopo (minuti, 0 = mai)", "type": "int", "min": 0},
+        {"key": "offline_recap_min", "sec": "Come arrivano gli avvisi", "label": "Riepilogo se QOA è rimasto spento più di (minuti, 0 = mai)", "type": "int", "min": 0, "max": 10080,
+         "help": "Alla riaccensione mostra job, query lente e refresh Power BI di quel periodo, anche sul telefono."},
         {"key": "blocking_record_sec", "label": "Blocco: registrato dopo (s)", "type": "int", "min": 1, "adv": True},
         {"key": "cpu_floor_pct", "label": "Picco CPU: soglia minima (%)", "type": "int", "min": 10, "max": 100, "adv": True},
         {"key": "batch_floor_per_sec", "label": "Picco batch/s: soglia minima", "type": "int", "min": 0, "adv": True},
@@ -134,7 +136,7 @@ GROUPS: list[dict] = [
         {"key": "mail_from", "sec": "Server di posta", "label": "Mittente", "type": "str", "help": "Vuoto = l'utente SMTP."},
     ]},
     {"id": "push", "menu": "Notifiche", "title": "Notifiche push", "desc": "Notifiche del browser e dell'app sul telefono.", "fields": [
-        {"key": "push_enabled", "label": "Notifiche push attive", "type": "bool", "help": "Ogni browser o telefono si iscrive dal campanello in alto."},
+        {"key": "push_enabled", "label": "Notifiche push attive", "type": "bool", "help": "Ogni browser si iscrive dal menu in alto a destra, «Attiva notifiche». Il telefono dalla sua scheda Altro."},
         {"key": "push_min_severity", "label": "Quali avvisi", "type": "choice", "choices": ["info", "warning", "critical"], "options": SEV, "when": {"push_enabled": True}},
         {"key": "push_contact", "label": "Contatto per il servizio push (mailto:)", "type": "str", "adv": True, "when": {"push_enabled": True}},
     ]},

@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from query_optimizer.config import Config
 
+T0 = time.time()      # fisso: con l'ora di ogni richiesta lo stesso refresh cambiava inizio a cavallo del secondo
 HITS = {"refreshes_get": 0, "post": []}
 
 
@@ -37,7 +38,7 @@ class H(BaseHTTPRequestHandler):
             HITS["refreshes_get"] += 1
             if HITS["refreshes_get"] == 1:
                 return self._send(429, {}, {"Retry-After": "0"})
-            now = time.time()
+            now = T0
             iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))  # noqa: E731
             return self._send(200, {"value": [{"requestId": "r2", "status": "Failed", "startTime": iso(now - 600), "endTime": iso(now - 300), "refreshType": "Scheduled",
                                                "serviceExceptionJson": json.dumps({"errorCode": "X", "errorDescription": "credenziali non valide"})},

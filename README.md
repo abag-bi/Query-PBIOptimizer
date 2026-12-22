@@ -11,6 +11,21 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.5: meno rumore, più risposte
+- **Come faccio a…**: il punto interrogativo in alto (o Ctrl+K, o Strumenti sul telefono) apre una guida con i passi per attivare
+  e gestire ogni funzione. Dice se è già accesa e il pulsante porta al campo giusto, evidenziato.
+- **Mentre QOA era spento**: al riavvio un solo riepilogo di job, query lente e refresh Power BI di quel periodo, anche sul telefono.
+  Per le query serve Query Store; i blocchi di quel periodo non si possono ricostruire. Durata minima nelle Soglie degli avvisi.
+- **Meno falsi allarmi**: dopo due incidenti uguali segnati «falso allarme» QOA propone di silenziare solo quel caso per 30 giorni
+  o, dove ha senso, di alzare la soglia. Non cambia nulla da solo.
+- **La modifica è servita?**: «Segna una modifica» su un job, una procedura o un dataset confronta i 14 giorni prima con quelli dopo e avvisa
+  alla fine della misura.
+- **Tre cose da fare questa settimana**: in Stato di salute, in ordine di tempo risparmiato.
+- **Release provate su Windows**: a ogni build, test, installazione, aggiornamento dalla versione precedente e ripristino girano su
+  Windows (`tests/windows/check_setup.py`); se qualcosa non va la Release non esce.
+- **Corretto**: se la nuova QOA.exe era rovinata il ripristino automatico si fermava a metà; le conferme sopra le Impostazioni restavano
+  nascoste dietro la finestra.
+
 ## v9.3: impostazioni più semplici, avvio senza console
 - **Impostazioni rifatte**: menu in cinque sezioni (Monitoraggio, Notifiche, Accesso, Integrazioni, Sistema) più una pagina
   **Stato** che mostra in un colpo d'occhio server, canali degli avvisi attivi, accesso e integrazioni. Ogni pagina ha una

@@ -36,6 +36,11 @@ class Collector:
         self._prev_batch: tuple[float, int] | None = None
         self._prev_waits: dict[str, tuple[int, int]] | None = None
         self._open_events: dict[int, int] = {}  # head_session -> event id
+        # v9.5: last sample of the previous run, to recap what happened while the monitor was off (offline.py)
+        last = storage.query("SELECT MAX(ts) t FROM metrics")[0]["t"]
+        self._last_sample: float | None = last
+        self._offline: dict | None = None
+        self._jobhist_ts = 0.0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_purge = 0.0
@@ -134,6 +139,11 @@ class Collector:
             "grants_pending": counters.get("Memory Grants Pending"),
         }
         chains = build_chains(requests, raw.get("idle_blockers", []))
+        from . import offline
+        if offline.gap(self._last_sample, now, self.cfg.offline_recap_min):
+            self._offline = {"t0": self._last_sample, "t1": now, "since": now}
+            log.info("no samples for %.0f min: building the recap", (now - self._last_sample) / 60)
+        self._last_sample = now
         self._slow_dispatch(now)
         self.db.save_sample(now, metrics, requests, wait_deltas)
         event_ids = self._track_blocking(now, chains)
@@ -166,14 +176,14 @@ class Collector:
                 n = self.db.query("SELECT COUNT(*) c FROM blocking_events WHERE signature=? AND id<>?", (sig, ev))[0]["c"]
                 a["details"]["signature"], a["details"]["seen_before"] = sig, n
                 if n:
-                    a["message"] += f" - already seen {n} time(s) before"
+                    a["message"] += " (già visto un'altra volta)" if n == 1 else f" (già visto altre {n} volte)"
         if a["kind"] == "memory_pressure" and a["key"] in ("ple", "ple_low"):
             try:
                 sus = analytics.read_suspects(self.db, time.time())
                 if sus:
                     a["details"]["suspects"] = sus
-                    a["message"] += " - top readers: " + "; ".join(
-                        f"sid {x['session_id']} {x['job'] or x['obj'] or x['login']} ({x['gb_read']:.1f} GB read)" for x in sus)
+                    a["message"] += ". Chi legge di più: " + "; ".join(
+                        f"sessione {x['session_id']} {x['job'] or x['obj'] or x['login']} ({x['gb_read']:.1f} GB letti)" for x in sus)
             except Exception:  # noqa: BLE001
                 log.exception("PLE suspects failed")
         aid = self.db.add_anomaly(a["kind"], a["severity"], a["key"], a["message"], a["details"], ev)
@@ -216,11 +226,39 @@ class Collector:
         if now - getattr(self, "_profile_ts", 0) > 3600:
             self._profile_ts = now
             self.detector.hour_profile = analytics.hour_profile(self.db)
-        for fn in (self._escalate, self._scheduled_reports, self._forecast_and_incidents, lambda n: self.notifier.slack.flush_held(n), self._archive_tick):
+        for fn in (self._escalate, self._scheduled_reports, self._forecast_and_incidents, lambda n: self.notifier.slack.flush_held(n), self._archive_tick,
+                   self._offline_recap, self._check_fixes):
             try:
                 fn(now)
             except Exception:  # noqa: BLE001
                 log.exception("housekeeping %s failed", fn.__name__)
+
+    def _offline_recap(self, now: float) -> None:
+        """v9.5: one recap once the missing history is back (job history, Query Store, Power BI), or after 15 minutes at the latest."""
+        o = self._offline
+        if not o:
+            return
+        pbi = getattr(self, "pbi", None)
+        pbi_ok = pbi is None or not self.cfg.pbi_enabled or (pbi._last_poll >= o["t1"] and not pbi._busy)
+        if not (self._jobhist_ts >= o["t1"] and o.get("qs_done") and pbi_ok) and now - o["since"] < 900:
+            return
+        from . import offline
+        r = offline.build(self.db, o["t0"], o["t1"], o.get("queries"), now, jobs_ok=self._jobhist_ts >= o["t1"])
+        self.db.set_kv("offline_recap", r)
+        self._offline = None
+        if r["level"] in ("warn", "info"):       # everything fine: shown in the app, no notification
+            self._push_info(offline.push_payload(r, self.cfg.server), "offline")
+
+    def _check_fixes(self, now: float) -> None:
+        from . import fixes
+        for a in fixes.finish_due(self.db, now):
+            self._push_info(fixes.push_payload(a, self.cfg.server), "fix_result")
+
+    def _push_info(self, payload: dict, kind: str) -> None:
+        """A push that is not an alert: ignores the severity threshold, respects the kinds muted on each device."""
+        push = self.push
+        if push is not None and push.available:
+            threading.Thread(target=push.send, args=(payload, lambda s: not push._muted(s, kind)), daemon=True).start()
 
     def _archive_tick(self, now: float) -> None:
         a = self.archiver
@@ -320,6 +358,8 @@ class Collector:
         cadence = {"resources": cfg.slow_interval_sec, "jobs": cfg.jobs_refresh_sec,
                    "deadlocks": cfg.deadlock_refresh_sec, "qstats": cfg.qstats_refresh_sec,
                    "jobhist": cfg.job_history_refresh_sec, "jobdefs": cfg.job_definitions_refresh_sec}
+        if cfg.procstats_refresh_sec:
+            cadence["procstats"] = cfg.procstats_refresh_sec
         if cfg.querystore_refresh_sec:
             cadence["querystore"] = cfg.querystore_refresh_sec
             self._slow_due.setdefault("querystore", self._started + (0 if cfg.demo else 180))   # after the maintenance check that tells where Query Store is ON
@@ -346,11 +386,15 @@ class Collector:
         if resync:
             parts |= {"jobcheck", "jobhist"} if not cfg.demo else {"jobhist"}
             self._slow_due["jobcheck"] = now + 86400
-        if not parts:
+        off = self._offline
+        if not parts and not (off and not off.get("qs_done")):
             return
         for p in parts:
             self._slow_due[p] = now + cadence[p]
         src = self._slow_src if (self.async_slow and self._slow_src is not None) else self.source
+        if off and not off.get("qs_done"):      # v9.5: once per pause, right after the restart
+            parts.add("offline_qs")
+            src.offline_window = (off["t0"], off["t1"])
         src.jobhist_last = job_history.last_instance(self.db)
         src.jobhist_full, src.jobhist_days = False, 0
         if "jobcheck" in parts and hasattr(src, "jobhist_check"):
@@ -382,6 +426,13 @@ class Collector:
             log.exception("slow cycle failed")
             return
         self.slow_errors = raw.get("errors", {})
+        if "offline_qs" in parts:
+            off["queries"], off["qs_done"] = raw.get("offline_qs"), True
+        if raw.get("procstats"):
+            with self.db._lock:
+                self.db.conn.executemany("INSERT INTO procstats VALUES(?,?,?,?,?,?,?)",
+                                         [(now, r["db"], r["obj"], r["execs"], r["elapsed"], r["worker"], r["reads"]) for r in raw["procstats"]])
+                self.db.conn.commit()
         res = raw.get("resources")
         io_rates: list[dict] = []
         if res is not None:
@@ -405,6 +456,8 @@ class Collector:
                 self._process_jobhist(now, raw)
             except Exception:  # noqa: BLE001  (job analysis must never break the monitor)
                 log.exception("job history copy failed")
+            if "jobhist" in raw and "jobhist" not in self.slow_errors:
+                self._jobhist_ts = now
         if "ssis" in raw:
             self.db.set_kv("ssis", raw["ssis"])
         if "querystore" in raw:

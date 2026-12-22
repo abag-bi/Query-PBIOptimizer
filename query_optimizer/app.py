@@ -324,10 +324,23 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
                 "config_path": cfg.config_path or str(config_store.config_path()), "version": __version__, "root": str(ROOT),
                 "supervised": os.environ.get("QOA_SUPERVISED") == "1", "demo": cfg.demo}
 
+    def settings_apply(updates: dict) -> list[str]:
+        """Validate, save and apply settings already converted to their type. Returns the ones that need a restart."""
+        config_store.validate({**cfg.__dict__, **updates})
+        if not cfg.demo or cfg.config_path:
+            config_store.save(updates, Path(cfg.config_path) if cfg.config_path else None)
+        for k, v in updates.items():
+            setattr(cfg, k, v)
+        app.state.auth.reload()
+        if any(k.startswith("history_") for k in updates):
+            collector.archiver.reset()
+        db.audit("dashboard", "settings_changed", None, {"keys": [k for k in updates if k not in settings_schema.SECRETS]})
+        return [k for k in updates if settings_schema.FIELDS[k].get("restart")]
+
     @app.put("/api/settings")
     async def settings_put(request: Request):
         body = await request.json()
-        updates, restart = {}, []
+        updates = {}
         try:
             for k, v in body.items():
                 f = settings_schema.FIELDS.get(k)
@@ -344,20 +357,9 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
                     updates[k] = val
             if not updates:
                 return {"ok": True, "changed": [], "restart_required": []}
-            cur = {**cfg.__dict__}
-            config_store.validate({**cur, **updates})
-            if not cfg.demo or cfg.config_path:
-                config_store.save(updates, Path(cfg.config_path) if cfg.config_path else None)
+            restart = settings_apply(updates)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        for k, v in updates.items():
-            setattr(cfg, k, v)
-            if settings_schema.FIELDS[k].get("restart"):
-                restart.append(k)
-        app.state.auth.reload()
-        if any(k.startswith("history_") for k in updates):
-            collector.archiver.reset()
-        db.audit("dashboard", "settings_changed", None, {"keys": [k for k in updates if k not in settings_schema.SECRETS]})
         return {"ok": True, "changed": list(updates), "restart_required": restart}
 
     @app.post("/api/settings/password")
@@ -686,7 +688,11 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
     async def incident_resolve(iid: int, request: Request):
         b = await request.json()
         try:
-            return _inc.resolve(db, iid, str(b.get("outcome") or ""), str(b.get("cause") or ""), str(b.get("action") or ""))
+            r = _inc.resolve(db, iid, str(b.get("outcome") or ""), str(b.get("cause") or ""), str(b.get("action") or ""))
+            if r["outcome"] == "falso allarme" and r.get("case_key"):       # v9.5: più falsi allarmi uguali, una proposta
+                from . import noise
+                r["noise"] = next(iter(noise.proposals(db, cfg, case=r["case_key"])), None)
+            return r
         except KeyError:
             raise HTTPException(404, "incidente non trovato")
         except ValueError as e:
@@ -1014,6 +1020,8 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
 
     from . import v7api as _v7
     _v7.register(app, db, cfg, collector, analyzer)
+    from . import v95api as _v95
+    _v95.register(app, db, cfg, settings_apply)
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():

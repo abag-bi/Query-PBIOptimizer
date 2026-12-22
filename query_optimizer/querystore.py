@@ -63,6 +63,41 @@ def collect(conn, databases: list[dict], max_dbs: int = 20) -> dict:
     return out
 
 
+WINDOW_SQL = """
+SET NOCOUNT ON;
+WITH w AS (
+  SELECT p.query_id, SUM(r.count_executions) AS execs, SUM(r.avg_duration * r.count_executions) / 1000.0 AS total_ms, MAX(r.max_duration) / 1000.0 AS max_ms
+  FROM sys.query_store_plan p
+  JOIN sys.query_store_runtime_stats r ON r.plan_id = p.plan_id
+  JOIN sys.query_store_runtime_stats_interval i ON i.runtime_stats_interval_id = r.runtime_stats_interval_id
+  WHERE i.end_time > DATEADD(second, -{a}, SYSUTCDATETIME()) AND i.start_time < DATEADD(second, -{b}, SYSUTCDATETIME())
+  GROUP BY p.query_id HAVING MAX(r.max_duration) >= {min_us}
+)
+SELECT TOP 10 w.query_id, w.execs, CONVERT(float, w.total_ms) AS total_ms, CONVERT(float, w.max_ms) AS max_ms,
+       OBJECT_NAME(q.object_id) AS obj, LEFT(t.query_sql_text, 400) AS stmt
+FROM w JOIN sys.query_store_query q ON q.query_id = w.query_id
+JOIN sys.query_store_query_text t ON t.query_text_id = q.query_text_id
+ORDER BY w.total_ms DESC;
+"""
+
+
+def window(conn, databases: list[dict], t0: float, t1: float, now: float | None = None, min_s: int = 60, max_dbs: int = 20) -> dict:
+    """v9.5: slow queries that ran between t0 and t1 (the monitor was off), from the databases with Query Store ON."""
+    now = now or time.time()
+    out: dict = {"enabled": [d["db"] for d in databases if d.get("query_store")], "known": bool(databases), "rows": [], "errors": {}}
+    sql = WINDOW_SQL.format(a=int(max(now - t0, 0)), b=int(max(now - t1, 0)), min_us=int(min_s * 1_000_000))
+    cur = conn.cursor()
+    for db in out["enabled"][:max_dbs]:
+        try:
+            cur.execute(f"USE [{db.replace(']', ']]')}]")
+            out["rows"] += [{**r, "db": db} for r in _rows_after(cur, sql)]
+        except Exception as e:  # noqa: BLE001
+            out["errors"][db] = f"{type(e).__name__}: {str(e)[:160]}"
+    out["rows"].sort(key=lambda r: -(r["total_ms"] or 0))
+    out["rows"] = out["rows"][:10]
+    return out
+
+
 def _attach_diffs(conn, regs: list[dict]) -> None:
     """For the worst few regressions fetch both plans (XML) and keep only the readable difference, not the XML."""
     from . import plans

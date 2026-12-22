@@ -67,6 +67,12 @@ def summary(cfg, db, collector, pbi=None) -> dict:
                                 for r in (live.get("requests") or [])], key=lambda r: -r["elapsed_s"])[:8],
         "pbi": None, "kinds": TITLES,
     }
+    from . import fixes, noise, offline, week
+    try:      # v9.5: le stesse novità della pagina iniziale
+        out["recap"], out["week"], out["noise"], out["fixes"] = offline.current(db), week.top(db), noise.proposals(db, cfg)[:3], fixes.ready(db)
+    except Exception:  # noqa: BLE001  (la schermata «Ora» deve arrivare comunque)
+        import logging
+        logging.getLogger("qoa.mobile").exception("today cards failed")
     if pbi is not None:
         try:
             _, ov = pbi.overview(24)
