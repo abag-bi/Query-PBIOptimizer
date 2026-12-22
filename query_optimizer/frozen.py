@@ -56,7 +56,9 @@ def setup_io(interactive: bool = False) -> bool:
 
     streams = (("stdin", -10, "r"), ("stdout", -11, "w"), ("stderr", -12, "w"))
     for name, num, mode in streams:
-        if getattr(sys, name) is not None:
+        cur = getattr(sys, name)
+        if cur is not None:
+            cur.reconfigure(encoding="utf-8", errors="replace")     # collegato a un file o a un programma: sempre UTF-8
             continue
         h = k.GetStdHandle(num)
         if not h or h == ctypes.c_void_p(-1).value or k.GetFileType(h) not in (1, 3):       # 1 = file, 3 = pipe

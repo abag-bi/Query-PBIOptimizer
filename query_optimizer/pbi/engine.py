@@ -358,6 +358,11 @@ class PbiEngine:
                          "runs_7d": sum(1 for h in hs if h["start_ts"] > now - 7 * 86400),
                          "median_min": sorted(durs)[len(durs) // 2] if durs else None})
             r = rows[-1]
+            # v9.6: cosa serve leggere per primo: fino a quando sono buoni i dati, come sono andati gli ultimi refresh, causa e rimedio
+            r["last_ok"] = max((h["end_ts"] for h in hs if h["status"] == "Completed" and h["end_ts"]), default=None)
+            r["outcomes"] = [h["status"] for h in hs[-10:]]
+            if s in ("Failed", "Disabled"):
+                r["cause"] = insights.hint(f"{lr.get('error_message') or ''} {lr.get('error_code') or ''}")
             if s == "Unknown" and not r["end_ts"] and r["median_min"]:
                 r["eta_ts"] = r["start_ts"] + r["median_min"] * 60
             m = meta.get(d["dataset_id"])
