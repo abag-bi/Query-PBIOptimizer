@@ -11,6 +11,12 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.8: finestra di aggiornamento con avanzamento
+
+- La finestra «Nuova versione» mostra le novità in un elenco leggibile, la data di uscita e se il Setup è già stato scaricato.
+- Dopo «Installa ora» c'è una barra: percentuale vera, MB, velocità e tempo rimasto per il download; per l'installazione, mentre QOA è chiuso, una percentuale **stimata** («circa») sulla durata dell'ultimo aggiornamento di quel PC.
+- Alla fine dice se è andata bene o se è stata rimessa la versione precedente, con il pulsante «Riprova». La finestra usata durante un aggiornamento è quella della versione di partenza: si vede quindi dall'aggiornamento successivo alla 9.8.
+
 ## v9.7: le schede sotto i grafici del Tempo reale si leggono
 
 - **Adesso, Nel periodo, Problemi e storico** rifatte. Ogni argomento ha il suo riquadro con un titolo in chiaro; quelli senza niente da mostrare spariscono e diventano una riga sola («Nessun blocco. Nessuna query in corso.»).
