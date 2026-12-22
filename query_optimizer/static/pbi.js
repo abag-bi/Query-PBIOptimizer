@@ -75,7 +75,7 @@
       `<circle cx="${w - 2}" cy="${(h - 3 - (last - mn) / r * (h - 6)).toFixed(1)}" r="2.6" fill="${hot ? 'var(--warn)' : 'var(--acc)'}"/></svg>`;
   }
   const SLA = {ok: 'in tempo', wait: 'atteso', risk: 'a rischio', late: 'in ritardo', miss: 'mancata', off: 'non oggi'};
-  const slaChip = x => x ? `<span class="sla ${x.state}" title="${esc(x.why)}">⏰ ${esc(x.deadline)} · ${SLA[x.state] || x.state}</span>` : '';
+  const slaChip = x => x ? `<span class="sla ${x.state}" title="${esc(x.why)}">${esc(x.deadline)} · ${SLA[x.state] || x.state}</span>` : '';
   function prog(r) {      // previsione di fine di un refresh in corso, dalla mediana delle durate
     if (!r.eta_ts) return `<span class="mut">in corso da ${dur((now() - r.start_ts) / 60)}</span>`;
     const tot = r.eta_ts - r.start_ts, done = now() - r.start_ts, p = Math.min(100, done / tot * 100), over = done > tot;
@@ -157,7 +157,7 @@ async function tick() {
 
   // ---------- viste ----------
   const R = {};
-  const head = (t, lead, right) => `<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 class="t">${t}</h2><p class="lead">${lead || ''}</p></div><div class="row">${right || ''}</div></div>`;
+  const head = (t, lead, right) => `<div class="row hd"><div><h2 class="t">${t}</h2><p class="lead">${lead || ''}</p></div><div class="row">${right || ''}</div></div>`;
   const skel = n => Array.from({length: n}, () => '<div class="skel"></div>').join('');
 
   // quando: giorno in parole e ora («oggi 05:23»), più facile da leggere di «10 h fa» quando conta la freschezza dei dati
@@ -222,7 +222,7 @@ async function tick() {
     const r = x.r, rep = isBad(r) && r.fails_7d > 2 ? ` · fallito ${r.fails_7d} volte su ${r.runs_7d} in 7 giorni` : '';
     return `<div class="prob ${x.k}"><div class="pt"><b>${esc(r.dataset_name)}</b> <span class="mut">${esc(r.workspace_name || '')}${r.muted_until ? ' · avvisi silenziati' : ''}</span></div>
       <div class="pw">${esc(x.title)}</div>${x.why ? `<div class="mut">${esc(x.why.slice(0, 220))}</div>` : ''}${x.todo ? `<div class="pd"><b>Cosa fare.</b> ${esc(x.todo)}</div>` : ''}
-      <div class="mut">Dati fermi a: ${quando(r.last_ok)}${rep}</div>
+      <div class="mut">${r.last_ok ? 'Dati fermi a ' + quando(r.last_ok) : 'Nessun refresh riuscito negli ultimi 15 giorni'}${rep}</div>
       <div class="row pa">${r.status === 'Failed' && r.source !== 'rs' ? `<button class="pri" data-rf="${esc(r.dataset_id)}">Riprova il refresh</button>` : ''}<button data-ds="${esc(r.dataset_id)}">Apri il dataset</button></div></div>`;
   }
   function bindLines(root) {
@@ -291,7 +291,7 @@ function daily(el, rows) {
 let DSF = {q: '', st: '', ws: '', sort: 'status'};
   const SEL = new Set();
   const OUT = {Completed: ['ok', 'riuscito'], Failed: ['crit', 'fallito'], Disabled: ['crit', 'disattivato'], Cancelled: ['warn', 'annullato'], Unknown: ['run', 'in corso']};
-  const outs = v => v && v.length ? `<span class="outs" role="img" aria-label="Ultimi ${v.length} refresh: ${v.filter(x => x === 'Completed').length} riusciti" title="Ultimi ${v.length} refresh, il più recente a destra: ${v.map(x => (OUT[x] || ['', x])[1]).join(', ')}">${v.map(x => `<i class="${(OUT[x] || [''])[0]}"></i>`).join('')}</span>` : '<span class="mut">—</span>';
+  const outs = v => v && v.length ? `<span class="outs" role="img" aria-label="Ultimi ${v.length} refresh: ${v.filter(x => x === 'Completed').length} riusciti" title="Ultimi ${v.length} refresh, il più recente a destra: ${v.map(x => (OUT[x] || ['', x || 'esito non letto'])[1]).join(', ')}">${v.map(x => `<i class="${(OUT[x] || [''])[0]}"></i>`).join('')}</span>` : '<span class="mut">—</span>';
   const DSST = [['', 'Tutti', () => true], ['Failed', 'Falliti', isBad], ['Unknown', 'In corso', d => d.status === 'Unknown'], ['Completed', 'Aggiornati', d => d.status === 'Completed'], ['sla', 'Con scadenza', d => !!d.sla]];
   R.ds = function (el, refresh) {
     if (!OV) { el.innerHTML = skel(10); return; }
@@ -483,7 +483,7 @@ function renderCtx(el, cx) {
   }
   function lineage(el, m, tj) {      // grafo job → tabelle → dataset, colorato con lo stato dei job
     if (!el) return;
-    if (!tj || !tj.rows || !tj.rows.length) { el.innerHTML = '<div class="empty">Premi «Trova tabelle e job» per vedere da quali job dipende il dataset.</div>'; return; }
+    if (!tj || !tj.rows || !tj.rows.length) { el.innerHTML = tj ? '<div class="empty">Nessun job collegato a questo dataset.</div>' : '<div class="empty">Premi «Trova tabelle e job» per vedere da quali job dipende il dataset.</div>'; return; }
     const rows = tj.rows.slice(0, 40), jobs = [...new Set(rows.map(r => r.job || '(nessun job)'))];
     const col = st => ({Failed: 'var(--crit)', Cancelled: 'var(--warn)', Retry: 'var(--warn)', Running: 'var(--run)', Succeeded: 'var(--ok)', View: 'var(--mut)'})[st] || 'var(--mut)';
     const RH = 24, H = Math.max(rows.length, jobs.length) * RH + 10, W = 760, x1 = 8, w1 = 210, x2 = 290, w2 = 250, x3 = 600, w3 = 150;
@@ -531,9 +531,9 @@ function renderCtx(el, cx) {
       (r.rows.length ? `<div class="row" style="margin:8px 0"><span class="mut">${r.rows.length} tabelle${bad ? ` · <b style="color:var(--crit)">${bad} con il job in errore</b>` : ''}</span></div>
       <div class="scroll s" style="max-height:380px"><table><thead><tr><th>Stato job</th><th>Tabella / vista</th><th>Job o procedura</th><th>Ultima esecuzione</th><th class="num">Durata</th><th></th></tr></thead><tbody>` +
         r.rows.map((x, i) => `<tr><td>${chip(x.status)}</td><td><span class="mut">[${esc(x.database)}]</span> ${esc(x.schema)}.<b>${esc(x.table)}</b>${x.linked ? ' <span class="pill" title="collegata esplicitamente">🔗</span>' : ''}</td>
-          <td>${esc(x.job || '—')}<div class="mut" style="font-size:11px">${esc(x.job_type)}${x.auto_retry === 0 ? ' · retry manuale' : x.max_retries ? ' · retry ×' + x.max_retries : ''}</div>${x.status === 'Failed' && x.message ? `<div class="err" title="${esc(x.message)}">${esc(x.message)}</div>` : ''}</td>
+          <td>${esc(x.job || '—')}<div class="mut" style="font-size:11px">${esc(JT[x.job_type] || x.job_type)}${x.auto_retry === 0 ? ' · rilancio a mano' : x.max_retries ? ` · fino a ${x.max_retries} tentativi` : ''}</div>${x.status === 'Failed' && x.message ? `<div class="err" title="${esc(x.message)}">${esc(x.message)}</div>` : ''}</td>
           <td class="mut" style="white-space:nowrap">${x.running_since ? 'in corso dal ' + esc(x.running_since.slice(11, 16)) : esc((x.last_run || '—').slice(0, 16))}</td><td class="num">${x.dur_s != null ? dur(x.dur_s / 60) : '—'}</td>
-          <td class="num" style="white-space:nowrap">${x.job_type === 'AGENT_JOB' && x.status !== 'Running' ? `<button class="ghost" data-job="${esc(x.job)}" title="Avvia il job SQL Agent">▶</button>` : ''}<button class="ghost" data-map="${i}" title="Modifica mapping e retry policy">✎</button></td></tr>`).join('') + '</tbody></table></div>' : '');
+          <td class="num" style="white-space:nowrap">${x.job_type === 'AGENT_JOB' && x.status !== 'Running' ? `<button class="ghost" data-job="${esc(x.job)}" title="Avvia il job SQL Agent">Avvia</button> ` : ''}<button class="ghost" data-map="${i}" title="Cambia il job e cosa fare se fallisce">Modifica</button></td></tr>`).join('') + '</tbody></table></div>' : '');
     el.querySelectorAll('button[data-job]').forEach(b => b.onclick = async () => {
       if (!await ask({title: 'Avviare il job SQL Agent?', html: `Il job <b>${esc(b.dataset.job)}</b> parte subito su SQL Server. Se è già in esecuzione non viene avviato una seconda volta.`, ok: '▶ Avvia il job'})) return;
       try { await post('/api/pbi/job/start', {job: b.dataset.job}); toast('Job avviato'); } catch (e) { toast(e.message, true); }
@@ -541,7 +541,7 @@ function renderCtx(el, cx) {
     el.querySelectorAll('button[data-map]').forEach(b => b.onclick = () => { const x = r.rows[+b.dataset.map]; editMapping({mapping_id: x.mapping_id, database_name: x.database, schema_name: x.schema, table_name: x.table}, () => loadTJ(id, false)); });
   }
   async function runPipeline(id) {
-    const force = await ask({title: 'Eseguire la pipeline?', html: 'La pipeline controlla i job SQL Agent che caricano le tabelle del dataset e rilancia quelli in errore con la loro retry policy. Poi:',
+    const force = await ask({title: 'Controllare i job e aggiornare?', html: 'QOA controlla i job SQL Agent che caricano le tabelle del dataset e rilancia quelli in errore, secondo le regole di ogni collegamento. Poi:',
       choices: [{v: '1', label: 'Avvia sempre il refresh', desc: 'anche se qualche tabella non è pronta (come il pulsante del PBI Manager)'},
         {v: '0', label: 'Avvia il refresh solo se tutte le tabelle sono pronte', desc: 'se un job resta in errore il refresh non parte e lo trovi nel log'}], ok: '▶ Esegui la pipeline'});
     if (force == null) return;
@@ -704,11 +704,12 @@ function renderCtx(el, cx) {
         ${compact ? '' : `<td class="num" ${r.slow ? 'style="color:var(--warn)"' : ''}>${r.slow}</td><td class="num" ${r.errors ? 'style="color:var(--crit)"' : ''}>${r.errors}</td>`}</tr>`; }).join('') + '</tbody></table></div>';
   }
   R.rs = async function (el) {
-    el.innerHTML = head('Power BI Report Server', 'Report più lenti, dove va il tempo (recupero dati, elaborazione, rendering) e chi li usa. Dati da ExecutionLog3 del catalogo.',
+    el.innerHTML = head('Power BI Report Server', 'I report più lenti, dove va il tempo e chi li usa.',
       `<select id="rsH"><option value="24">24 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select>`) + `<div id="rsB">${skel(8)}</div>`;
     const load = async () => {
       const h = +$('rsH').value, r = await api('/api/pbi/reports?hours=' + h);
       if (!r.reports.length && !(OV && OV.rs)) { $('rsB').innerHTML = `<div class="info">Report Server non attivo o ancora senza dati. Attivalo da <a href="#set" onclick="PBI.show('set')">Impostazioni</a> (serve la lettura del database ReportServer).</div>`; return; }
+      if (!r.reports.length) { $('rsB').innerHTML = '<div class="card"><div class="empty">Nessun report aperto in questo periodo.</div></div>'; return; }
       const mx = Math.max(...r.hourly.map(x => x.n), 1);
       $('rsB').innerHTML = `<div class="legend" style="margin-bottom:8px"><span><i style="background:var(--acc)"></i>recupero dati</span><span><i style="background:var(--pbi)"></i>elaborazione</span><span><i style="background:var(--ok)"></i>rendering</span></div>
         <div class="grid"><div class="card wide"><h3>Report</h3>${rsTable(r.reports)}</div>
@@ -727,7 +728,7 @@ function renderCtx(el, cx) {
   }
   R.ssas = function (el) {
     const s = OV && OV.ssas;
-    el.innerHTML = head('Modello tabulare SSAS', 'Sessioni, comandi e processing del modello che alimenta i report (stessi dati della scheda SSAS del monitor SQL Server).') +
+    el.innerHTML = head('Modello tabulare SSAS', 'Chi sta usando il modello che alimenta i report e quali comandi sono in corso.') +
       (!s ? `<div class="info">Nessun server SSAS configurato: aggiungilo in Impostazioni del monitor SQL Server, sezione «SSAS (opzionale)».</div>` :
         `<div class="grid">${s.servers.map(v => `<div class="card wide"><h3>${esc(v.name)} ${v.ok ? '<span class="chip ok">ok</span>' : `<span class="chip crit">${esc(v.error || '')}</span>`}</h3>
         <div class="sec">Comandi in corso</div><table><thead><tr><th>Sessione</th><th class="num">Durata</th><th class="num">CPU</th><th>Comando</th></tr></thead><tbody>${(v.commands || []).map(c => `<tr><td>${esc(c.SESSION_SPID)}</td><td class="num">${dur((c.COMMAND_ELAPSED_TIME_MS || 0) / 60000)}</td><td class="num">${dur((c.COMMAND_CPU_TIME_MS || 0) / 60000)}</td><td class="mono">${esc((c.COMMAND_TEXT || '').slice(0, 300))}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">nessuno</td></tr>'}</tbody></table>
@@ -777,7 +778,7 @@ function renderCtx(el, cx) {
         await post('/api/pbi/mappings', {database_name: $('fDb').value.trim(), schema_name: $('fSc').value.trim(), table_name: $('fTb').value.trim(), job_type: $('fTy').value,
           job_name: $('fJb').value.trim(), proc_schema: $('fPs').value.trim(), proc_name: $('fPn').value.trim(), is_active: $('fAc').checked ? 1 : 0, notes: $('fNo').value,
           auto_retry: $('fAr').checked ? 1 : 0, max_retries: +$('fMr').value, retry_delay_seconds: +$('fRd').value, backoff_factor: +$('fBf').value, alert_after_attempt: +$('fAa').value});
-        $('dlg').close(); toast('Collegamento salvato'); after && after();
+        $('dlg').close(); toast('Collegamento salvato'); if (after) after(); else if (CUR === 'map') R.map($('view'));
       } catch (e) { $('fErr').textContent = e.message; }
     };
   }
@@ -787,8 +788,8 @@ function renderCtx(el, cx) {
   R.disc = async function (el) {
     el.innerHTML = head('Ricerca automatica', 'QOA legge procedure, viste e job dei database scelti (Discovery) e propone i collegamenti tra tabelle e job. Decidi tu quali importare.') +
       `<div class="grid"><div class="card"><h3>Database <span class="row"><button class="ghost" id="dcAll">Tutti</button><button class="ghost" id="dcNone">Nessuno</button></span></h3><input type="search" id="dcF" placeholder="Filtra database…" style="width:100%;margin-bottom:8px"><div class="scroll s" id="dcDbs">${skel(5)}</div>
-        <div class="row" style="margin-top:10px"><button class="pbi" id="dcGo">Cerca i collegamenti</button><span class="mut" id="dcSt"></span></div></div>
-        <div class="card"><h3>Come funziona</h3><div class="mut">1. sys.sql_expression_dependencies: procedure → tabelle lette e scritte<br>2. testo delle procedure: <span class="mono">SELECT/INSERT … INTO</span> (anche cross-database)<br>3. viste → tabelle base (anche vista su vista)<br>4. passi T-SQL dei job: <span class="mono">EXEC procedura</span><br><br>Il risultato è tabella/vista → procedura → job, da importare nei mapping.</div></div>
+        <div class="row" style="margin-top:10px"><button class="pri" id="dcGo">Cerca i collegamenti</button><span class="mut" id="dcSt"></span></div></div>
+        <div class="card"><h3>Come funziona</h3><ol class="mut" style="margin:0;padding-left:18px;line-height:1.7"><li>Scegli i database da cui leggono i tuoi dataset.</li><li>QOA legge procedure, viste e job per capire quale job scrive ogni tabella. Su SQL Server non modifica niente.</li><li>Controlla l'elenco e importa i collegamenti giusti.</li></ol></div>
         <div class="card wide" id="dcRes" hidden></div></div>`;
     let dbs = [];
     try { dbs = await api('/api/pbi/databases'); } catch (e) { $('dcDbs').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }

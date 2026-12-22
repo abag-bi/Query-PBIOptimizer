@@ -360,7 +360,8 @@ class PbiEngine:
             r = rows[-1]
             # v9.6: cosa serve leggere per primo: fino a quando sono buoni i dati, come sono andati gli ultimi refresh, causa e rimedio
             r["last_ok"] = max((h["end_ts"] for h in hs if h["status"] == "Completed" and h["end_ts"]), default=None)
-            r["outcomes"] = [h["status"] for h in hs[-10:]]
+            # «in corso» vale solo per l'ultimo: se dopo ne è partito un altro, l'esito non è mai stato letto
+            r["outcomes"] = [h["status"] if h["status"] != "Unknown" or h is hs[-1] else "" for h in hs[-10:]]
             if s in ("Failed", "Disabled"):
                 r["cause"] = insights.hint(f"{lr.get('error_message') or ''} {lr.get('error_code') or ''}")
             if s == "Unknown" and not r["end_ts"] and r["median_min"]:
@@ -507,7 +508,7 @@ class PbiEngine:
                     "databases": [], "method": None, "ts": time.time()}
         allm = self.store.mappings(dbs)
         if not allm:
-            return {"rows": [], "info": f"Nessun mapping per: {', '.join(dbs)}. Usa Discovery per importarli.", "databases": dbs, "method": None, "ts": time.time()}
+            return {"rows": [], "info": f"Nessun job collegato alle tabelle di {', '.join(dbs)}: cercali da «Job collegati», scheda «Ricerca automatica».", "databases": dbs, "method": None, "ts": time.time()}
         explicit = {(t["schema_name"].lower(), t["table_name"].lower()) for t in cached if t["schema_name"].lower() != "datasource"}
         maps, method, fuzzy_n = None, None, 0
         if explicit:
@@ -560,7 +561,7 @@ class PbiEngine:
                     maps, method = f, "probe" + (f" ({fuzzy_n} per nome simile)" if fuzzy_n else "")
         if maps is None:
             maps = allm
-            info = ("Power BI non autenticato: " if c is None else "Nomi delle tabelle Power BI diversi dai nomi SQL: ") + f"mostro tutti i {len(allm)} mapping dei database sorgente."
+            info = ("Power BI non autenticato: " if c is None else "Nomi delle tabelle Power BI diversi dai nomi SQL: ") + f"mostro tutti i {len(allm)} collegamenti dei database sorgente."
         else:
             info = f"{len(maps)}/{len(allm)} tabelle SQL del modello ({method})"
         if progress:

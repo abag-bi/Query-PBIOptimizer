@@ -11,6 +11,14 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.6: niente console, Power BI più leggibile
+
+- **Nessuna finestra di console.** `QOA.exe` ora è un programma a finestre. Prima era un programma da console che chiedeva di nasconderla, e Windows Terminal (predefinito in Windows 11) ignora quella richiesta: restava aperta una finestra vuota. I comandi interattivi (`QOA.exe settings`, `password`, `doctor`...) aprono una finestra propria.
+- **Power BI, 7 voci invece di 11**: Oggi, Dataset, Orari, Errori, Report e modello (solo se configurato), Job collegati, Impostazioni.
+- **Oggi** elenca i dataset da sistemare con causa, cosa fare, fino a quando sono buoni i dati e il pulsante per riprovare.
+- **Dataset**: meno colonne, filtri con i conteggi, ultimi 10 esiti a colpo d'occhio. La scheda del dataset è divisa in Riepilogo, Tabelle e job, Storico.
+- **Impostazioni** divise per argomento: si vedono solo i campi che servono, le opzioni avanzate sono chiuse.
+
 ## v9.5: meno rumore, più risposte
 - **Come faccio a…**: il punto interrogativo in alto (o Ctrl+K, o Strumenti sul telefono) apre una guida con i passi per attivare
   e gestire ogni funzione. Dice se è già accesa e il pulsante porta al campo giusto, evidenziato.
