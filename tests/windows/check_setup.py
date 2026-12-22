@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+STARTS = 12
 SILENT = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
 
 
@@ -124,6 +125,11 @@ def check_install(base: Path, setup: Path, version: str) -> None:
     time.sleep(3)
     assert not visible_windows(), f"finestre visibili: {visible_windows()}"
     print("nessuna finestra di console aperta")
+    step(f"{STARTS} avvii di seguito")          # un avvio che riesce solo qualche volta non deve passare
+    for _ in range(STARTS):
+        stop_qoa()
+        subprocess.Popen([str(root / "QOA.exe"), "--no-browser"], cwd=root, creationflags=0x8 | 0x200, close_fds=True)
+        wait_version(port, version)
     stop_qoa()
 
 
@@ -158,7 +164,10 @@ def check_rollback(base: Path, setup: Path, version: str) -> None:
 
 
 def show_logs(base: Path) -> None:
-    for f in [*base.glob("*/data/updates/update.log"), *base.glob("*/data/monitor.out.log")]:
+    print(subprocess.run(["tasklist", "/FI", "IMAGENAME eq QOA*", "/V"], capture_output=True, text=True).stdout)
+    for d in Path(tempfile.gettempdir()).glob("_MEI*"):
+        print(d, len(list(d.rglob("*"))), "file, _sqlite3:", (d / "_sqlite3.pyd").exists())
+    for f in [*base.glob("*/data/updates/update.log"), *base.glob("*/data/tray.log"), *base.glob("*/data/monitor.out.log")]:
         print(f"\n--- {f.relative_to(base)}\n" + f.read_text(encoding="utf-8", errors="replace")[-3000:], flush=True)
 
 
