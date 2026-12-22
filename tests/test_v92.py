@@ -11,10 +11,10 @@ STATIC = ROOT / "query_optimizer" / "static"
 def test_realtime_keeps_all_ten_charts_and_sections():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     rt = html[html.index('<main id="mainRT">'):html.index('<main id="mainINC"')]
-    for cv in ("cCpu", "cBatch", "cBlk", "cPle", "cMem", "cWaitT", "cDisk", "cLog", "cTemp", "cTx", "cWaits"):
+    for cv in ("cCpu", "cBatch", "cBlk", "cPle", "cMem", "cWaitT", "cDisk", "cLog", "cTemp", "cTx"):
         assert f'id="{cv}"' in rt, cv
     # tutte le sezioni della 9.1 sono ancora nel Tempo reale (ora divise in tre schede)
-    for sec in ("chains", "etaBox", "anoms", "reqs", "gantt", "byuser", "jobs", "fails", "res", "topq", "io", "dl", "recur", "maint", "ssas", "hist"):
+    for sec in ("chains", "etaBox", "anoms", "reqs", "gantt", "byuser", "waitBox", "fails", "res", "topq", "io", "dl", "recur", "maint", "ssas", "hist"):
         assert f'id="{sec}"' in rt, sec
     assert 'id="range"' in rt and 'id="rtCharts"' in rt and 'id="rtTabs"' in rt
     assert "/static/v92.js" in html and "/static/v92.css" in html

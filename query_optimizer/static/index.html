@@ -169,6 +169,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
 </style>
 <link rel="stylesheet" href="/static/v92.css">
 <link rel="stylesheet" href="/static/v96.css">
+<link rel="stylesheet" href="/static/rtpanes.css">
 </head>
 <body>
 <header>
@@ -251,41 +252,40 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
     <div class="card rtc" data-c="cTemp" data-g="Disco e log"><div class="rth"><div class="rtt"><small>Disco e log<span class="pinb">fissato</span></small><h2>tempdb (MB totali sessioni)</h2></div><div class="rtv"><b id="v-cTemp">–</b></div><button class="rtm" aria-label="Opzioni del grafico" aria-haspopup="true" onclick="rtMenu(event,'cTemp')">⋯</button></div><div class="chart"><canvas id="cTemp"></canvas></div></div>
   </section>
   <section class="card rtlow">
-    <div class="ptabs" role="tablist" id="rtTabs"><button role="tab" data-p="now" class="on">Adesso</button><button role="tab" data-p="per">Nel periodo</button><button role="tab" data-p="hist">Problemi e storico</button></div>
+    <div class="ptabs" role="tablist" id="rtTabs"><button role="tab" data-p="now" class="on">Adesso<span id="tabNow"></span></button><button role="tab" data-p="per">Nel periodo</button><button role="tab" data-p="hist">Problemi e storico<span id="tabHist"></span></button></div>
     <div class="rtpane" data-p="now">
-      <div class="sub"><h2><span id="reqTitle">Richieste attive</span>
-        <span class="tools"><input type="search" id="rq" placeholder="filtra utente, db, programma, query…" oninput="renderReqs()" size="30">
-        <button onclick="location='/api/export/requests.csv?minutes='+Math.min(1440,+$('range').value)">CSV</button></span></h2>
-        <div id="reqs" class="scroll" style="max-height:380px"></div></div>
-      <div class="grid2">
-        <div class="sub"><h2>Blocchi in corso</h2><div id="chains" class="scroll"></div></div>
-        <div class="sub"><h2>Fine stimata di job e query in corso</h2><div class="mut" style="margin:-4px 0 6px;font-size:12px">dallo storico (condizionato a quanto è già durata) e dai numeri attuali; intervallo dal 10° al 90° percentile</div><div id="etaBox" class="scroll" style="max-height:340px"></div></div>
-        <div class="sub"><h2>Job in esecuzione vs storico</h2><div id="jobs"></div><h2 style="margin-top:14px">Job falliti (recenti)</h2><div id="fails"></div></div>
-        <div class="sub"><h2>Risorse <span class="mut" id="resAge"></span></h2><div id="res"></div></div>
+      <p class="rquiet" id="nowOk"></p>
+      <section class="rs alert" id="sBlk" hidden><header><h3>Blocchi in corso</h3></header><div id="chains"></div></section>
+      <section class="rs" id="sReq" hidden><header><h3><span id="reqTitle">Query in corso</span> <small id="reqN"></small></h3><span class="sp"></span>
+        <input type="search" id="rq" placeholder="Filtra per utente, database, testo…" aria-label="Filtra le query in corso" oninput="renderReqs()">
+        <button onclick="location='/api/export/requests.csv?minutes='+Math.min(1440,+$('range').value)" title="Tutte le query viste nel periodo scelto">Esporta CSV</button></header><div id="reqs" class="scroll" style="max-height:440px"></div></section>
+      <section class="rs" id="sRun" hidden><header><h3>Job e query lunghe: quando finiscono <small id="runN"></small></h3></header><div id="etaBox"></div></section>
+      <div class="rs2">
+        <section class="rs" id="sFail" hidden><header><h3>Ultimi job falliti</h3></header><div id="fails"></div></section>
+        <section class="rs" id="sRes"><header><h3>Risorse del server</h3><span class="sp"></span><span class="mut" id="resAge"></span></header><div id="res"></div></section>
       </div>
     </div>
     <div class="rtpane" data-p="per" hidden>
-      <div class="grid2">
-        <div class="sub"><h2>Top query nella finestra
-          <select id="qorder"><option value="cpu">CPU</option><option value="reads">letture</option><option value="elapsed">durata</option></select></h2>
-          <div id="topq" class="scroll"></div></div>
-        <div class="sub"><h2>Top wait nel periodo</h2><div class="chart"><canvas id="cWaits"></canvas></div></div>
-        <div class="sub"><h2>Consumo per
-          <select id="bymode" onchange="loadByUser()"><option value="user">utente</option><option value="program">applicazione / job</option><option value="db">database</option></select>
-          <span class="mut" style="text-transform:none">nell'intervallo (max 24 h)</span></h2><div id="byuser" class="scroll"></div></div>
-        <div class="sub"><h2>Latenza I/O per database</h2><div id="io"></div></div>
+      <p class="rnote" id="perNote"></p>
+      <section class="rs"><header><h3>Query più pesanti</h3><span class="sp"></span><label class="mut">In ordine di <select id="qorder"><option value="cpu">CPU</option><option value="reads">pagine lette</option><option value="elapsed">durata</option></select></label></header><div id="topq" class="scroll" style="max-height:460px"></div></section>
+      <div class="rs2">
+        <section class="rs"><header><h3>Cosa hanno aspettato le query</h3></header><div id="waitBox"></div></section>
+        <section class="rs"><header><h3>Velocità dei dischi</h3></header><div id="io"></div></section>
       </div>
-      <div class="sub"><h2>Job nel tempo <span class="mut" style="text-transform:none">blu = in corso · rosso = più lungo del solito · fascia gialla = job in parallelo</span></h2><div id="gantt" class="scroll" style="max-height:340px"></div></div>
+      <section class="rs"><header><h3>Chi ha usato il server <small id="byNote"></small></h3><span class="sp"></span><label class="mut">Raggruppa per <select id="bymode" onchange="loadByUser()"><option value="user">utente</option><option value="program">applicazione o job</option><option value="db">database</option></select></label></header><div id="byuser" class="scroll" style="max-height:400px"></div></section>
+      <section class="rs"><header><h3>Job nel tempo</h3><span class="sp"></span><span class="rleg"><span style="--c:#3fb27f">finito</span><span style="--c:var(--acc)">in corso</span><span style="--c:var(--crit)">più lungo del solito</span><span class="f" style="--c:var(--crit)">fallito</span><span style="--c:#e0a52666">più job insieme</span></span></header><div id="gantt" class="scroll" style="max-height:400px"></div></section>
     </div>
     <div class="rtpane" data-p="hist" hidden>
-      <div class="grid2">
-        <div class="sub"><h2>Anomalie <span><button onclick="loadAnom()">aggiorna</button></span></h2><div id="anoms" class="scroll"></div></div>
-        <div class="sub"><h2>Storico blocchi</h2><div id="hist" class="scroll"></div></div>
-        <div class="sub"><h2>Deadlock recenti</h2><div id="dl"></div></div>
-        <div class="sub"><h2>Problemi ricorrenti <span class="mut" style="text-transform:none">ultimi 7 giorni</span></h2><div id="recur" class="scroll"></div></div>
-        <div class="sub"><h2>Manutenzione e salute</h2><div id="maint" class="scroll"></div></div>
-        <div class="sub" id="ssasCard" style="display:none"><h2>SSAS <span class="mut" style="text-transform:none">sessioni, comandi e processing</span></h2><div id="ssas"></div></div>
+      <p class="rnote" id="histNote"></p>
+      <p class="rquiet" id="histOk"></p>
+      <section class="rs" id="sAnom" hidden><header><h3>Avvisi da vedere <small id="anomN"></small></h3></header><div id="anoms"></div></section>
+      <div class="rs2">
+        <section class="rs" id="sHist" hidden><header><h3>Blocchi del periodo</h3></header><div id="hist" class="scroll" style="max-height:360px"></div></section>
+        <section class="rs" id="sRecur" hidden><header><h3>Problemi che si ripetono</h3><span class="sp"></span><span class="mut">ultimi 7 giorni</span></header><div id="recur" class="scroll" style="max-height:360px"></div></section>
+        <section class="rs" id="sDl" hidden><header><h3>Ultimi deadlock</h3></header><div id="dl" class="scroll"></div></section>
+        <section class="rs" id="ssasCard" hidden><header><h3>Analysis Services (SSAS)</h3></header><div id="ssas"></div></section>
       </div>
+      <section class="rs"><header><h3>Manutenzione</h3><span class="sp"></span><span class="mut" id="maintAge"></span></header><div id="maint"></div></section>
     </div>
   </section>
 </main>
@@ -362,6 +362,7 @@ fetch('/api/me').then(r=>r.json()).then(m=>{const n=(m.user||'').trim();if(n){do
 <script src="/static/toolswitch.js"></script>
 <script src="/static/updatepop.js"></script>
 <script src="/static/welcome.js"></script>
+<script src="/static/rtpanes.js"></script>
 <script>
 const $=id=>document.getElementById(id), dlg=$('dlg');
 // close detail panels with a click on the dark backdrop (Esc already works on <dialog>)
@@ -458,11 +459,6 @@ function line(id,ts,sets,o={}){
         label:c=>`${c.dataset.label}: ${fmtN(c.parsed.y)}${UNITS[c.chart.canvas.id]||''}`,footer:it=>it.length?marksNear(it[0].parsed.x).map(m=>'• '+m):[]}},decimation:{enabled:false}},scales}});
   ch.$time=true;attachSel(ch);
 }
-function bar(id,labels,vals){
-  const data={labels,datasets:[{data:vals,backgroundColor:'#4f9cf9aa'}]};
-  if(charts[id]){charts[id].data=data;charts[id].update('none');return}
-  charts[id]=new Chart($(id),{type:'bar',data,options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}}}});
-}
 function kpi(l,v,cls=''){return `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div></div>`}
 async function refresh(){
   const m=+$('range').value;
@@ -505,7 +501,7 @@ async function refresh(){
     line('cMem',T,[{label:'totale',data:met.map(r=>r.memory_gb),borderColor:'#4f9cf9',backgroundColor:'#4f9cf922',fill:true},
                    {label:'target',data:met.map(r=>r.target_gb),borderColor:'#8493a3',borderDash:[4,3]},
                    {label:'grant in attesa',data:met.map(r=>r.grants_pending),borderColor:'#e5534b',yAxisID:'y1',stepped:true}],{y1:true});
-    bar('cWaits',waits.map(w=>w.wait_type),waits.map(w=>Math.round(w.total_ms/1000)));
+    renderWaits(waits);
     const view=REPLAY&&RPDATA?RPDATA:live;
     renderChains(view.chains||[]); renderReqs(view.requests||[]);
     window.rtValues&&rtValues();
@@ -525,39 +521,6 @@ async function noteSave(){
   $('noteTxt').value='';loadNotes();noteList();
 }
 async function noteDel(id){await fetch('/api/annotations/'+id,{method:'DELETE'});loadNotes();noteList()}
-async function loadRecurring(){
-  try{
-    const r=await get('/api/recurring?days=7');
-    $('recur').innerHTML=(r.blocking.length||r.slow_jobs.length)?
-      r.blocking.map(b=>`<div class="act"><b>${b.count}× blocco</b> · ${esc(b.head)} → ${esc(b.victims.join(', ')||'?')} <span class="mut">(ultimo: ${fmtDT(b.last_seen)})</span>
-        <div>💡 ${esc(b.suggestion)}</div>${b.root_cause?`<div class="mut">Causa nota: ${esc(b.root_cause)}${b.resolution?' · Soluzione: '+esc(b.resolution):''}</div>`:''}
-        <button onclick="eventDetail(${b.event_id})">Apri ultimo</button></div>`).join('')+
-      r.slow_jobs.map(j=>`<div class="act"><b>${j.count}× job lento</b> · ${esc(j.job)}<div>💡 ${esc(j.suggestion)}</div></div>`).join(''):
-      '<div class="empty">Nessun problema ricorrente negli ultimi 7 giorni ✔</div>';
-  }catch(e){}
-}
-async function loadSsas(){
-  try{
-    const m=await get('/api/ssas');if(!m.servers||!m.servers.length){$('ssasCard').style.display='none';return}
-    $('ssasCard').style.display='';
-    $('ssas').innerHTML=m.servers.map(s=>`<h2 style="margin-top:8px">${esc(s.name)} ${s.ok?'<span class="pill ok">ok</span>':'<span class="pill bad">non raggiungibile</span>'}</h2>`+
-      (s.error?`<div class="mut">${esc(s.error)}</div>`:`<b>Comandi in corso</b>`+((s.commands||[]).length?'<table><tr><th>sessione</th><th>durata</th><th>CPU</th><th>comando</th></tr>'+s.commands.map(c=>`<tr><td>${esc(c.SESSION_SPID)}</td><td>${fmtD(c.COMMAND_ELAPSED_TIME_MS)}</td><td>${fmtD(c.COMMAND_CPU_TIME_MS)}</td><td class="mono">${esc((c.COMMAND_TEXT||'').slice(0,140))}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuno</div>')+
-      `<b>Sessioni</b> <span class="mut">${(s.sessions||[]).length}</span>`+((s.jobs||[]).length?'<b>Job di processing</b><table>'+s.jobs.map(j=>`<tr><td>${esc(j.JOB_DESCRIPTION||'')}</td><td>${esc(j.JOB_START_TIME||'')}</td></tr>`).join('')+'</table>':'')+
-      ((s.warnings||[]).length?`<div class="mut">${esc(s.warnings.join(' · '))}</div>`:''))).join('');
-  }catch(e){}
-}
-async function loadMaint(){
-  try{
-    const m=await get('/api/maintenance');
-    if(!m.ts){$('maint').innerHTML='<div class="empty">Primo controllo in arrivo (alcuni minuti dall\'avvio, poi ogni 6 ore)…</div>';return}
-    const old=d=>d?Math.floor((Date.now()-new Date(d.replace(' ','T')))/86400000)+' g fa':'<span class="pill bad">mai</span>';
-    $('maint').innerHTML=`<div class="mut">Controllo del ${fmtDT(m.ts)}</div><b>Backup</b><table><tr><th>DB</th><th>recovery</th><th>ultimo full</th><th>ultimo log</th><th>Query Store</th></tr>`+
-      (m.databases||[]).map(d=>`<tr><td>${esc(d.db)}</td><td>${esc(d.recovery)}</td><td>${old(d.last_full)}</td><td>${d.recovery==='FULL'?old(d.last_log):'–'}</td><td>${d.query_store?'✔':'–'}</td></tr>`).join('')+`</table>
-      <b>Statistiche obsolete</b>`+((m.stale_stats||[]).length?'<table><tr><th>tabella</th><th>righe</th><th>modifiche</th><th>agg.</th></tr>'+m.stale_stats.slice(0,8).map(x=>`<tr><td>${esc(x.db)}.${esc(x.tbl)}</td><td>${fmtN(x.rows)}</td><td>${fmtN(x.mods)}</td><td>${esc(x.last_updated||'mai')}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna ✔</div>')+
-      `<b>Indici mancanti (dal server, da valutare)</b>`+((m.missing_indexes||[]).length?'<table><tr><th>tabella</th><th>colonne</th><th>impatto</th><th>usi</th></tr>'+m.missing_indexes.slice(0,6).map(x=>`<tr><td>${esc(x.tbl)}</td><td class="mono">${esc(x.equality_columns||x.inequality_columns||'')}</td><td>${(x.impact_pct||0).toFixed(0)}%</td><td>${fmtN(x.uses)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuno</div>')+
-      (Object.keys(m.errors||{}).length?`<div class="mut">Non verificabile: ${esc(Object.keys(m.errors).join(', '))} (permessi?)</div>`:'');
-  }catch(e){}
-}
 async function loadSeries(){
   const m=+$('range').value;
   try{
@@ -576,38 +539,9 @@ async function loadSeries(){
     refresh();
   }catch(e){}
 }
-function nodeHtml(n,head){
-  const who=n.job_name||n.program_name||n.login_name||'';
-  return `<div class="n ${head?'h':''}"><b>sid ${n.session_id}</b> <span class="mut">${esc(n.status)} · ${esc(n.command||'')} · ${esc(who)} · ${esc(n.db||'')}</span>
-    ${n.wait_type?`<br><span class="pill">${esc(n.wait_type)} ${fmtD(n.wait_time_ms)}</span> <span class="mut">${esc(n.wait_resource||'')}</span>`:''}
-    ${n.idle_blocker?`<br><span class="pill bad">idle con ${n.open_transaction_count} transazioni aperte</span>`:''}
-    <div class="mono mut">${esc((n.stmt||'').slice(0,220))}</div>
-    <button onclick="sessionDetail(${n.session_id})">Dettagli</button> ${killBtn(n.session_id)}${n.children.map(c=>nodeHtml(c,false)).join('')}</div>`;
-}
-function renderChains(ch){
-  $('chains').innerHTML=ch.length?ch.map(c=>`<div class="tree">${nodeHtml(c.head,true)}
-    <div class="mut" style="margin:0 0 8px 10px">${c.blocked_count} bloccate · attesa max ${fmtD(c.max_wait_ms)}</div></div>`).join(''):'<div class="empty">Nessun blocco in corso ✔</div>';
-}
 function killBtn(sid){
   const off=!ALLOW_KILL||REPLAY;
   return `<button class="killbtn" style="color:var(--crit)" ${off?'disabled':''} title="${REPLAY?'Non disponibile durante il replay':ALLOW_KILL?'Termina la sessione (richiede conferma)':'Disabilitato: imposta allow_kill=true in config.json'}" onclick="killStart(${sid})">Termina</button>`;
-}
-const RCOLS=[['session_id','sid'],['login_name','utente'],['status','stato'],['command','cmd'],['total_elapsed_time','durata'],['cpu_time','CPU s'],
-  ['logical_reads','logical reads'],['wait_time','wait'],['blocking_session_id','blocca'],['db','db'],['job_name','job / programma'],['stmt','statement']];
-function sortReq(k){SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:-1};renderReqs()}
-function renderReqs(rs){
-  if(rs)LASTREQS=rs; rs=[...LASTREQS];
-  const q=($('rq').value||'').toLowerCase().trim();
-  if(q)rs=rs.filter(r=>[r.session_id,r.login_name,r.host_name,r.program_name,r.job_name,r.db,r.obj,r.command,r.stmt,r.wait_type].join(' ').toLowerCase().includes(q));
-  const v=r=>SORT.k==='job_name'?(r.job_name||r.obj||r.program_name||''):r[SORT.k];
-  rs.sort((a,b)=>{const x=v(a),y=v(b);return (x==null?-1:y==null?1:x>y?1:x<y?-1:0)*SORT.d});
-  const blockers=new Set(LASTREQS.map(r=>r.blocking_session_id).filter(x=>x>0));
-  $('reqTitle').textContent=REPLAY?'Richieste attive (replay)':'Richieste attive'+(rs.length!==LASTREQS.length?` (${rs.length}/${LASTREQS.length})`:'');
-  $('reqs').innerHTML=rs.length?`<table><tr>`+RCOLS.map(([k,l])=>`<th class="sortable" onclick="sortReq('${k}')">${l}${SORT.k===k?(SORT.d>0?' ▲':' ▼'):''}</th>`).join('')+`<th></th></tr>`+
-   rs.map(r=>`<tr ${REPLAY?'':`onclick="if(!event.target.closest('button'))sessionDetail(${r.session_id})"`} class="${REPLAY?'':'clk '}${r.blocking_session_id>0?'blocked':blockers.has(r.session_id)?'head':''}"><td>${r.session_id}</td><td title="${esc(r.login_name||'')} @ ${esc(r.host_name||'')}">${esc(r.login_name||'')}<div class="mut">${esc(r.host_name||'')}</div></td><td>${esc(r.status)}</td><td>${esc(r.command)}</td>
-   <td>${fmtD(r.total_elapsed_time)}</td><td>${fmtN((r.cpu_time||0)/1000)}</td><td>${fmtN(r.logical_reads)}</td><td>${esc(r.wait_type||'')} ${r.wait_time?fmtD(r.wait_time):''}</td>
-   <td>${r.blocking_session_id>0?r.blocking_session_id:''}</td><td>${esc(r.db)}</td><td>${esc(r.job_name||r.obj||r.program_name)}</td>
-   <td class="mono">${esc((r.stmt||'').slice(0,140))}</td><td>${REPLAY?'':`<button onclick="sessionDetail(${r.session_id})">Dettagli</button> `}${killBtn(r.session_id)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna richiesta'+(q?' corrispondente al filtro':' attiva')+'</div>';
 }
 // ---- replay of a past moment
 async function setReplay(ts){
@@ -622,82 +556,7 @@ function stepReplay(d){if(REPLAY)setReplay(REPLAY+d)}
 function exitReplay(){REPLAY=null;RPDATA=null;$('replayBar').style.display='none';refresh()}
 // ---- selected period
 function renderJobs(js){}
-async function loadAnom(){
-  const a=await get('/api/anomalies?minutes='+$('range').value);
-  MARKS.anoms=a.filter(x=>x.severity!=='info').map(x=>({t:x.ts,sev:x.severity,text:x.message||x.kind,kind:x.kind}));
-  $('anoms').innerHTML=a.length?'<table><tr><th>quando</th><th>tipo</th><th>messaggio</th><th></th></tr>'+a.map(x=>`<tr style="${x.acknowledged?'opacity:.45':''}">
-   <td>${new Date(x.ts*1000).toLocaleString('it-IT')}</td><td><span class="sev ${x.severity}"></span>${esc(x.kind)}</td><td>${esc(x.message)}${x.analysis?`<div class="mono mut" style="margin-top:4px">🧠 ${esc(x.analysis)}</div>`:''}</td>
-   <td>${x.blocking_event_id?`<button onclick="eventDetail(${x.blocking_event_id})">evento</button> `:''}
-   ${x.analysis?'':`<button onclick="analyze('${x.blocking_event_id?'blocking':'anomaly'}',${x.blocking_event_id||x.id})">🧠 analizza</button>`}
-   <button onclick="copyPrompt(${x.id},'${x.kind}',${x.blocking_event_id||0})">copia prompt</button>
-   <button onclick="silenceDlg('${x.kind}','${esc((x.details&&(x.details.job||x.details.head_program||x.details.db))||'').replace(/'/g,'')}')">🔕</button>
-   ${x.acknowledged?'':`<button onclick="ack(${x.id})">ok</button>`}</td></tr>`).join('')+'</table>':'<div class="empty">Nessuna anomalia nel periodo</div>';
-  const h=await get('/api/blocking?minutes='+$('range').value);
-  MARKS.blocks=h.map(x=>({t0:x.first_seen,t1:x.resolved_at||x.last_seen}));
-  Object.values(charts).forEach(c=>{if(c.$time)c.draw()});
-  $('hist').innerHTML=h.length?'<table><tr><th>#</th><th>inizio</th><th>durata</th><th>head</th><th>bloccate</th><th>ricorrenze</th><th>diagnosi</th><th></th></tr>'+h.map(x=>`<tr><td>${x.id}</td><td>${new Date(x.first_seen*1000).toLocaleTimeString('it-IT')}</td>
-   <td>${fmtD(((x.resolved_at||x.last_seen)-x.first_seen)*1000)}${x.resolved_at?'':' ⏳'}</td><td>${x.head_session} <span class="mut">${esc(x.head_program||x.head_login)}</span></td><td>${x.max_blocked}</td>
-   <td>${x.seen_before?`<span class="pill">già visto ${x.seen_before}×</span>`:'<span class="mut">nuovo</span>'}</td>
-   <td>${x.has_analysis?`<span class="pill ok" title="${esc(x.root_cause||'')}">✔ Claude</span>`:'<span class="mut">–</span>'}</td>
-   <td><button onclick="eventDetail(${x.id})">apri</button></td></tr>`).join('')+'</table>':'<div class="empty">Nessun blocco registrato</div>';
-}
-async function ack(id){await fetch('/api/anomalies/'+id+'/ack',{method:'POST'});loadAnom()}
-function copyPrompt(id,kind,ev){
-  const t=ev?`Analizza il blocco #${ev} con il tool analyze_blocking_event del server MCP "query-optimizer": identifica la causa radice, la sessione head blocker, e proponi una soluzione.`
-            :`Analizza l'anomalia #${id} (${kind}) con i tool del server MCP "query-optimizer" (get_anomaly, get_live_snapshot, get_metrics_history) e spiegami cosa sta succedendo.`;
-  navigator.clipboard.writeText(t).then(()=>qoaAlert('Prompt copiato: incollalo in Claude'));
-}
-async function loadSlow(){
-  const m=+$('range').value;
-  try{
-    get('/api/analyzer').then(renderClaude).catch(()=>{});
-    const [j,res,io,dl,tq]=await Promise.all([get('/api/jobs'),get('/api/resources'),get('/api/io?minutes='+m),get('/api/deadlocks'),get('/api/top-queries/window?minutes='+Math.max(m,15)+'&order='+$('qorder').value)]);
-    $('jobs').innerHTML=j.running.length?'<table><tr><th>Job</th><th>In corso da</th><th>Mediana</th><th>p90</th><th>×mediana</th></tr>'+j.running.map(r=>{
-      const cls=r.ratio_vs_median>=2?'crit':r.ratio_vs_median>=1.3?'warn':'';
-      return `<tr><td><a href="#" onclick='openJobAnalysis(${JSON.stringify(r.job).replace(/'/g,"&#39;")});return false' title="Apri nell'Analisi job">${esc(r.job)}</a></td><td>${fmtD(r.elapsed_s*1000)}</td><td>${r.median_s?fmtD(r.median_s*1000):'–'}</td><td>${r.p90_s?fmtD(r.p90_s*1000):'–'}</td>
-      <td>${r.ratio_vs_median?`<span class="pill ${cls=='crit'?'bad':cls=='warn'?'demo':'ok'}">${r.ratio_vs_median.toFixed(1)}×</span>`:'–'}</td></tr>`}).join('')+'</table>':'<div class="empty">Nessun job in esecuzione</div>';
-    $('fails').innerHTML=j.failures.length?'<table><tr><th>Job</th><th>Avvio</th></tr>'+j.failures.slice(0,6).map(f=>`<tr><td>${esc(f.job)}</td><td>${esc(f.run_start)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessun fallimento ✔</div>';
-    $('resAge').textContent=res.ts?'agg. '+fmtT(res.ts):'';
-    const bar=(p)=>`<div style="background:#26303b;border-radius:4px;height:8px;width:120px;display:inline-block;vertical-align:middle"><div style="width:${Math.min(p,100)}%;height:8px;border-radius:4px;background:${p>=95?'#e5534b':p>=85?'#e0a526':'#3fb27f'}"></div></div>`;
-    const reuse=Object.fromEntries((res.log_reuse||[]).map(x=>[x.db,x.wait]));
-    $('res').innerHTML=res.ts?`<b>Log transazioni (top)</b><table>`+(res.log_pct||[]).sort((a,b)=>b.pct_log_used-a.pct_log_used).slice(0,5).map(x=>`<tr><td>${esc(x.db)}</td><td>${bar(x.pct_log_used)} ${x.pct_log_used}%</td><td class="mut">${esc(reuse[x.db]||'')}</td></tr>`).join('')+`</table>
-      <b>tempdb per sessione</b>`+((res.tempdb||[]).length?'<table>'+res.tempdb.slice(0,4).map(t=>`<tr><td>sid ${t.session_id}</td><td>${fmtN(t.tempdb_mb)} MB</td></tr>`).join('')+'</table>':'<div class="empty">–</div>')+
-      `<b>Transazioni aperte</b>`+((res.open_tx||[]).length?'<table>'+res.open_tx.slice(0,4).map(t=>`<tr><td>sid ${t.session_id}</td><td>${esc(t.status)}</td><td>${fmtD(t.age_s*1000)}</td><td class="mut">${esc(t.program_name||t.login_name)}</td></tr>`).join('')+'</table>':'<div class="empty">–</div>')+
-      `<b>Memory grant in attesa:</b> ${(res.mem_grants||[]).length} · <b>Version store:</b> ${fmtN(res.version_store_mb)} MB`:'<div class="empty">In attesa del primo campione…</div>';
-    $('io').innerHTML=io.length?'<table><tr><th>DB</th><th>lettura ms</th><th>scrittura ms</th><th>picco scr. ms</th><th>I/O</th></tr>'+io.slice(0,8).map(x=>`<tr><td>${esc(x.db)}</td><td>${x.avg_read_ms.toFixed(1)}</td>
-      <td><span class="${x.avg_write_ms>=100?'pill bad':''}">${x.avg_write_ms.toFixed(1)}</span></td><td>${x.peak_interval_write_ms.toFixed(0)}</td><td class="mut">${fmtN(x.reads+x.writes)}</td></tr>`).join('')+'</table>':'<div class="empty">Dati I/O in raccolta…</div>';
-    const fl=(res.io_files||[]).filter(f=>f.writes>=100).slice(0,6);
-    if(fl.length)$('io').innerHTML+='<b>Per file (ultimo intervallo)</b><table><tr><th>file</th><th>tipo</th><th>scritture</th><th>ms/scr.</th><th>KB/scr.</th></tr>'+fl.map(f=>`<tr><td>${esc(f.db)}.${esc(f.file)} <span class="mut">${esc(f.drive||'')}</span></td><td>${esc(f.ftype||'')}</td><td>${fmtN(f.writes)}</td><td><span class="${f.avg_write_ms>=100?'pill bad':''}">${f.avg_write_ms.toFixed(0)}</span></td><td>${f.avg_write_kb.toFixed(0)}</td></tr>`).join('')+'</table><div class="mut">Log lento = problema vero; file dati lento a raffiche = di solito checkpoint.</div>';
-    $('dl').innerHTML=dl.length?'<table>'+dl.map(d=>`<tr><td>${esc(d.ts)}</td><td class="mono">${esc((d.summary||'').slice(0,200))}</td></tr>`).join('')+'</table>':'<div class="empty">Nessun deadlock ✔</div>';
-    $('topq').innerHTML=tq.length?'<table><tr><th>oggetto</th><th>esec.</th><th>CPU s</th><th>letture</th><th>statement</th></tr>'+tq.map(q=>`<tr><td>${esc(q.obj||q.db)}</td><td>${fmtN(q.executions)}</td><td>${fmtN(q.cpu_ms/1000)}</td><td>${fmtN(q.logical_reads)}</td><td class="mono">${esc((q.stmt||'').slice(0,120))}</td></tr>`).join('')+'</table>':'<div class="empty">Servono almeno 2 campioni (ogni 5 min)</div>';
-  }catch(e){}
-}
 $('qorder').onchange=loadSlow;
-async function loadGantt(){
-  const M=Math.max(+$('range').value,60), R1=ZOOM?ZOOM[1]:(SNOW||Date.now()/1000), R0=ZOOM?ZOOM[0]:R1-M*60;
-  try{
-    const tl=await get('/api/jobs/timeline?'+(ZOOM?Q():'minutes='+M));
-    if(!tl.length){$('gantt').innerHTML='<div class="empty">Nessun job registrato nell\'intervallo</div>';return}
-    const byJob={};tl.forEach(t=>(byJob[t.job]=byJob[t.job]||[]).push(t));
-    const pos=t=>Math.min(100,Math.max(0,(t-R0)/(R1-R0)*100));
-    const ev=[];tl.forEach(t=>{ev.push([Math.max(t.start,R0),1],[t.end,-1])});ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-    let cur=0,st=null;const over=[];ev.forEach(([t,d])=>{const was=cur;cur+=d;if(was<2&&cur>=2)st=t;if(was>=2&&cur<2&&st!=null){over.push([st,t]);st=null}});
-    const ov=over.filter(o=>o[1]-o[0]>30).map(o=>`<div class="overlap" style="left:${pos(o[0])}%;width:${Math.max(.3,pos(o[1])-pos(o[0]))}%" title="più job in parallelo"></div>`).join('');
-    $('gantt').innerHTML='<div class="gantt">'+Object.entries(byJob).map(([j,ts])=>`<div class="glane"><div class="gl" title="${esc(j)}">${esc(j)}</div><div class="gb">${ov}`+
-      ts.map(t=>`<div class="bar ${t.slow?'slow':t.running?'run':''}${t.from_server?' srv':''}" style="left:${pos(t.start)}%;width:${Math.max(.3,pos(t.end)-pos(t.start))}%" title="${esc(j)} · ${t.from_server?'storico del server':'sid '+t.session_id} · ${t.failed?'FALLITO · ':''} ${fmtD(t.duration_s*1000)}${t.median_s?' (mediana '+fmtD(t.median_s*1000)+')':''}"></div>`).join('')+'</div></div>').join('')+
-      `<div class="glane"><div class="gl mut">${fmtT(R0)}</div><div class="gb mut" style="text-align:right">${fmtT(R1)}</div></div></div>`;
-  }catch(e){}
-}
-async function loadByUser(){
-  const m=Math.min(+$('range').value,1440);
-  try{
-    const u=await get('/api/by-user?minutes='+m+'&by='+$('bymode').value), tot=u.reduce((a,x)=>a+(x.cpu_ms||0),0)||1;
-    $('byuser').innerHTML=u.length?'<table><tr><th>chi</th><th>CPU</th><th>CPU s</th><th>letture</th><th>sessioni</th><th>attivo</th><th>campioni in attesa di lock</th><th>richiesta più lunga</th></tr>'+u.map(x=>`<tr><td>${esc(x.who)}<div class="mut">${esc(x.host||'')}</div></td>
-      <td style="width:130px"><span class="share" style="width:${Math.round((x.cpu_ms||0)/tot*120)}px"></span> ${Math.round((x.cpu_ms||0)/tot*100)}%</td><td>${fmtN((x.cpu_ms||0)/1000)}</td><td>${fmtN(x.reads)}</td><td>${x.sessions}</td>
-      <td>${fmtD(x.active_s*1000)}</td><td>${x.blocked_pct?x.blocked_pct+'%':''}</td><td>${fmtD(x.longest_ms)}</td></tr>`).join('')+'</table>':'<div class="empty">Nessun dato</div>';
-  }catch(e){}
-}
-
 // ---------------- notifications panel ----------------
 let notifOpen=false, pushOn=false, lastNotified=+(localStorage.getItem('qoa_last_notified')||0), firstNotifLoad=true, hlId=null;
 const timeAgo=t=>{const s=Date.now()/1000-t;return s<90?'adesso':s<3600?Math.round(s/60)+' min fa':s<86400?Math.round(s/3600)+' h fa':new Date(t*1000).toLocaleDateString('it-IT')};

@@ -11,6 +11,14 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.7: le schede sotto i grafici del Tempo reale si leggono
+
+- **Adesso, Nel periodo, Problemi e storico** rifatte. Ogni argomento ha il suo riquadro con un titolo in chiaro; quelli senza niente da mostrare spariscono e diventano una riga sola («Nessun blocco. Nessuna query in corso.»).
+- **Adesso**: i blocchi in corso stanno in cima e dicono chi ferma chi e da quanto. Le query hanno meno colonne e spiegano a parole cosa stanno aspettando. Durata abituale e fine prevista dei job sono nella stessa tabella. I job falliti sono raggruppati, con la data in chiaro (oggi, ieri).
+- **Nel periodo**: per ogni query, attesa e utente una barra con la sua quota; ogni attesa ha la spiegazione accanto; «Job nel tempo» ha l'asse degli orari e segna i job falliti. Un clic su una query apre il testo completo.
+- **Problemi e storico**: gli avvisi uguali diventano una riga con il numero di volte, i più gravi per primi, e quelli già visti si nascondono. La manutenzione mette in evidenza i database senza un backup recente.
+- L'aggiornamento automatico non chiude più i dettagli aperti e non sposta lo scorrimento mentre leggi.
+
 ## v9.6: niente console, Power BI più leggibile
 
 - **Nessuna finestra di console.** `QOA.exe` ora è un programma a finestre. Prima era un programma da console che chiedeva di nasconderla, e Windows Terminal (predefinito in Windows 11) ignora quella richiesta: restava aperta una finestra vuota. I comandi interattivi (`QOA.exe settings`, `password`, `doctor`...) aprono una finestra propria.

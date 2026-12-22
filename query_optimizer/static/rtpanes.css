@@ -1,0 +1,71 @@
+/* v9.7: riquadri delle tre schede sotto i grafici del Tempo reale */
+.rtpane{gap:12px;font-size:13px}
+.rs,.rs2{min-width:0}.rs[hidden]{display:none}
+.rs{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px 14px 14px;overflow-x:auto}
+.rs.alert{border-color:var(--crit)}
+.rs>header{all:unset;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;min-height:32px;margin-bottom:6px}
+.rs>header h3{margin:0;font-size:14.5px;font-weight:600;color:var(--txt)}
+.rs>header h3 small{margin-left:6px;font-size:13px;font-weight:400;color:var(--mut)}
+.rs>header .sp{flex:1}.rs>header .mut{font-size:12.5px}
+.rs>header input[type=search]{width:min(290px,60vw);padding:6px 10px;border-radius:8px;font-size:13px;background:var(--panel)}
+.rs>header select{padding:5px 8px;border-radius:8px;font-size:13px}
+.rs h4{margin:18px 0 4px;font-size:12.5px;font-weight:600;color:var(--mut)}.rs h4:first-child{margin-top:0}
+.rs :is(header,.ract,.rfoot,.rbn,td) button:not(.rl):not(.rsort),.rmore{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 11px;font-size:12.5px;min-height:30px;white-space:nowrap}
+.rs button:not(.rl):not(.rsort):hover:not(:disabled){border-color:var(--mut)}
+.rs button:disabled{opacity:.45;cursor:not-allowed}
+.rs :is(button,summary,select,input):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.rs2{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}.rs2>*{flex:1 1 440px;min-width:0}.rs .rs2{gap:12px 32px}
+.rgrp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px 36px}
+.rnote{margin:0;color:var(--mut)}
+.rquiet{margin:0;color:var(--mut);display:flex;gap:8px;align-items:center}.rquiet:empty{display:none}.okd{color:var(--ok);font-weight:700}
+/* un link che apre il dettaglio */
+.rl{background:none!important;border:0;padding:0;font:inherit;font-weight:600;color:var(--txt);text-align:left;overflow-wrap:anywhere}
+.rl:hover:not(:disabled){color:var(--acc);text-decoration:underline}.rl:disabled{opacity:1!important;cursor:default!important}
+.rsub{color:var(--mut);font-size:12px;font-weight:400;line-height:1.45}.rs p.rsub{margin:8px 0 0}
+.one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtip{margin-top:3px;line-height:1.5}
+.rbad{color:var(--crit);font-weight:600}
+/* tabelle */
+.rtab{font-size:13px}.rtab th{font-size:12px;background:var(--bg);padding:6px 12px 6px 0;white-space:nowrap}
+.rtab td{padding:9px 12px 9px 0;line-height:1.4}.rtab :is(th,td):last-child{padding-right:0}
+.rtab .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.rtab tr:last-child>td{border-bottom:0}
+.rtab .rq{width:34%;max-width:0;min-width:240px}.rtab .rw{max-width:320px}
+.rtab tr.hot>td:first-child{box-shadow:inset 3px 0 0 var(--crit);padding-left:12px}
+.rsort{background:none!important;border:0;padding:0;font:inherit;color:inherit}.rsort:hover{color:var(--txt)}
+/* elenchi */
+.rlist{list-style:none;margin:0;padding:0}
+.rlist li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.45}.rlist li:last-child{border-bottom:0}
+.rlist .gx{flex:1;min-width:0;overflow-wrap:anywhere}
+.rwhen{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums;text-align:right}.rwhen.warn{color:var(--warn);font-weight:600}
+.rdot{width:9px;height:9px;border-radius:50%;background:var(--mut);flex:none}.rdot.bad{background:var(--crit)}.rdot.warn{background:var(--warn)}
+.ranom li{align-items:flex-start}.ranom .rdot{margin-top:5px}.ranom li.seen{opacity:.6}
+.ranom .rwhen{width:104px}
+.ract{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}.ranom .ract{width:446px}
+.rfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rmore{margin-top:6px}.rfoot .rmore{margin:0}
+.rmenu{position:relative}.rmenu>summary{list-style:none;cursor:pointer;width:32px;height:30px;display:grid;place-items:center;border-radius:8px;color:var(--mut);font-size:17px}.rmenu>summary::-webkit-details-marker{display:none}
+.rmenu>summary:hover{color:var(--txt);background:var(--panel)}
+.rmenu>div{position:absolute;right:0;top:34px;z-index:8;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 12px 32px #0008}
+#sAnom{overflow:visible}
+.rdet{margin-top:6px}.rdet>summary{cursor:pointer;color:var(--acc)}.rdet .pre{white-space:pre-wrap;margin-top:6px;line-height:1.5}
+/* barra con il valore accanto: tutte larghe uguali, così si confrontano a colpo d'occhio */
+.rmet{display:inline-flex;align-items:center;gap:10px;flex:none;font-variant-numeric:tabular-nums}
+.rmet i{width:140px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.rmet b{display:block;height:100%;border-radius:4px;background:var(--ok)}
+.rmet span{min-width:38px;text-align:right;white-space:nowrap}
+.rmet.acc b{background:var(--acc)}.rmet.warn b{background:var(--warn)}.rmet.bad b{background:var(--crit)}.rmet.bad span{color:var(--crit);font-weight:600}.rmet.warn span{color:var(--warn);font-weight:600}
+#waitBox .rmet span{min-width:88px}
+/* blocchi */
+.rchain p{margin:0 0 6px}.rchain+.rchain{margin-top:14px}.rbn{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.rbn .sp{flex:1}
+.tree .n{line-height:1.5}
+/* job nel tempo */
+.rs .glane{height:28px;border-bottom-color:var(--line)}.rs .glane:last-child{border-bottom:0}.rs .glane .bar{top:7px}.rs .glane .gl{width:240px;font-size:13px}
+.rs .glane .rl{font-weight:400;display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gax .gb span{position:absolute;top:5px;transform:translateX(-50%);color:var(--mut);font-size:12px;white-space:nowrap}.gax .gb span:first-child{transform:none}.gax .gb span:last-child{transform:translateX(-100%)}
+.bar.fail{background:var(--crit);box-shadow:inset 0 0 0 2px var(--txt)}
+.rleg{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mut);font-size:12px}.rleg span::before{content:"";display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}.rleg .f::before{box-shadow:inset 0 0 0 2px var(--txt)}
+/* contatori sulle schede */
+.ptabs button small{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:99px;background:var(--line);color:var(--txt);font-size:11.5px;line-height:18px;text-align:center;box-sizing:border-box}.ptabs button small.bad{background:var(--crit);color:#fff}
+@media (max-width:1250px){.ranom .ract{width:330px}}
+@media (max-width:900px){.ranom li{flex-wrap:wrap}.ranom .gx{flex:1 1 60%}.ranom .ract{width:100%;justify-content:flex-start;padding-left:21px}.rmet i{width:90px}.rs .glane .gl{width:130px}.rtab .rq{max-width:260px}.gax .gb span:nth-child(even){display:none}}
+#res .rmet i{width:96px}
+.rs .ract .rmenu>div button:not(.rl):not(.rsort){border:0;background:none;text-align:left;padding:8px 10px}.rs .ract .rmenu>div button:not(.rl):not(.rsort):hover{background:var(--bg)}
+@media (max-width:640px){#recur li{flex-wrap:wrap}#recur .gx{flex-basis:100%}.ranom .rwhen{width:auto;text-align:left;padding-left:21px}.ranom .rwhen .rsub{display:inline;margin-left:8px}}

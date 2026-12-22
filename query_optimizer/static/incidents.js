@@ -127,27 +127,3 @@ async function incCopy(id) {
   try { await navigator.clipboard.writeText(r.text); $('incSaved').textContent = '✔ riepilogo copiato'; } catch (e) { qoaPrompt('Copia il riepilogo:', r.text, {readonly: true}); }
 }
 
-// ---- "Fine stimata": running jobs and queries with the estimated end, the range and how much to trust it
-const RELC = {alta: 'save', media: 'warn', bassa: 'bad', nessuna: ''};
-const relTag = x => x.reliability ? `<span class="tag ${RELC[x.reliability] || ''}" title="${esc((x.method || '') + ((x.eta_notes || x.notes || []).length ? ' · ' + (x.eta_notes || x.notes).join(' ') : ''))}">affidabilità ${esc(x.reliability)}</span>` : '';
-const fmtRem = s => s == null ? '–' : s < 90 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
-async function etaLoad() {
-  if ($('mainRT').style.display === 'none') return;
-  try {
-    const d = await get('/api/eta');
-    const items = [...d.jobs.map(j => ({kind: 'job', label: j.job, elapsed_s: j.elapsed_s, eta: j.eta, eta_low: j.eta_low, eta_high: j.eta_high, reliability: j.reliability || (j.known ? '' : 'nessuna'),
-      method: j.method || j.note, eta_notes: j.eta_notes, progress: j.progress, sid: j.session_id, step: j.step, status: j.status})),
-      ...d.queries.map(q => ({...q, sid: q.session_id}))];
-    if (!items.length) { $('etaBox').innerHTML = '<div class="empty">Nessun job o query lunga in esecuzione.</div>'; return; }
-    $('etaBox').innerHTML = '<table><tr><th>Cosa</th><th>In corso da</th><th>Avanzamento</th><th>Fine stimata</th><th>Tra</th><th>Affidabilità</th><th>Come è stimata</th></tr>' + items.map(x => {
-      const pr = x.progress != null ? Math.round(Math.min(1, x.progress) * 100) : null;
-      return `<tr><td><span class="tag ${x.kind === 'job' ? '' : 'warn'}">${x.kind === 'job' ? 'job' : 'query'}</span> <b>${esc((x.label || '').slice(0, 70))}</b>${x.sid ? ` <span class="mut">sid ${x.sid}</span>` : ''}${x.step ? `<div class="mut" style="font-size:11px">passo ${x.step.step_id}${x.step.name ? ' «' + esc(x.step.name) + '»' : ''}</div>` : ''}</td>
-        <td class="num">${fmtRem(x.elapsed_s)}</td>
-        <td style="min-width:110px">${pr == null ? '–' : `<div style="background:var(--line);border-radius:4px;height:8px;width:100px;display:inline-block;vertical-align:middle"><div style="background:var(--acc);height:8px;border-radius:4px;width:${pr}px"></div></div> ${pr}%`}</td>
-        <td>${x.eta ? '<b>' + hm(x.eta) + '</b>' + (x.eta_low ? `<div class="mut" style="font-size:11px">tra ${hm(x.eta_low)} e ${hm(x.eta_high)}</div>` : '') : '<span class="mut">non stimabile</span>'}</td>
-        <td class="num">${x.eta ? fmtRem(x.eta - Date.now() / 1000) : '–'}</td><td>${relTag(x) || '–'}</td>
-        <td class="mut" style="font-size:12px">${esc(x.method || '')}${(x.eta_notes || x.notes || []).map(n => `<div>• ${esc(n)}</div>`).join('')}</td></tr>`;
-    }).join('') + '</table>';
-  } catch (e) { $('etaBox').innerHTML = '<div class="empty">Stima non disponibile: ' + esc(e.message) + '</div>'; }
-}
-etaLoad(); setInterval(etaLoad, 10000);

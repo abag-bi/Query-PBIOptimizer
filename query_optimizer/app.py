@@ -18,7 +18,7 @@ from . import analytics, job_analysis, reports
 from .analyzer import ClaudeAnalyzer
 from .collector import Collector
 from .config import Config, load_config
-from .notifications import suggest, SEV_ORDER, describe
+from .notifications import suggest, SEV_ORDER, TITLES, describe
 from .push import PushManager
 from .actions import KillGuard
 from .guided import ActionGuard
@@ -102,6 +102,7 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
         rows = db.query(sql, (since(minutes),))
         for r in rows:
             r["details"] = json.loads(r["details"] or "{}")
+            r["title"] = TITLES.get(r["kind"], r["kind"])
         return rows
 
     @app.post("/api/anomalies/{aid}/ack")
