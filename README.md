@@ -17,7 +17,8 @@ Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt
 - **Power BI, 7 voci invece di 11**: Oggi, Dataset, Orari, Errori, Report e modello (solo se configurato), Job collegati, Impostazioni.
 - **Oggi** elenca i dataset da sistemare con causa, cosa fare, fino a quando sono buoni i dati e il pulsante per riprovare.
 - **Dataset**: meno colonne, filtri con i conteggi, ultimi 10 esiti a colpo d'occhio. La scheda del dataset è divisa in Riepilogo, Tabelle e job, Storico.
-- **Impostazioni** divise per argomento: si vedono solo i campi che servono, le opzioni avanzate sono chiuse.
+- **Finestre rifatte.** Il dettaglio di una query del Tempo reale dice subito se è ferma, per colpa di chi e chi sta bloccando; i numeri si aggiornano da soli. Stesso modello per blocchi, job, incidenti, periodo, chiusura di una sessione, note e silenzi.
+- **Impostazioni** di Power BI divise per argomento: si vedono solo i campi che servono, le opzioni avanzate sono chiuse.
 
 ## v9.5: meno rumore, più risposte
 - **Come faccio a…**: il punto interrogativo in alto (o Ctrl+K, o Strumenti sul telefono) apre una guida con i passi per attivare

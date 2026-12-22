@@ -90,3 +90,21 @@ class DemoLive:
                   "login_time": "2026-01-01T00:00:00", "db": req.get("db"), "command": req.get("command"),
                   "percent_complete": 0, "total_elapsed_time": req.get("total_elapsed_time"),
                   "blocking_session_id": req.get("blocking_session_id"), "blocking_count": 1, "log_mb": 12, "tx_begin": None}]]
+
+
+def demo_session(snap: dict, sid: int) -> dict:
+    """Dettaglio di sessione dimostrativo, con le stesse forme di SESSION_DETAIL_SQL."""
+    reqs = snap.get("requests") or []
+    r = next((x for x in reqs if x["session_id"] == sid), None)
+    if r is None:
+        return {"session": [], "locks": [], "input_buffer": [], "request": []}
+    lock = lambda typ, mode, st="GRANT", desc="": {"resource_type": typ, "db": r.get("db"), "resource_description": desc,  # noqa: E731
+                                                   "request_mode": mode, "request_status": st, "request_type": "LOCK"}
+    locks = [lock("DATABASE", "S"), lock("OBJECT", "IX")] + [lock("PAGE", "X", desc=f"1:{7000 + i}") for i in range(14)]
+    if (r.get("blocking_session_id") or 0) > 0:
+        locks.insert(0, lock("OBJECT", str(r.get("wait_type") or "LCK_M_S").replace("LCK_M_SCH_", "Sch-").replace("LCK_M_", ""), "WAIT", "1234567"))
+    ses = {k: r.get(k) for k in ("session_id", "status", "login_name", "host_name", "program_name", "cpu_time", "reads", "writes", "db")}
+    ses["open_transaction_count"] = 1
+    req = {k: r.get(k) for k in ("status", "command", "wait_type", "wait_time", "wait_resource", "blocking_session_id", "total_elapsed_time", "cpu_time", "logical_reads", "dop")}
+    buf = f"EXEC dbo.{r['obj']}" if r.get("obj") else r.get("stmt") or ""
+    return {"session": [ses], "locks": locks, "input_buffer": [{"event_info": buf}], "request": [req]}

@@ -98,7 +98,8 @@ def test_api(cfg):
     ev = c.get("/api/blocking").json()
     assert ev and c.get(f"/api/blocking/{ev[0]['id']}").json()["worst_chain"]["head"]["session_id"] == 88
     assert c.get("/api/blocking/9999").status_code == 404
-    assert c.get("/api/session/88").status_code == 400  # demo mode
+    r = c.get("/api/session/88")  # demo mode: built from the live snapshot
+    assert r.status_code == 200 and set(r.json()) == {"session", "locks", "input_buffer", "request"}
 
 
 def test_mcp_tools(cfg, tmp_path, monkeypatch):
@@ -238,7 +239,8 @@ def test_kill_guard(cfg):
     assert g.request(30, "x")["refused"]  # system session
     live.preview = _preview(program_name="SQLAgent - TSQL JobStep (Job 0xABC : Step 1)")
     cfg.protected_jobs = ["CriticalETL"]
-    assert "Protected" in g.request(77, "x")["reason"]
+    r = g.request(77, "x")
+    assert r["refused"] and "Sessione protetta (CriticalETL)" in r["reason"]
     cfg.protected_jobs = []
     live.preview = _preview(log_mb=20_000)
     r = g.request(77, "x")

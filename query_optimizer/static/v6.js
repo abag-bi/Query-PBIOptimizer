@@ -9,19 +9,19 @@ function incDiagHtml(x) {
   const job = x.diagnosis_job, d = x.diagnosis;
   let body = '';
   if (job && (job.status === 'queued' || job.status === 'running')) {
-    body = '<p>⏳ Claude sta analizzando l\'incidente (legge i dati in sola lettura, può servire qualche minuto)…</p>';
+    body = '<p class="mut">Claude sta analizzando l\'incidente (legge i dati in sola lettura, può servire qualche minuto)…</p>';
   } else {
     if (d) {
       const acts = (x.diagnosis_actions || []).map((a, i) => {
         if (a.type === 'kill_session') return `<div style="margin:6px 0"><button ${x.actions.some(z => z.kind === 'kill' && z.enabled) || true ? '' : 'disabled'} onclick="incDiagKill(${a.session_id})">${esc(a.label || 'Termina sessione ' + a.session_id)}…</button> <span class="mut">${esc(a.why || '')}</span></div>`;
         if (a.type === 'sql') return `<div style="margin:6px 0"><b>${esc(a.label)}</b> <span class="mut">da eseguire a mano: ${esc(a.why || '')}</span><pre style="white-space:pre-wrap;margin:4px 0">${esc(a.sql)}</pre></div>`;
-        return `<div style="margin:6px 0">📝 <b>${esc(a.label)}</b> <span class="mut">${esc(a.why || '')}</span></div>`;
+        return `<div style="margin:6px 0"><b>${esc(a.label)}</b> <span class="mut">${esc(a.why || '')}</span></div>`;
       }).join('');
       body = `<div class="rec"><div class="rt">${esc(d.root_cause || '')}</div><div style="white-space:pre-wrap;margin:6px 0">${esc(d.analysis)}</div><div class="ra">${esc(d.resolution || '')}</div>
         <div class="mut" style="font-size:12px">Analisi di Claude · ${fmtDT(d.ts)} · ${esc(d.source)}</div></div>${acts ? '<h3>Azioni suggerite da Claude <span class="mut" style="text-transform:none">solo proposte: ogni azione chiede anteprima e conferma</span></h3>' + acts : ''}`;
     }
     if (job && job.status === 'error') body += `<div class="banner bad">${esc(job.error || 'Analisi non riuscita')}</div>`;
-    body += `<p><button onclick="incDiagGo(${x.id})">${d ? '↻ Rianalizza con Claude' : '🤖 Diagnosi con Claude'}</button> <span class="mut">Solo su tua richiesta. Claude legge i dati del monitor in sola lettura; non esegue nulla.</span></p>`;
+    body += `<p><button onclick="incDiagGo(${x.id})">${d ? 'Analizza di nuovo con Claude' : 'Chiedi una diagnosi a Claude'}</button> <span class="mut">Solo su tua richiesta. Claude legge i dati del monitor in sola lettura; non esegue nulla.</span></p>`;
   }
   return `<h3>Diagnosi con Claude</h3><div id="incDiag">${body}</div>`;
 }

@@ -85,3 +85,29 @@ def test_report_server_dataset_opens(tmp_path):
         assert "dataset" not in c.get(base + "/context").json()
         assert c.post(base + "/meta", json={"deadline": "08:00", "days": "all"}).status_code == 200
         assert c.get(base).json()["meta"]["deadline"] == "08:00"
+
+
+STATIC = Path("query_optimizer/static")
+
+
+def test_windows_share_one_model():
+    """Le finestre della dashboard SQL passano tutte da modal(): niente più contenuto scritto a mano dentro #dlg."""
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert "v96.css" in html and html.index("/static/v96.js") < html.index("/static/jobs.js")
+    for f in STATIC.glob("*.js"):
+        if f.name in ("v96.js", "pbi.js", "chart.umd.js"):
+            continue
+        assert "$('dlgBody').innerHTML" not in f.read_text(encoding="utf-8"), f.name
+    assert "$('dlgBody').innerHTML" not in html and "✕ Chiudi" not in html
+    js = (STATIC / "v96.js").read_text(encoding="utf-8")
+    for fn in ("sessionDetail", "killStart", "killConfirm", "eventDetail", "periodDlg", "noteDlg", "silenceDlg", "healthDlg"):
+        assert f"window.{fn} = " in js, fn
+
+
+def test_demo_session_shape():
+    from query_optimizer.live import demo_session
+    snap = {"requests": [{"session_id": 191, "db": "X", "obj": "P", "blocking_session_id": 88, "wait_type": "LCK_M_SCH_M"}]}
+    d = demo_session(snap, 191)
+    assert d["locks"][0]["request_status"] == "WAIT" and d["locks"][0]["request_mode"] == "Sch-M"
+    assert d["input_buffer"][0]["event_info"] == "EXEC dbo.P" and set(d) == {"session", "locks", "input_buffer", "request"}
+    assert demo_session(snap, 1) == {"session": [], "locks": [], "input_buffer": [], "request": []}

@@ -147,7 +147,7 @@ button.pri{color:#06182e;font-weight:600}:root[data-theme=light] button.pri{colo
 details>summary{cursor:pointer;color:var(--acc)}.adv>summary{font-weight:600;color:var(--txt)}.help{margin-top:10px}.help p{color:var(--mut);line-height:1.55}
 .savebar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--sh)}
 .fact .v{overflow-wrap:anywhere}.hd{justify-content:space-between;align-items:flex-start;margin-bottom:16px}.hd .lead{margin:0}.card{overflow-x:auto}.layout{align-content:start}
-.ic1{display:none}
+.ic1{display:none}dialog .dh{font-size:16px}dialog .form{gap:12px 16px}dialog .form label{font-size:13px}dialog .form input:not([type=checkbox]),dialog .form select,dialog .form textarea{padding:7px 10px;border-radius:9px}
 [hidden]{display:none!important}
 @media (max-width:1100px){.cols{grid-template-columns:1fr}}
 @media (max-width:700px){.ic1{display:inline}.band{grid-template-columns:1fr 1fr}.band .status{grid-column:1/-1}.sf{grid-template-columns:1fr auto}.sf:has(input:not([type=checkbox])),.sf:has(select){grid-template-columns:1fr}.why1{max-width:180px}.dst td:first-child,.dst th:first-child{display:none}}
@@ -170,7 +170,7 @@ details>summary{cursor:pointer;color:var(--acc)}.adv>summary{font-weight:600;col
 </div>
 <div id="scrim"></div>
 <aside id="drawer" aria-label="Dettaglio dataset" role="dialog" aria-modal="true" tabindex="-1"><div class="dh" id="dh"></div><div class="db" id="db"></div></aside>
-<dialog id="dlg" aria-labelledby="dlgT"><div class="dh"><span id="dlgT"></span><button class="ghost" onclick="dlg.close()">Chiudi</button></div><div class="db" id="dlgB"></div></dialog>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dh"><span id="dlgT"></span><button class="ghost" onclick="dlg.close()" title="Chiudi (Esc)" aria-label="Chiudi">✕</button></div><div class="db" id="dlgB" tabindex="-1" style="outline:none"></div></dialog>
 <dialog id="ask" aria-labelledby="askT"><div class="dh"><span id="askT"></span></div><div class="db" id="askB"></div><div class="acts" id="askA"></div></dialog>
 <dialog id="pal" aria-label="Ricerca rapida"><input id="palQ" placeholder="Cerca dataset, workspace, job o sezione…" autocomplete="off"><ul id="palL" role="listbox"></ul></dialog>
 <div id="tip"></div><div id="toast"></div>

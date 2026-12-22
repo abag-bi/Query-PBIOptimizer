@@ -42,7 +42,7 @@
     let d = $('gdDlg');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'gdDlg'; d.className = 'dd';
-      d.innerHTML = '<div class="dhead"><b>Come faccio a…</b><span style="flex:1"></span><button class="x" id="gdX" title="Chiudi (Esc)">✕ Chiudi</button></div><div class="dpad"><input type="search" id="gdQ" placeholder="Scrivi cosa vuoi fare, per esempio «avvisi su Slack»" aria-label="Cerca nella guida" autocomplete="off"><div id="gdList"></div></div>';
+      d.innerHTML = '<div class="dhead"><div class="dt"><b>Come faccio a…</b><div class="ds">Scrivi cosa vuoi fare: ti porto al punto giusto.</div></div><button class="x" id="gdX" title="Chiudi (Esc)" aria-label="Chiudi"></button></div><div class="dpad"><input type="search" id="gdQ" placeholder="Scrivi cosa vuoi fare, per esempio «avvisi su Slack»" aria-label="Cerca nella guida" autocomplete="off"><div id="gdList"></div></div>';
       document.body.appendChild(d);
       $('gdX').onclick = () => d.close(); $('gdQ').oninput = () => guideRender();
     }
@@ -121,21 +121,20 @@
     if (!d) { d = document.createElement('dialog'); d.id = 'fxDlg'; d.className = 'dd'; document.body.appendChild(d); }
     const t = await get('/api/fixes/targets').catch(() => ({jobs: [], procs: []}));
     const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    d.innerHTML = `<div class="dhead"><b>Segna una modifica</b><span style="flex:1"></span><button class="x" id="fxX">✕ Chiudi</button></div><form class="dpad fxf" id="fxF">
-      <p class="mut">QOA confronta i tempi dei 14 giorni prima con quelli dopo e ti dice se è migliorato.</p>
+    d.innerHTML = `<div class="dhead"><div class="dt"><b>Segna una modifica</b><div class="ds">QOA confronta i tempi dei 14 giorni prima con quelli dopo e ti dice se è migliorato.</div></div><button class="x" type="button" id="fxX" title="Chiudi (Esc)" aria-label="Chiudi"></button></div><form class="dpad fxf" id="fxF">
       <label>Cosa hai cambiato<input id="fxT" maxlength="200" required value="${esc(p.text || '')}" placeholder="Per esempio: nuovo indice su Vendite"></label>
       <div class="fx2"><label>Tipo<select id="fxK">${['index', 'proc', 'schedule', 'stats', 'deploy', 'config', 'manual'].map(k => `<option value="${k}">${FK[k]}</option>`).join('')}</select></label>
         <label>Quando<input id="fxW" type="datetime-local" value="${now}" max="${now}"></label></div>
       <div class="fx2"><label>Dove si deve vedere l'effetto<select id="fxA"><option value="job">In un job</option><option value="proc">In una procedura</option><option value="">Su tutto il server</option></select></label>
         <label id="fxDl">Misura per<select id="fxD"><option value="3">3 giorni</option><option value="7" selected>7 giorni</option><option value="14">14 giorni</option><option value="30">30 giorni</option></select></label></div>
       <label id="fxNl"><span id="fxNt">Job</span><input id="fxN" list="fxL" autocomplete="off" value="${esc(p.target || '')}"><datalist id="fxL"></datalist></label>
-      <div id="fxM" role="status"></div><p><button class="primary" type="submit">Salva e misura</button></p></form>`;
+      <div id="fxM" role="status"></div></form><div class="dfoot"><span class="sp"></span><button type="button" id="fxC">Annulla</button><button class="primary" type="submit" form="fxF">Salva e misura</button></div>`;
     const kind = () => $('fxA').value;
     const upd = () => { const k = kind(); $('fxNl').style.display = $('fxDl').style.display = k ? '' : 'none'; $('fxNt').textContent = k === 'proc' ? 'Procedura (Database.Nome)' : 'Job';
       $('fxL').innerHTML = (k === 'proc' ? t.procs : t.jobs).map(x => `<option value="${esc(x)}">`).join('');
       $('fxM').innerHTML = k === 'proc' && !t.procs.length ? '<span class="mut">Non ho ancora tempi di procedure: li leggo ogni mezz\'ora da quando è installata la 9.5.</span>' : k ? '' : '<span class="mut">Confronto generale di CPU, durata dei job e blocchi nelle 24 ore prima e dopo.</span>'; };
     $('fxA').value = p.target_kind || 'job'; $('fxA').onchange = () => { $('fxN').value = ''; upd(); }; upd();
-    $('fxX').onclick = () => d.close();
+    $('fxX').onclick = $('fxC').onclick = () => d.close();
     $('fxF').onsubmit = async e => {
       e.preventDefault();
       const ts = $('fxW').value ? new Date($('fxW').value).getTime() / 1000 : null, b = {text: $('fxT').value, kind: $('fxK').value, ts};

@@ -597,7 +597,8 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
     @app.get("/api/session/{sid}")
     def session(sid: int):
         if live is None:
-            raise HTTPException(400, "not available in demo mode")
+            from .live import demo_session
+            return demo_session(db.get_kv("live") or {}, sid)
         sets = live.session_detail(sid)
         return {"session": sets[0], "locks": sets[1], "input_buffer": sets[2], "request": sets[3]}
 

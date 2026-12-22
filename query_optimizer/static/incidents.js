@@ -51,29 +51,32 @@ function incRenderLog(rows) {
 }
 
 async function incOpen(id) {
-  $('incTitle').textContent = 'Incidente #' + id; $('incBody').innerHTML = '<p>Carico…</p>'; incDlg.showModal();
-  const x = await get('/api/incidents/' + id); INC.cur = x;
-  const chain = x.chain.map(c => `<div style="display:flex;gap:8px;align-items:flex-start;margin:4px 0"><span class="mut" style="min-width:64px">${hm(c.ts)}</span>
-    <span class="tag ${ROLEC[c.role]}" style="min-width:78px;text-align:center">${c.role}</span><span>${esc(c.message)}</span></div>`).join('');
-  const sim = x.similar.length ? `<h3>Memoria: casi simili</h3>` + x.similar.map(s => `<div class="rec"><div class="rt">#${s.id} · ${fmtDT(s.ts)} <span class="tag">somiglianza ${(s.score * 100).toFixed(0)}%</span> ${s.outcome ? `<span class="tag ${s.outcome === 'risolto' ? 'save' : 'warn'}">${esc(s.outcome)}</span>` : ''}</div>
-     <div class="rw">Causa: ${esc(s.cause_note || 'n/d')}</div><div class="ra">Azione: ${esc(s.action_note || 'n/d')}</div></div>`).join('') : '';
-  const acts = x.actions.length ? '<h3>Azioni proposte <span class="mut" style="text-transform:none">nessuna parte senza la tua conferma</span></h3>' + x.actions.map((a, i) =>
-    `<div style="margin:6px 0"><button ${a.enabled ? '' : 'disabled'} onclick="incAct(${i})">${esc(a.label)}…</button> ${a.why ? `<span class="mut">${esc(a.why)}</span>` : ''}</div>`).join('') : '';
+  $('incTitle').textContent = 'Incidente #' + id; $('incSub').textContent = ''; $('incChips').innerHTML = ''; $('incFoot').hidden = true;
+  $('incBody').innerHTML = '<p class="mut">Carico…</p>'; if (!incDlg.open) { incDlg.showModal(); $('incBody').focus(); }
+  let x; try { x = await get('/api/incidents/' + id); } catch (e) { $('incBody').innerHTML = mui.note(esc(e.message), 'warn'); return; }
+  INC.cur = x;
+  const RC = {bad: 'bad', warn: 'warn', save: 'ok'};
+  $('incTitle').textContent = x.title;
+  $('incSub').textContent = `Incidente #${x.id} · dal ${fmtDT(x.first_ts)}${x.status === 'open' ? ', ancora in corso' : ' al ' + fmtDT(x.last_ts)}`;
+  $('incChips').innerHTML = mui.chip(sevL(x.severity), RC[SEVC[x.severity]]) + (x.outcome ? mui.chip(x.outcome, x.outcome === 'risolto' ? 'ok' : '') : '');
+  const chain = '<ol class="mline">' + x.chain.map(c => `<li><span class="mut">${hm(c.ts)}</span><span>${mui.chip(c.role, RC[ROLEC[c.role]])}</span><span>${esc(c.message)}</span></li>`).join('') + '</ol>';
+  const sim = x.similar.length ? '<h3>Già successo</h3>' + x.similar.map(s => `<div class="mitem"><div><b>${fmtDT(s.ts)}</b> <span class="mut">somiglianza ${(s.score * 100).toFixed(0)}%</span> ${s.outcome ? mui.chip(s.outcome, s.outcome === 'risolto' ? 'ok' : 'warn') : ''}
+     <div>Causa: ${esc(s.cause_note || 'non annotata')}</div><div>Azione: ${esc(s.action_note || 'non annotata')}</div></div><button onclick="incOpen(${s.id})">Apri</button></div>`).join('') : '';
+  const acts = x.actions.length ? '<h3>Azioni possibili</h3><p class="mut">Prima vedi l\'impatto, poi confermi.</p>' + x.actions.map((a, i) =>
+    `<div class="mitem"><div><b>${esc(a.label)}</b>${a.why ? `<div class="mut">${esc(a.why)}</div>` : ''}</div><button ${a.enabled ? '' : 'disabled title="Accendila in Impostazioni, Azioni consentite"'} onclick="incAct(${i})">Prepara</button></div>`).join('') : '';
   const root = (x.chain.find(c => c.role === 'causa') || x.chain[0] || {}).kind || '';
   const ent = (() => { try { const e = typeof x.entities === 'string' ? JSON.parse(x.entities) : (x.entities || []); const m = e.find(v => /^(job|db):/.test(v)); return m ? m.replace(/^(job|db):/, '') : ''; } catch (_) { return ''; } })();
-  const hush = `<div class="tools" style="margin:6px 0"><span class="mut">Non mi serve:</span>
-    <button onclick="incHide(${x.id},${x.last_ts},24)" title="Lo toglie dallo stato in breve; ricompare se arrivano eventi nuovi">🙈 Nascondi 24 h</button>
-    <button onclick="incHide(${x.id},${x.last_ts},168)">🙈 7 giorni</button>
-    ${root ? `<button onclick="incDlg.close();silenceDlg('${esc(root)}','${esc(ent).replace(/'/g, '')}')" title="Niente più notifiche per questo tipo di avviso">🔕 Silenzia «${esc(kindL(root))}»${ent ? ' · ' + esc(ent) : ''}</button>` : ''}</div>`;
-  $('incBody').innerHTML = `<p><span class="tag ${SEVC[x.severity]}">${esc(sevL(x.severity))}</span> <b>${esc(x.title)}</b> <span class="mut">${fmtDT(x.first_ts)} → ${fmtDT(x.last_ts)} · ${x.status === 'open' ? 'in corso' : 'chiuso'}</span></p>${hush}
-    <div class="rec"><div class="rt">${esc(x.root_cause || '')}</div></div>
-    ${x.suggestion ? `<div class="banner good">💡 ${esc(x.suggestion)}</div>` : ''}
-    <h3>Catena degli eventi</h3>${chain}${sim}${acts}${incDiagHtml(x)}
-    <h3>Registra come è andata</h3>
-    <div class="tools"><label>Esito <select id="incOut"><option>risolto</option><option>non risolto</option><option>falso allarme</option></select></label></div>
-    <p><input id="incCause" placeholder="Causa (cosa era successo davvero)" style="width:100%" value="${esc(x.cause_note || '')}"></p>
-    <p><input id="incAct" placeholder="Azione (cosa hai fatto)" style="width:100%" value="${esc(x.action_note || '')}"></p>
-    <p><button onclick="incSave(${x.id})" style="background:var(--acc);color:#fff">Salva nella memoria</button> <button onclick="incCopy(${x.id})" title="Testo pronto da incollare in chat o email">📋 Copia riepilogo</button> <span id="incSaved" class="mut"></span></p>`;
+  $('incBody').innerHTML = mui.note(`<b>Causa probabile.</b> ${esc((x.root_cause || 'non ancora chiara').replace(/^Probabile causa: /, ''))}${x.suggestion ? `<p><b>Cosa fare.</b> ${esc(x.suggestion)}</p>` : ''}`, RC[SEVC[x.severity]]) +
+    `<h3>Cosa è successo</h3>${chain}${acts}${incDiagHtml(x)}${sim}
+    <h3>Come è andata</h3><p class="mut">Se lo annoti, al prossimo caso simile lo ritrovi qui.</p>
+    <div class="mform"><label>Esito<select id="incOut"><option>risolto</option><option>non risolto</option><option>falso allarme</option></select></label>
+    <label>Causa vera<input type="text" id="incCause" placeholder="Cosa era successo davvero" value="${esc(x.cause_note || '')}"></label>
+    <label>Cosa hai fatto<input type="text" id="incAct" placeholder="Per esempio: spostato il job alle 04:00" value="${esc(x.action_note || '')}"></label></div>
+    <p><span id="incSaved" class="mut" role="status"></span></p>`;
+  $('incFoot').hidden = false;
+  $('incFoot').innerHTML = `<select id="incHush" aria-label="Nascondi o silenzia"><option value="">Non mi serve…</option><option value="24">Nascondi per 24 ore</option><option value="168">Nascondi per 7 giorni</option>${root ? '<option value="sil">Silenzia avvisi come questo</option>' : ''}</select>
+    <button onclick="incCopy(${x.id})" title="Testo pronto da incollare in chat o email">Copia riepilogo</button><span class="sp"></span><button class="primary" onclick="incSave(${x.id})">Salva l'esito</button>`;
+  $('incHush').onchange = e => { const v = e.target.value; if (v === 'sil') { incDlg.close(); silenceDlg(root, ent); } else if (v) incHide(x.id, x.last_ts, +v); };
   if (x.outcome) $('incOut').value = x.outcome;
   incDiagPoll(x);
 }
@@ -95,20 +98,21 @@ function incAct(i) { const a = INC.cur.actions[i]; incActionDlg(a.kind, a.params
 function incAction(i, k) { const a = INC.fc.jobs[i].remedies[k].action; incActionDlg(a.kind, a.kind === 'job_reschedule' ? {job: a.job, schedule: a.schedule, to: a.to} : {session_id: a.session_id}, null); }
 
 async function incActionDlg(kind, params, incident) {
-  $('dlgTitle').textContent = 'Azione guidata'; $('dlgBody').innerHTML = '<p>Calcolo l\'impatto atteso…</p>'; dlg.showModal();
+  const close = '<span class="sp"></span><button onclick="dlg.close()">Chiudi</button>';
+  modal({title: 'Preparo l\'azione', size: 's', body: '<p class="mut">Calcolo l\'impatto…</p>'});
   const r = await post('/api/actions/request', {kind, params, incident_id: incident, reason: 'Richiesto dalla dashboard' + (incident ? ' (incidente #' + incident + ')' : '')});
-  if (!r.ok) { $('dlgBody').innerHTML = `<h3>⛔ Non eseguibile</h3><p>${esc(r.reason || r.error)}</p>`; return; }
+  if (!r.ok) { modal({title: 'Azione non eseguibile', size: 's', body: mui.note(esc(r.reason || r.error), 'warn'), foot: close}); return; }
   window._actTok = r.token;
-  const rows = Object.entries(r.preview).map(([k, v]) => `<tr><td>${esc(k.replace(/_/g, ' '))}</td><td>${typeof v === 'object' ? '<code>' + esc(JSON.stringify(v)) + '</code>' : esc(String(v))}</td></tr>`).join('');
-  $('dlgBody').innerHTML = `<h3>Confermi?</h3><table>${rows}</table><p class="mut">La conferma scade tra ${r.expires_in_sec}s. Viene registrata nell'audit e segnata sui grafici.</p>
-    <p><button id="actGo" style="background:var(--crit);color:#fff" onclick="incConfirm()">Conferma ed esegui</button> <button onclick="dlg.close()">Annulla</button></p>`;
+  const val = v => v == null ? '–' : typeof v === 'object' ? (Array.isArray(v) ? v.map(z => esc(typeof z === 'object' ? JSON.stringify(z) : String(z))).join('<br>') : Object.entries(v).map(([a, z]) => esc(a.replace(/_/g, ' ') + ': ' + (typeof z === 'object' ? JSON.stringify(z) : z))).join('<br>')) : esc(v === true ? 'sì' : v === false ? 'no' : String(v));
+  modal({title: 'Confermi questa azione?', size: 'm', body: mui.kv(Object.entries(r.preview).map(([k, v]) => [k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), val(v)])) + `<p class="mut">Hai ${r.expires_in_sec} secondi per confermare. L'azione finisce nel registro e viene segnata sui grafici.</p>`,
+    foot: '<span class="sp"></span><button onclick="dlg.close()">Annulla</button><button id="actGo" class="danger" onclick="incConfirm()">Conferma ed esegui</button>'});
 }
 
 async function incConfirm() {
   $('actGo').disabled = true;
-  const r = await post('/api/actions/confirm', {token: window._actTok});
-  const undo = r.undo ? `<p class="mut">Per annullare: nuova azione «${esc(r.undo.job)} → ${esc(r.undo.to)}» (con la stessa conferma).</p>` : '';
-  $('dlgBody').innerHTML = r.ok ? `<h3>✔ Eseguito${r.simulated ? ' (demo: simulato)' : ''}</h3><p>${esc(r.note || '')}</p>${undo}<p class="mut">${esc(r.next || '')}</p>` : `<h3>Non eseguito</h3><p>${esc(r.reason || r.error)}</p>`;
+  const r = await post('/api/actions/confirm', {token: window._actTok}), foot = '<span class="sp"></span><button onclick="dlg.close()">Chiudi</button>';
+  const undo = r.undo ? `<p class="mut">Per annullare: nuova azione «${esc(r.undo.job)} alle ${esc(r.undo.to)}», con la stessa conferma.</p>` : '';
+  modal(r.ok ? {title: 'Fatto' + (r.simulated ? ' (demo: simulato)' : ''), size: 's', body: mui.note(esc(r.note || 'Azione eseguita.'), 'ok') + undo + (r.next ? `<p class="mut">${esc(r.next)}</p>` : ''), foot} : {title: 'Azione non eseguita', size: 's', body: mui.note(esc(r.reason || r.error), 'warn'), foot});
   incLoad();
 }
 if (location.hash === '#incidenti') showTab('inc');

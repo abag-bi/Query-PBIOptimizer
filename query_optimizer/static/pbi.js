@@ -470,12 +470,12 @@ function renderCtx(el, cx) {
   async function editMeta(m, meta) {
     $('dlgT').textContent = 'Scadenza e referente · ' + m.dataset_name;
     $('dlgB').innerHTML = `<div class="form">
-      <label for="mDl">Aggiornato entro le</label><div><input id="mDl" type="time" value="${esc(meta.deadline || '')}"><div class="mut" style="font-size:11px;margin-top:2px">vuoto = nessuna scadenza. Il monitor avvisa se a rischio (in base alla durata tipica) o mancata.</div></div>
+      <label for="mDl">Aggiornato entro le</label><div><input id="mDl" type="time" value="${esc(meta.deadline || '')}"><div class="mut" style="font-size:11px;margin-top:2px">Vuoto: nessuna scadenza. QOA avvisa quando è a rischio o mancata.</div></div>
       <label for="mDy">Giorni</label><select id="mDy"><option value="weekdays" ${meta.days !== 'all' ? 'selected' : ''}>Solo feriali (lun-ven)</option><option value="all" ${meta.days === 'all' ? 'selected' : ''}>Tutti i giorni</option></select>
       <label for="mCt">Referente</label><input id="mCt" value="${esc(meta.contact || '')}" placeholder="chi avvisare se i dati non sono pronti">
       <label for="mNo">Note</label><textarea id="mNo" rows="3" placeholder="a cosa serve, chi lo usa, cosa fare se fallisce">${esc(meta.note || '')}</textarea></div>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><span class="err" id="mErr"></span><button class="pri" id="mSave">Salva</button></div>`;
-    $('dlg').showModal();
+    $('dlg').showModal(); $('dlgB').focus();
     $('mSave').onclick = async () => {
       try { await post(`/api/pbi/dataset/${enc(m.dataset_id)}/meta`, {deadline: $('mDl').value, days: $('mDy').value, contact: $('mCt').value, note: $('mNo').value});
         $('dlg').close(); toast('Salvato'); await loadOverview(true); openDs(m.dataset_id); } catch (e) { $('mErr').textContent = e.message; }
@@ -590,7 +590,7 @@ function renderCtx(el, cx) {
     catch (e) { toast(e.message, true); }
   }
   async function pick() {
-    $('dlgT').textContent = 'Dataset da monitorare'; $('dlgB').innerHTML = skel(6); $('dlg').showModal();
+    $('dlgT').textContent = 'Quali dataset controllare'; $('dlgB').innerHTML = skel(6); $('dlg').showModal(); $('dlgB').focus();
     const all = await api('/api/pbi/datasets');
     const render = () => {
       const q = ($('pkQ')?.value || '').toLowerCase();
@@ -766,13 +766,14 @@ function renderCtx(el, cx) {
       <label data-ty="AGENT_JOB">Nome del job</label><input data-ty="AGENT_JOB" id="fJb" value="${v('job_name')}"><label data-ty="STORED_PROC AGENT_JOB">Schema della procedura</label><input data-ty="STORED_PROC AGENT_JOB" id="fPs" value="${v('proc_schema', 'dbo')}"><label data-ty="STORED_PROC AGENT_JOB">Procedura</label><input data-ty="STORED_PROC AGENT_JOB" id="fPn" value="${v('proc_name')}">
       <label>Attivo</label><input type="checkbox" id="fAc" ${m.is_active === 0 ? '' : 'checked'} style="justify-self:start">
       <label>Se fallisce, rilancialo da solo</label><input type="checkbox" id="fAr" ${m.auto_retry === 0 ? '' : 'checked'} style="justify-self:start">
-      <label>Tentativi massimi</label><input id="fMr" type="number" min="1" max="20" value="${v('max_retries', 3)}"><label>Attesa prima del rilancio (s)</label><input id="fRd" type="number" min="0" value="${v('retry_delay_seconds', 60)}">
-      <label>Moltiplica l'attesa a ogni tentativo per</label><input id="fBf" type="number" step="0.1" min="1" value="${v('backoff_factor', 2)}"><label>Avvisa dal tentativo</label><input id="fAa" type="number" min="1" value="${v('alert_after_attempt', 1)}">
+      <label data-rt>Tentativi massimi</label><input data-rt id="fMr" type="number" min="1" max="20" value="${v('max_retries', 3)}"><label data-rt>Attesa prima del rilancio (s)</label><input data-rt id="fRd" type="number" min="0" value="${v('retry_delay_seconds', 60)}">
+      <label data-rt>Moltiplica l'attesa a ogni tentativo per</label><input data-rt id="fBf" type="number" step="0.1" min="1" value="${v('backoff_factor', 2)}"><label data-rt>Avvisa dal tentativo</label><input data-rt id="fAa" type="number" min="1" value="${v('alert_after_attempt', 1)}">
       <label>Note</label><input id="fNo" value="${v('notes')}"></div>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><span class="err" id="fErr"></span><button class="pri" id="fSave">Salva</button></div>`;
     const ty = () => $('dlgB').querySelectorAll('[data-ty]').forEach(e => { e.hidden = !e.dataset.ty.includes($('fTy').value); });
-    $('fTy').onchange = ty; ty();
-    $('dlg').showModal();
+    const rt = () => $('dlgB').querySelectorAll('[data-rt]').forEach(e => { e.hidden = !$('fAr').checked; });
+    $('fTy').onchange = ty; ty(); $('fAr').onchange = rt; rt();
+    $('dlg').showModal(); $('dlgB').focus();
     $('fSave').onclick = async () => {
       try {
         await post('/api/pbi/mappings', {database_name: $('fDb').value.trim(), schema_name: $('fSc').value.trim(), table_name: $('fTb').value.trim(), job_type: $('fTy').value,

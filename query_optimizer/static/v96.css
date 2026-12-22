@@ -1,0 +1,56 @@
+/* v9.6: tutte le finestre con lo stesso aspetto. :where() tiene bassa la specificità: le classi già esistenti continuano a vincere. */
+dialog.dd{border-radius:14px;box-shadow:0 24px 70px #0009;max-width:none;max-height:88vh;width:min(720px,95vw)}
+dialog.dd[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog.dd.m-s{width:min(500px,95vw)}dialog.dd.m-l{width:min(980px,95vw)}#jaDlg,#incDlg{width:min(1080px,96vw)}#incDlg{width:min(860px,96vw)}
+dialog.dd .dhead{position:static;padding:16px 18px 14px 22px;gap:12px;align-items:flex-start;flex:none}
+.dhead .dt{flex:1;min-width:0}.dhead .dt b,.dhead>b{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.dhead .ds{color:var(--mut);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.dhead .dc{display:flex;gap:6px;flex-wrap:wrap;padding-top:3px}
+.dhead .x{background:transparent;color:var(--mut);border:0;width:32px;height:32px;padding:0;border-radius:8px;font-size:0;flex:none}.dhead .x::before{content:"✕";font-size:15px}.dhead .x:hover{background:var(--bg);color:var(--txt)}
+dialog.dd .dpad{padding:18px 22px 22px;overflow:auto;flex:1 1 auto;min-height:0;font-size:13.5px;line-height:1.5}
+.dfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 22px;border-top:1px solid var(--line);flex:none}.dfoot .sp{flex:1}.dfoot[hidden]{display:none}
+:where(dialog.dd) button{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-size:13px;min-height:34px}
+:where(dialog.dd) button:hover{border-color:var(--mut);background:var(--bg)}
+:where(dialog.dd) button:disabled{opacity:.45;cursor:not-allowed}
+dialog.dd button.primary,.qoaModal button.primary{background:var(--acc);border-color:var(--acc);color:#0b1220;font-weight:600}
+[data-theme=light] dialog.dd button.primary,[data-theme=light] .qoaModal button.primary{color:#fff}
+dialog.dd button.danger{background:transparent;border-color:var(--crit);color:var(--crit)}dialog.dd button.danger#killGo,dialog.dd button.danger#actGo{background:var(--crit);color:#fff;font-weight:600}
+dialog.dd button.lnk{border:0;min-height:0}
+:where(dialog.dd) h3{margin:22px 0 8px;font-size:14px;font-weight:600;color:var(--txt);text-transform:none;letter-spacing:0}
+#jaDlg h3{margin:22px 0 8px;font-size:14px;font-weight:600;color:var(--txt);text-transform:none;letter-spacing:0}
+:where(dialog.dd) h3:first-child{margin-top:0}
+dialog.dd .dpad p{margin:8px 0}
+:where(dialog.dd) table{font-size:13px}dialog.dd th{font-size:12px;padding:6px 10px}dialog.dd td{padding:8px 10px}dialog.dd tr:last-child>td{border-bottom:0}
+.mscroll{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.mscroll .one{max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:where(dialog.dd) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:13.5px;min-height:34px;box-sizing:border-box;font-family:inherit}
+:is(dialog.dd,.qoaModal,#wlcBox,#updBox) :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.mform{display:flex;flex-direction:column;gap:12px}.mform label>*{width:100%;min-width:0}.mform label{min-width:0;display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:12.5px}.mform .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mchip{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--line);color:var(--txt)}
+.mchip.ok{background:#173a2b;color:var(--ok)}.mchip.warn{background:#3a2f12;color:var(--warn)}.mchip.bad{background:#451d1b;color:#ff9b94}
+[data-theme=light] .mchip.ok{background:#dcf3e8}[data-theme=light] .mchip.warn{background:#fbefcf}[data-theme=light] .mchip.bad{background:#fde3e1;color:var(--crit)}
+.mfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 16px}
+.mfact{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}.mfact span,.mfact small{display:block;color:var(--mut);font-size:12px}.mfact b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:1px 0}
+.mfact.bad b{color:var(--crit)}.mfact.warn b{color:var(--warn)}
+.mnote{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:11px 14px;margin:0 0 12px;line-height:1.55}.mnote.bad{border-color:var(--crit)}.mnote.warn{border-color:var(--warn)}.mnote.ok{border-color:var(--ok)}.mnote.bad,.mnote.warn,.mnote.ok{color:var(--txt)}#dlgBody:focus,.dpad:focus{outline:none}#noteList:not(:empty){margin-top:20px}.mnote .ta{margin-top:8px}
+.mnote summary,dialog.dd details>summary{cursor:pointer;color:var(--acc)}dialog.dd .gdi>summary,dialog.dd .recrow>summary{color:var(--txt)}.mnote .pre,.pre{white-space:pre-wrap;margin-top:6px}
+.mkv{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 18px;margin:0 0 8px}.mkv dt{color:var(--mut)}.mkv dd{margin:0;overflow-wrap:anywhere}
+.mtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 14px;overflow-x:auto;overflow-y:hidden;flex:none}
+dialog.dd .mtabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 14px;color:var(--mut);white-space:nowrap}dialog.dd .mtabs button.on{color:var(--txt);font-weight:600;border-bottom-color:var(--acc)}.mtabs small{opacity:.7}
+[data-mp]{overflow-x:auto}[data-mp][hidden]{display:none}#jaDlg td.num{text-align:left}[data-mp]>h3:first-child{margin-top:0}
+.mcode{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 12px}.mch{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--bg);border-bottom:1px solid var(--line);color:var(--mut);font-size:12.5px}.mch button{min-height:28px;padding:3px 10px;font-size:12px;background:var(--panel)}
+.mcode pre,dialog.dd pre.mono{margin:0;padding:12px;font:12.5px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}dialog.dd pre.mono{background:var(--bg);border-radius:8px;margin:6px 0}
+.mrow{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:9px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-sizing:border-box}.mrow>:nth-child(2){flex:1;min-width:0}div.mrow:last-child,button.mrow:last-child{border-bottom:0}dialog.dd button.mrow{background:none;color:var(--txt);border-width:0 0 1px}dialog.dd button.mrow:hover{background:var(--bg)}
+.mitem{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:11px 14px;margin-bottom:8px}.mitem>div:first-child{flex:1 1 280px}.mitem.crit{border-color:var(--crit)}
+.mpick{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.mpick input{position:absolute;opacity:0}.mpick span{display:block;border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer;background:var(--bg)}.mpick input:checked+span{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}.mpick input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+/* catena degli eventi di un incidente */
+.mline{list-style:none;margin:0;padding:0}.mline li{display:grid;grid-template-columns:88px 92px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}.mline li:last-child{border-bottom:0}
+dialog.dd .rec{border-left-width:1px;border-radius:10px;padding:11px 14px}dialog.dd .act{padding:10px 12px;border-radius:10px;font-size:13px}dialog.dd .tag{font-size:12px;padding:1px 9px}
+dialog.dd .tree .n{border-left-width:2px;padding:6px 0 6px 14px;margin:6px 0 6px 4px}dialog.dd .tree .n .n{margin-left:14px}dialog.dd .tree .n .mono{margin:4px 0 8px}
+dialog.dd .stat{display:none}
+/* conferme, aggiornamenti e benvenuto */
+.qoaModal button,#wlcBox button,#updBox button{border:1px solid var(--line)!important;border-radius:9px!important;padding:7px 14px!important;font-size:13px!important;min-height:36px}
+.qoaModal>div,#wlcBox>div,#updBox .c{font-size:14px;line-height:1.55;box-shadow:0 24px 70px #0009}.qoaModal input,#wlcBox input:not([type=checkbox]){padding:8px 10px;border-radius:9px;font-size:13.5px;margin-top:4px;box-sizing:border-box}
+/* ricerca rapida */
+dialog#pal #palList button{border:0;background:transparent}dialog#pal #palList button.on{background:var(--acc);color:#0b1220}dialog#pal #palList button.on .mut{color:inherit}dialog#pal{width:min(620px,95vw);margin-top:12vh}#pal .dpad{padding:14px}#pal #palQ{width:100%;font-size:15px;padding:10px 12px}
+/* notifiche: stessi pulsanti e misure delle finestre */
+aside#notif header{padding:14px 16px}aside#notif header h1{font-size:16px;font-weight:600}aside#notif button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 10px;font-size:12.5px}aside#notif button:hover{border-color:var(--mut)}.nitem{border-radius:10px;padding:12px}
+@media (max-width:640px){dialog.dd{width:100vw!important;max-width:100vw!important;max-height:94vh;margin:auto 0 0;border-radius:14px 14px 0 0}dialog.dd .dhead{padding:14px 12px 12px 16px}dialog.dd .dpad{padding:14px 16px}.dfoot{padding:10px 16px}.mfacts{grid-template-columns:1fr 1fr}.mline li{grid-template-columns:70px 1fr}.mline li>:last-child{grid-column:1/-1}.mform .two{grid-template-columns:1fr}.mkv{grid-template-columns:1fr;gap:2px}.mkv dd{margin-bottom:8px}dialog#pal{margin:0}}
