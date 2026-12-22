@@ -373,3 +373,37 @@ def test_power_bi_part_of_the_recap(db):
     r = offline.build(db, NOW - 8 * 3600, NOW, None, NOW, jobs_ok=False)
     assert r["bullets"] == ["Power BI: refresh fallito e non ancora riuscito per Dataset A; fallito ma poi riuscito per Dataset B."] and r["level"] == "warn"
     assert len(r["pbi"]["failed"]) == 2 and any("storico dei job" in x for x in r["limits"])
+
+
+def test_cert_with_long_computer_name(tmp_path, monkeypatch):
+    """Il CN di un certificato non può superare 64 caratteri: i nomi di dominio lunghi facevano fallire la creazione."""
+    import make_cert
+    long = "pc-" + "x" * 50 + ".reparto.azienda.example"
+    monkeypatch.setattr(make_cert.socket, "gethostname", lambda: long)
+    monkeypatch.setattr(make_cert.socket, "getfqdn", lambda: long)
+    from cryptography import x509
+    from cryptography.x509.oid import NameOID
+    assert len(long) > 64 and long in make_cert.local_names()[0]
+    make_cert.make(tmp_path, [long])
+    crt = next(x509.load_pem_x509_certificate(f.read_bytes()) for f in tmp_path.rglob("*.crt") if "ca" not in f.name.lower())
+    assert len(crt.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value) == 64
+    assert long in crt.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.DNSName)
+
+
+def test_claude_cmd_gets_instructions_from_stdin(tmp_path, monkeypatch):
+    """claude.cmd (npm su Windows): le istruzioni contengono < e |, che cmd.exe interpreterebbe."""
+    from query_optimizer import analyzer as A
+    seen = {}
+
+    def run(cmd, input=None, **kw):
+        seen.update(cmd=cmd, input=input)
+        return type("R", (), {"returncode": 0, "stdout": '{"result": "ok", "is_error": false}', "stderr": ""})()
+    monkeypatch.setattr(A.subprocess, "run", run)
+    db = Storage(str(tmp_path / "t.sqlite"))
+    for name, inline in (("claude.cmd", False), ("claude.exe", True)):
+        exe = tmp_path / name
+        exe.write_text("")
+        cfg = Config(demo=True, db_path=str(tmp_path / "t.sqlite"), claude_backend="cli", claude_cli_path=str(exe))
+        A.ClaudeAnalyzer(cfg, db)._run_cli("domanda")
+        assert (A.SYSTEM in seen["cmd"]) is inline and (A.SYSTEM in seen["input"]) is not inline
+        assert seen["input"].endswith("domanda")

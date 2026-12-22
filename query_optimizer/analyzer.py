@@ -412,7 +412,12 @@ class ClaudeAnalyzer:
         cmd = [self._cli(), "-p", "--output-format", "json", "--mcp-config", self._mcp_config(), "--strict-mcp-config",
                "--allowedTools", ",".join(f"mcp__query-optimizer__{t}" for t in READ_TOOLS),
                "--disallowedTools", ",".join(f"mcp__query-optimizer__{t}" for t in DENIED) + ",Bash,Edit,Write",
-               "--max-turns", str(self.cfg.claude_max_turns), "--append-system-prompt", SYSTEM]
+               "--max-turns", str(self.cfg.claude_max_turns)]
+        if cmd[0].lower().endswith((".cmd", ".bat")):
+            # v9.5: claude installato con npm è un claude.cmd: cmd.exe interpreta < > | delle istruzioni. Passano da stdin.
+            prompt = SYSTEM + "\n\n" + prompt
+        else:
+            cmd += ["--append-system-prompt", SYSTEM]
         cwd = Path(self.cfg.db_path).parent
         proc = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=self.cfg.claude_timeout_sec,
                               cwd=cwd, encoding="utf-8",

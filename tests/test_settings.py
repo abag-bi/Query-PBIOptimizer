@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from query_optimizer import config_store as cs
 from query_optimizer.app import create_app
 from query_optimizer.config import Config, load_config
+from query_optimizer.secretbox import unprotect
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -58,7 +60,7 @@ def test_password_flow_login_and_lockout_protection(env):
     r = c.post("/api/settings/password", json={"new": "long-enough-1"})
     assert r.status_code == 200 and "qoa_session" in r.cookies          # the user is not locked out by their own change
     stored = json.loads(path.read_text())
-    assert stored["auth_password_hash"].startswith("pbkdf2$") and "long-enough-1" not in path.read_text()
+    assert unprotect(stored["auth_password_hash"]).startswith("pbkdf2$") and "long-enough-1" not in path.read_text()
     c.cookies.set("qoa_session", r.cookies["qoa_session"])
     assert c.post("/api/settings/password", json={"new": "another-pass-2", "current": "wrong"}).status_code == 403
     assert c.post("/api/settings/password", json={"new": "another-pass-2", "current": "long-enough-1"}).status_code == 200
@@ -85,8 +87,10 @@ def test_health_exposes_version_and_instance(env):
 
 def run_manage(tmp_path, *args, input_=None):
     cfgf = tmp_path / "m.json"
-    env = {"QOA_CONFIG": str(cfgf), "PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
-    r = subprocess.run([sys.executable, str(ROOT / "manage.py"), *args], capture_output=True, text=True, env=env, input=input_, timeout=60)
+    env = {"QOA_CONFIG": str(cfgf), "PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "PYTHONUTF8": "1"}
+    if os.name == "nt":      # senza SYSTEMROOT Windows non carica i socket
+        env.update({k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA", "APPDATA")})
+    r = subprocess.run([sys.executable, str(ROOT / "manage.py"), *args], capture_output=True, text=True, encoding="utf-8", env=env, input=input_, timeout=60)
     return r, cfgf
 
 

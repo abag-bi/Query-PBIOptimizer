@@ -28,6 +28,16 @@ def cfg(tmp_path):
     return Config(demo=True, db_path=str(tmp_path / "t.sqlite"), claude_backend="cli")
 
 
+def runnable(script):
+    """Script Python lanciabile come «claude»: su Windows, come fa npm, serve un claude.cmd accanto."""
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    if os.name != "nt":
+        return str(script)
+    cmd = script.with_suffix(".cmd")
+    cmd.write_text(f'@"{sys.executable}" "{script}" %*\n')
+    return str(cmd)
+
+
 @pytest.fixture
 def fake_cli(tmp_path):
     log = tmp_path / "calls.jsonl"
@@ -38,8 +48,7 @@ prompt = sys.stdin.read()
 open({str(log)!r}, "a").write(json.dumps({{"args": sys.argv[1:], "prompt": prompt}}) + "\\n")
 print(json.dumps({{"result": "```json\\n" + json.dumps({ANSWER!r}) + "\\n```", "is_error": False}}))
 """)
-    script.chmod(script.stat().st_mode | stat.S_IEXEC)
-    return str(script), log
+    return runnable(script), log
 
 
 def wait_jobs(an, timeout=8):
@@ -142,8 +151,7 @@ def test_no_backend_available(cfg, monkeypatch):
 def test_cli_failure_is_reported_not_raised(cfg, tmp_path):
     bad = tmp_path / "claude"
     bad.write_text(f"#!{sys.executable}\nimport sys\nsys.stderr.write('not logged in')\nsys.exit(1)\n")
-    bad.chmod(bad.stat().st_mode | stat.S_IEXEC)
-    cfg.claude_cli_path = str(bad)
+    cfg.claude_cli_path = runnable(bad)
     db = Storage(cfg.db_path)
     an = ClaudeAnalyzer(cfg, db)
     db.add_anomaly("log_space", "warning", "k", "m", {})
