@@ -69,29 +69,34 @@ def register(app: FastAPI, eng) -> None:
         eng.db.audit(_actor(), "pbi_monitor", None, {"ids": len(ids), "on": bool(b.get("on", True))})
         return {"ok": True, "changed": n}
 
-    @app.get("/api/pbi/dataset/{did}")
+    # «:path»: gli id dei report di Report Server contengono «/» (rs:/Finance/...). Il contesto va prima, o lo prenderebbe la scheda
+    @app.get("/api/pbi/dataset/{did:path}/context")
+    def context(did: str, ts: float | None = None):
+        return guard(eng.context, did, ts)
+
+    @app.get("/api/pbi/dataset/{did:path}")
     def dataset(did: str):
         return guard(eng.dataset_detail, did)
 
-    @app.post("/api/pbi/dataset/{did}/tables")
+    @app.post("/api/pbi/dataset/{did:path}/tables")
     def tables(did: str, force: bool = False):
         if not eng.store.dataset(did):
             raise HTTPException(404, "dataset non trovato")
         return {"task": eng.tasks.start("tables", eng.tables_jobs, did, force)}
 
-    @app.post("/api/pbi/dataset/{did}/refresh")
+    @app.post("/api/pbi/dataset/{did:path}/refresh")
     def refresh(did: str):
         return {"ok": True, "request_id": guard(eng.trigger_refresh, did, _actor())}
 
-    @app.post("/api/pbi/dataset/{did}/pipeline")
+    @app.post("/api/pbi/dataset/{did:path}/pipeline")
     def pipeline(did: str, force: bool = False):
         return {"task": guard(eng.run_pipeline, did, force, _actor())}
 
-    @app.post("/api/pbi/dataset/{did}/link-all")
+    @app.post("/api/pbi/dataset/{did:path}/link-all")
     def link_all(did: str):
         return {"ok": True, "linked": guard(eng.link_all, did)}
 
-    @app.post("/api/pbi/dataset/{did}/link")
+    @app.post("/api/pbi/dataset/{did:path}/link")
     async def link(did: str, request: Request):
         b = await request.json()
         if b.get("remove"):
@@ -169,13 +174,10 @@ def register(app: FastAPI, eng) -> None:
                                  headers={"Content-Disposition": "attachment; filename=pbi_log.csv"})
 
     # ---- v8.1: scadenze, silenzi, azioni multiple, analisi
-    @app.post("/api/pbi/dataset/{did}/meta")
+    @app.post("/api/pbi/dataset/{did:path}/meta")
     async def meta(did: str, request: Request):
         return guard(eng.set_meta, did, await request.json(), _actor())
 
-    @app.get("/api/pbi/dataset/{did}/context")
-    def context(did: str, ts: float | None = None):
-        return guard(eng.context, did, ts)
 
     @app.post("/api/pbi/mute")
     async def mute(request: Request):

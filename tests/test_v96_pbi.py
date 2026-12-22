@@ -66,3 +66,22 @@ def test_entry_never_raises(monkeypatch, capsys):
 def test_no_detached_process():
     for f in ("qoa_exe.py", "query_optimizer/selfupdate.py"):
         assert "0x00000008" not in Path(f).read_text(encoding="utf-8"), f"{f}: DETACHED_PROCESS riapre una console"
+
+
+def test_report_server_dataset_opens(tmp_path):
+    """Gli id di Report Server contengono «/»: la scheda rispondeva «Not Found»."""
+    from urllib.parse import quote
+
+    from fastapi.testclient import TestClient
+
+    from query_optimizer.app import create_app
+    cfg = Config()
+    cfg.db_path, cfg.demo = str(tmp_path / "a.sqlite"), True
+    with TestClient(create_app(cfg)) as c:
+        rows = c.get("/api/pbi/overview").json()["datasets"]
+        did = next(d["dataset_id"] for d in rows if d["source"] == "rs")
+        base = "/api/pbi/dataset/" + quote(did, safe="")
+        assert c.get(base).json()["dataset"]["dataset_id"] == did
+        assert "dataset" not in c.get(base + "/context").json()
+        assert c.post(base + "/meta", json={"deadline": "08:00", "days": "all"}).status_code == 200
+        assert c.get(base).json()["meta"]["deadline"] == "08:00"
