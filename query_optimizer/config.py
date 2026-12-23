@@ -19,6 +19,8 @@ class Config:
     driver: str = "ODBC Driver 18 for SQL Server"
     trust_server_certificate: bool = True
     connect_timeout_sec: int = 10
+    query_timeout_sec: int = 30            # v9.8.1: a read that does not answer is dropped and the connection reopened
+    slow_query_timeout_sec: int = 600      # same, for the heavy reads of the slow cycle (job history, maintenance...)
 
     # --- Collector ---
     poll_interval_sec: int = 5

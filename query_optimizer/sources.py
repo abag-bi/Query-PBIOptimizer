@@ -34,6 +34,7 @@ class SqlServerSource:
         self._conn = None
         self._job_names: dict[str, str] = {}
         self._job_names_at = 0.0
+        self.query_timeout = cfg.query_timeout_sec
 
     def connect(self):
         import pyodbc  # imported lazily so demo/tests work without ODBC installed
@@ -43,6 +44,8 @@ class SqlServerSource:
             try:
                 conn = pyodbc.connect(self.cfg.connection_string, autocommit=True,
                                       timeout=self.cfg.connect_timeout_sec)
+                # v9.8.1: without this a query on a dead connection could wait forever
+                conn.timeout = self.query_timeout
                 cur = conn.cursor()
                 # never be the victim/cause of contention on the monitored server
                 for stmt in ("SET DEADLOCK_PRIORITY LOW", "SET LOCK_TIMEOUT 3000",
@@ -61,7 +64,15 @@ class SqlServerSource:
 
     def clone(self) -> "SqlServerSource":
         """Independent connection for the slow collector thread."""
+        c = self.fresh()
+        c.query_timeout = self.cfg.slow_query_timeout_sec
+        return c
+
+    def fresh(self) -> "SqlServerSource":
+        """Same settings, new connection: replaces a source whose query never came back (the old one is left alone,
+        a pyodbc connection must not be closed from another thread)."""
         c = SqlServerSource(self.cfg)
+        c.query_timeout = self.query_timeout
         c._job_names, c._job_names_at = dict(self._job_names), self._job_names_at
         return c
 
@@ -138,6 +149,8 @@ class SqlServerSource:
                 return self.run_one(sql)
             except Exception as e:  # noqa: BLE001
                 out["errors"][key or name] = f"{type(e).__name__}: {str(e)[:200]}"
+                if str(e.args[0] if e.args else "").startswith(("08", "HYT")):   # lost or stuck connection: reopen it
+                    self.reset()
                 return []
 
         if "resources" in parts:

@@ -5,8 +5,10 @@ import hashlib
 import json
 import logging
 import statistics
+import sys
 import threading
 import time
+import traceback
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -59,6 +61,8 @@ class Collector:
         self._slow_thread: threading.Thread | None = None
         self._slow_src = None
         self.slow_running_since: float | None = None
+        self._gen = 0                               # v9.8.1: bumped when a stuck sampling thread is replaced
+        self.tick_started: float | None = None
         self.notifier.slack.db = self.db
         from .archive import Archiver
         self.archiver = Archiver(cfg, self.db)
@@ -81,24 +85,70 @@ class Collector:
         self._slow_src = clone() if callable(clone) else None
         if self._slow_src is None:
             self.async_slow = False
+        self._start_loop()
+        threading.Thread(target=self._watchdog, name="collector-watchdog", daemon=True).start()
+
+    def _start_loop(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="collector", daemon=True)
         self._thread.start()
 
     def stop(self):
         self._stop.set()
 
+    # ---- v9.8.1: the query timeout is enforced by the ODBC driver; this covers the case where even that does not return
+    def _watchdog(self) -> None:
+        while not self._stop.wait(10):
+            try:
+                self.check_stall(time.time())
+            except Exception:  # noqa: BLE001
+                log.exception("watchdog failed")
+
+    def check_stall(self, now: float) -> bool:
+        """Replace the sampling thread (and its SQL connection) if a cycle has been running for too long."""
+        if self.slow_running_since and now - self.slow_running_since > max(7200, 4 * self.cfg.slow_query_timeout_sec):
+            log.error("slow cycle stuck for %.0f s: starting a new connection%s", now - self.slow_running_since, self._where(self._slow_thread))
+            clone = getattr(self.source, "clone", None)
+            self._slow_src = clone() if callable(clone) else self._slow_src
+            self._slow_thread, self.slow_running_since = None, None
+        limit = max(120, 4 * self.cfg.query_timeout_sec)
+        started = self.tick_started
+        if not started or now - started <= limit:
+            return False
+        log.error("sampling stuck for %.0f s: replacing the thread and the SQL connection%s", now - started, self._where(self._thread))
+        self._gen += 1
+        self.tick_started = None
+        fresh = getattr(self.source, "fresh", None)
+        if callable(fresh):
+            self.source = fresh()
+        self.last_error = f"Lettura bloccata da {now - started:.0f} s: connessione riaperta"
+        self._start_loop()
+        return True
+
+    @staticmethod
+    def _where(thread: threading.Thread | None) -> str:
+        """Stack of a stuck thread, so the log says which call never returned."""
+        frame = sys._current_frames().get(thread.ident) if thread is not None else None
+        return "\n" + "".join(traceback.format_stack(frame)) if frame is not None else ""
+
     def _loop(self):
-        fails = 0
-        while not self._stop.is_set():
+        fails, gen = 0, self._gen
+        while not self._stop.is_set() and gen == self._gen:
             t0 = time.time()
+            self.tick_started = t0
             try:
                 self.tick(t0)
+                if gen != self._gen:    # replaced while stuck: leave the state to the new thread
+                    return
+                self.tick_started = None
                 self.last_error, self.last_ok = None, t0
                 if fails >= 6:
                     self._raise({"kind": "collector_down", "severity": "info", "key": "collector_up",
                                  "message": f"Raccolta dati ripresa dopo {fails} tentativi falliti", "details": {}})
                 fails = 0
             except Exception as e:  # keep running, reconnect on next cycle
+                if gen != self._gen:
+                    return
+                self.tick_started = None
                 fails += 1
                 self.last_error = f"{type(e).__name__}: {e}"
                 if fails == 1:
@@ -116,7 +166,10 @@ class Collector:
     # ---- one cycle (public so tests can drive it)
     def tick(self, now: float | None = None) -> dict:
         now = now or time.time()
+        gen = self._gen
         raw = self.source.fetch()
+        if gen != self._gen:      # this cycle was abandoned by the watchdog: its data is old
+            return {}
         requests, counters = raw["requests"], raw["counters"]
 
         batch = counters.get("Batch Requests/sec")
