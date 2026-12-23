@@ -41,6 +41,8 @@ GROUPS: list[dict] = [
         {"key": "trust_server_certificate", "label": "Fidati del certificato del server", "type": "bool", "restart": True, "adv": True},
         {"key": "driver", "label": "Driver ODBC", "type": "choice", "choices": ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server"], "restart": True, "adv": True},
         {"key": "connect_timeout_sec", "label": "Attesa massima per connettersi (s)", "type": "int", "min": 3, "max": 120, "restart": True, "adv": True},
+        {"key": "query_timeout_sec", "label": "Attesa massima di una lettura (s)", "type": "int", "min": 10, "max": 600, "restart": True, "adv": True,
+         "help": "Oltre questo tempo QOA abbandona la lettura e riapre la connessione."},
         {"key": "connect_retry_count", "label": "Tentativi di riconnessione", "type": "int", "min": 0, "max": 10, "restart": True, "adv": True},
     ]},
     {"id": "alerts", "menu": "Monitoraggio", "title": "Soglie degli avvisi", "desc": "Quando un blocco, una query o un job diventa un avviso. Valgono per tutti i canali.", "fields": [

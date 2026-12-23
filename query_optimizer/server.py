@@ -17,7 +17,7 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=None)
     args = ap.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     cfg = load_config(args.config)
     if args.demo:
         cfg.demo = True
@@ -35,4 +35,4 @@ def main(argv=None):
         if gate:
             print(f"Porta HTTP di appoggio: {gate.server_address[1]} (http://... -> https, e certificato per il telefono)")
     print(f"App telefono: {scheme}://<nome-o-ip-di-questo-pc>:{cfg.port}/m/" + ("" if ssl else "  (serve HTTPS per notifiche e installazione: vedi make_cert.py)"))
-    uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="warning", **ssl)
+    uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="warning", log_config=None, **ssl)

@@ -27,6 +27,7 @@ class LiveSql:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self._src = SqlServerSource(cfg)
+        self._src.query_timeout = max(120, cfg.query_timeout_sec)   # on-demand diagnostics may be slower than sampling
         self._lock = threading.Lock()
 
     def run(self, sql: str, database: str | None = None, max_rows: int = 500) -> list[list[dict]]:
