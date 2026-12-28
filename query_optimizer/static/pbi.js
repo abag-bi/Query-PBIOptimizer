@@ -642,7 +642,8 @@ function renderCtx(el, cx) {
       `<div class="seg" id="erD">${[[7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni']].map(([d, l]) => `<button data-d="${d}" class="${(R.err.d || 14) === d ? 'on' : ''}">${l}</button>`).join('')}</div>`) + `<div id="erB">${skel(8)}</div>`;
     el.querySelectorAll('#erD button').forEach(b => b.onclick = () => { R.err.d = +b.dataset.d; R.err(el); });
     let g;
-    try { g = await api('/api/pbi/errors?days=' + (R.err.d || 14)); } catch (e) { $('erB').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    try { g = await api('/api/pbi/errors?days=' + (R.err.d || 14)); } catch (e) { if (el.isConnected) $('erB').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    if (!el.isConnected) return;      // nel frattempo si è cambiata pagina
     if (!g.length) { $('erB').innerHTML = '<div class="card"><div class="empty">✓ Nessun refresh fallito nel periodo</div></div>'; return; }
     const tot = g.reduce((a, x) => a + x.n, 0);
     $('erB').innerHTML = `<div class="mut" style="margin-bottom:10px">${tot} refresh falliti in ${g.length} ${g.length === 1 ? 'gruppo' : 'gruppi'}</div>` + g.map((x, i) => `<div class="grp">
@@ -677,7 +678,8 @@ function renderCtx(el, cx) {
        <div class="card wide"><h3>Mappa oraria dei refresh <span class="legend" style="text-transform:none;letter-spacing:0"><span>colore = minuti di refresh attivi per settimana</span><span><i style="background:var(--crit);border-radius:50%"></i>con fallimenti</span></span></h3><div id="plHm">${skel(6)}</div></div></div>`;
     bindDs($('plSla'));
     el.querySelectorAll('#plD button').forEach(b => b.onclick = () => { R.plan.d = +b.dataset.d; R.plan(el); });
-    try { heat($('plHm'), await api('/api/pbi/heatmap?days=' + (R.plan.d || 28))); } catch (e) { $('plHm').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    const hmBox = $('plHm');
+    try { heat(hmBox, await api('/api/pbi/heatmap?days=' + (R.plan.d || 28))); } catch (e) { hmBox.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
   function bindDs(root) { root.querySelectorAll('tr[data-ds]').forEach(tr => tr.onclick = () => openDs(tr.dataset.ds)); }
   function heat(el, h) {
@@ -708,6 +710,7 @@ function renderCtx(el, cx) {
       `<select id="rsH"><option value="24">24 ore</option><option value="168">7 giorni</option><option value="720">30 giorni</option></select>`) + `<div id="rsB">${skel(8)}</div>`;
     const load = async () => {
       const h = +$('rsH').value, r = await api('/api/pbi/reports?hours=' + h);
+      if (!el.isConnected) return;
       if (!r.reports.length && !(OV && OV.rs)) { $('rsB').innerHTML = `<div class="info">Report Server non attivo o ancora senza dati. Attivalo da <a href="#set" onclick="PBI.show('set')">Impostazioni</a> (serve la lettura del database ReportServer).</div>`; return; }
       if (!r.reports.length) { $('rsB').innerHTML = '<div class="card"><div class="empty">Nessun report aperto in questo periodo.</div></div>'; return; }
       const mx = Math.max(...r.hourly.map(x => x.n), 1);
@@ -716,7 +719,7 @@ function renderCtx(el, cx) {
         <div class="card"><h3>Aperture per ora</h3><svg viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:120px">${r.hourly.map((x, i) => `<rect x="${i * 100 / r.hourly.length}" y="${30 - x.n / mx * 28}" width="${100 / r.hourly.length * .8}" height="${x.n / mx * 28}" fill="var(--acc)"/>`).join('')}</svg></div>
         <div class="card"><h3>Utenti più attivi</h3><table><tbody>${r.users.map(u => `<tr><td>${esc(u.user)}</td><td class="num">${u.n} aperture</td><td class="num mut">${(u.avg_ms / 1000).toFixed(1)} s medi</td></tr>`).join('')}</tbody></table></div></div>`;
     };
-    $('rsH').onchange = load; load().catch(e => { $('rsB').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+    $('rsH').onchange = load; load().catch(e => { if (el.isConnected) $('rsB').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
   };
 
   // ---------- SSAS ----------
@@ -743,6 +746,7 @@ function renderCtx(el, cx) {
     let h;
     const load = async () => {
       const rows = await api('/api/pbi/mappings?limit=3000&q=' + enc($('mpQ').value));
+      if (!el.isConnected) return;
       $('mpN').textContent = rows.length + (rows.length === 1 ? ' collegamento' : ' collegamenti') + (rows.length >= 3000 ? ' (i primi 3000: usa la ricerca)' : '');
       $('mpB').innerHTML = `<table><thead><tr><th>Database</th><th>Tabella / vista</th><th>Caricata da</th><th>Job o procedura</th><th class="hmob">Se fallisce</th><th class="hmob">Note</th><th></th></tr></thead><tbody>` +
         rows.map((m, i) => `<tr class="clk" data-i="${i}"><td class="mut">${esc(m.database_name)}</td><td>${esc(m.schema_name)}.<b>${esc(m.table_name)}</b>${m.is_active ? '' : ' <span class="pill">disattivo</span>'}</td><td>${esc(JT[m.job_type] || m.job_type)}</td>
@@ -753,7 +757,7 @@ function renderCtx(el, cx) {
         if (!await ask({title: 'Eliminare il collegamento?', html: `Il collegamento tra <b>${esc(x.schema_name)}.${esc(x.table_name)}</b> e ${esc(x.job_name || x.proc_name || 'la vista')} viene eliminato. La pipeline non controllerà più questa tabella.`, ok: 'Elimina', danger: true})) return; await api('/api/pbi/mappings/' + b.dataset.del, {method: 'DELETE'}); load(); });
     };
     $('mpQ').oninput = () => { clearTimeout(h); h = setTimeout(load, 250); };
-    load().catch(e => { $('mpB').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+    load().catch(e => { if (el.isConnected) $('mpB').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
   };
   const JT = {AGENT_JOB: 'Job SQL Agent', STORED_PROC: 'Procedura', VIEW: 'Vista'};
   async function editMapping(m, after) {
@@ -793,7 +797,8 @@ function renderCtx(el, cx) {
         <div class="card"><h3>Come funziona</h3><ol class="mut" style="margin:0;padding-left:18px;line-height:1.7"><li>Scegli i database da cui leggono i tuoi dataset.</li><li>QOA legge procedure, viste e job per capire quale job scrive ogni tabella. Su SQL Server non modifica niente.</li><li>Controlla l'elenco e importa i collegamenti giusti.</li></ol></div>
         <div class="card wide" id="dcRes" hidden></div></div>`;
     let dbs = [];
-    try { dbs = await api('/api/pbi/databases'); } catch (e) { $('dcDbs').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    try { dbs = await api('/api/pbi/databases'); } catch (e) { if (el.isConnected) $('dcDbs').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    if (!el.isConnected) return;
     const sel = new Set(JSON.parse(localStorage.getItem('qoaPbiDiscDbs') || '[]'));
     const draw = () => { const f = $('dcF').value.toLowerCase(); $('dcDbs').innerHTML = dbs.filter(d => !f || d.toLowerCase().includes(f)).map(d => `<label style="display:flex;gap:7px;padding:2px 0"><input type="checkbox" value="${esc(d)}" ${sel.has(d) ? 'checked' : ''}>${esc(d)}</label>`).join('');
       $('dcDbs').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? sel.add(i.value) : sel.delete(i.value); $('dcSt').textContent = sel.size + ' selezionati'; }); $('dcSt').textContent = sel.size + ' selezionati'; };
@@ -839,6 +844,7 @@ function renderCtx(el, cx) {
       const qs = `q=${enc($('lgQ').value)}&status=${enc($('lgS').value)}`;
       $('lgCsv').href = '/api/pbi/logs.csv?' + qs;
       const rows = await api('/api/pbi/logs?limit=1000&' + qs);
+      if (!el.isConnected) return;
       $('lgN').textContent = rows.length + ' eventi'; $('lgB').innerHTML = logTable(rows, false);
     };
     $('lgQ').oninput = () => { clearTimeout(h); h = setTimeout(load, 250); }; $('lgS').onchange = load; load();
@@ -848,7 +854,8 @@ function renderCtx(el, cx) {
   R.set = async function (el) {
     el.innerHTML = head('Impostazioni Power BI', 'Collegamento, avvisi e Report Server.') + `<div id="stB">${skel(10)}</div>`;
     let s, st;
-    try { [s, st] = await Promise.all([api('/api/settings'), api('/api/pbi/status')]); } catch (e) { $('stB').innerHTML = `<div class="err">${esc(e.message)} (le impostazioni richiedono il ruolo amministratore)</div>`; return; }
+    try { [s, st] = await Promise.all([api('/api/settings'), api('/api/pbi/status')]); } catch (e) { if (el.isConnected) $('stB').innerHTML = `<div class="err">${esc(e.message)} (le impostazioni richiedono il ruolo amministratore)</div>`; return; }
+    if (!el.isConnected) return;
     const g = s.groups.find(x => x.id === 'pbi'), vals = s.values, a = st.auth || {};
     const field = f => { const v = vals[f.key], id = 'k_' + f.key, opt = f.options || (f.choices || []).map(c => [c, c]);
       const inp = f.type === 'bool' ? `<input type="checkbox" class="sw" role="switch" id="${id}" ${v ? 'checked' : ''}>` :

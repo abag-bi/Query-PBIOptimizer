@@ -295,7 +295,9 @@
     claude(on) { panelOpen = on === undefined ? !panelOpen : on; document.body.classList.toggle('clp-open', panelOpen); panelUpdate(); },
     ask(q) { v7.claude(true); $('clpQ').value = q; $('clpQ').focus(); },
     palette() { const d = $('pal'); if (!d.open) { d.showModal(); $('palQ').value = ''; palSel = 0; palRender(); palLoadDyn(); $('palQ').focus(); } },
-    sala, home: homeLoad
+    sala, home: homeLoad,
+    // tutte le pagine del menu: le usa il controllo automatico (tests/pages/check_pages.py)
+    pages() { return [...new Set([...GROUPS.flatMap(([, items]) => items.map(([id]) => id)), ...Object.values(HUBS).flatMap(subs => subs.map(([id]) => id)), ...EXTRA.map(([id]) => id)])]; }
   };
 
   // ---------- avvio ----------
