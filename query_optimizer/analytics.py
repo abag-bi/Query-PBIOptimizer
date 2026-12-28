@@ -101,7 +101,9 @@ def series_waits(db: Storage, minutes: float, top: int = 5, t0=None, t1=None) ->
     ph = ",".join("?" * len(tops))
     rows = db.query(f"SELECT CAST(ts/? AS INTEGER) AS b, wait_type, SUM(delta_ms) AS ms FROM waits "
                     f"WHERE ts BETWEEN ? AND ? AND wait_type IN ({ph}) GROUP BY b, wait_type", (bs, since, until, *tops))
-    buckets = sorted({r["b"] for r in rows})
+    # anche gli istanti in cui la raccolta girava senza attese: valgono zero, non «nessun dato»
+    alive = db.query("SELECT DISTINCT CAST(ts/? AS INTEGER) AS b FROM metrics WHERE ts BETWEEN ? AND ?", (bs, since, until))
+    buckets = sorted({r["b"] for r in rows} | {r["b"] for r in alive})
     idx = {b: i for i, b in enumerate(buckets)}
     series = {t: [0.0] * len(buckets) for t in tops}
     for r in rows:
