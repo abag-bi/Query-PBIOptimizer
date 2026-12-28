@@ -16,7 +16,7 @@ try:  # mcp >= 2
 except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
 
-from . import analytics, job_analysis
+from . import analytics, job_analysis, selfcheck
 from .actions import KillGuard
 from .blocking import flatten
 from .collector import Collector
@@ -69,6 +69,13 @@ def _loads(rows: list[dict], *fields: str) -> list[dict]:
 
 # ------------------------------------------------------------------ monitor data
 @mcp.tool()
+def get_monitor_health() -> dict:
+    """Is the monitor itself collecting? Verdict, coverage of the last 24 hours and 7 days, gaps with their reason, space used.
+    Use it when data looks old or missing. From the local database only: live details are in the dashboard."""
+    return selfcheck.report(db, cfg, collector=None)
+
+
+@mcp.tool()
 def get_live_snapshot(max_statement_chars: int = 400) -> dict:
     """Latest collected snapshot: KPIs, active requests, running jobs, blocking chains, top waits.
     Reports how old the snapshot is (the dashboard/collector process must be running)."""
@@ -83,6 +90,14 @@ def get_live_snapshot(max_statement_chars: int = 400) -> dict:
         snap["warning"] = "Snapshot is stale: the collector does not appear to be running."
     snap["requests"] = sorted(snap["requests"], key=lambda r: r.get("total_elapsed_time") or 0, reverse=True)
     return _clip(snap)
+
+
+@mcp.tool()
+def explain_load_now() -> dict:
+    """Why is the server slow right now? Rules over already collected data: state (calmo, carico, bloccato, dati_vecchi),
+    one-line headline, up to 4 facts, up to 3 culprits (CPU share is among the sessions seen in the samples) and what to do next."""
+    from . import whynow
+    return whynow.explain(db, cfg, time.time())
 
 
 @mcp.tool()

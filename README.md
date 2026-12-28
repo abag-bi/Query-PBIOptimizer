@@ -11,6 +11,16 @@ password, telefono, Power BI) e QOA parte. Da prompt: `QOA.exe help` elenca i co
 `set_password.py` non esistono più: le sezioni storiche qui sotto che li citano valgono per le versioni precedenti.
 Da sorgente (sviluppo): `python -m venv .venv`, `pip install -r requirements.txt`, `python qoa_exe.py run --demo`; per l'exe `python build_exe.py --installer`.
 
+## v9.9: perché è lento, e se QOA sta bene
+
+- **Corretto**: con un job in corso la pagina Incidenti non si caricava («relTag is not defined», dalla 9.7).
+- **«Perché il server è lento adesso?»**: in Stato di salute, sul telefono e per Claude (`explain_load_now`). Dice quanto è carico rispetto al solito, chi blocca chi, chi usa più CPU e cosa fare. La quota di CPU è calcolata tra le sessioni viste nei campioni.
+- **Salute di QOA** (Server e manutenzione): ultimi 7 giorni di raccolta, interruzioni con il motivo, controlli periodici, spazio, avvisi inviati. «Riapri la connessione» riparte senza riavviare; «Scarica la diagnostica» crea uno zip senza password, token e indirizzi dei webhook. Per Claude: `get_monitor_health`.
+- **Grafici**: dove mancano i dati la linea si interrompe e compare «nessun dato».
+- **La dashboard non ferma più la raccolta**: le letture usano connessioni separate; «Costi per app» è circa tre volte più veloce.
+- **Aggiornamento dall'icona**: una notifica e la voce «Installa QOA…» aprono la finestra con la barra. Si vede dall'aggiornamento successivo alla 9.9.
+- **Release**: a ogni build tutte le pagine vengono aperte in un browser (`tests/pages/check_pages.py`); se una dà errore la Release non esce.
+
 ## v9.8: finestra di aggiornamento con avanzamento
 
 - La finestra «Nuova versione» mostra le novità in un elenco leggibile, la data di uscita e se il Setup è già stato scaricato.

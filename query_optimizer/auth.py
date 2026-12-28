@@ -28,7 +28,7 @@ form{background:#1a212b;padding:28px 32px;border-radius:10px;min-width:280px;box
 input,button{width:100%;padding:9px;border-radius:6px;border:1px solid #334;background:#0f1419;color:inherit;box-sizing:border-box;margin-top:8px}
 button{background:#3b82f6;border:0;color:#fff;cursor:pointer}.e{color:#f87171;font-size:13px;margin-top:8px}</style>
 <meta name=theme-color content="#0f1419"><link rel=manifest href="/m/manifest.webmanifest">
-<form method=post action=/login><input type=hidden name=next value="__NEXT__"><h1>Query Optimizer &amp; Analyzer</h1><input name=username placeholder="Utente (vuoto = password condivisa)" autocomplete=username><input type=password name=password placeholder=Password autofocus required>
+<form method=post action=/login onsubmit="this.action='/login'+location.hash"><input type=hidden name=next value="__NEXT__"><h1>Query Optimizer &amp; Analyzer</h1><input name=username placeholder="Utente (vuoto = password condivisa)" autocomplete=username><input type=password name=password placeholder=Password autofocus required>
 <button>Accedi</button>__ERR__</form>"""
 
 

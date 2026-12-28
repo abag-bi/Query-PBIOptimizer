@@ -101,7 +101,9 @@ def series_waits(db: Storage, minutes: float, top: int = 5, t0=None, t1=None) ->
     ph = ",".join("?" * len(tops))
     rows = db.query(f"SELECT CAST(ts/? AS INTEGER) AS b, wait_type, SUM(delta_ms) AS ms FROM waits "
                     f"WHERE ts BETWEEN ? AND ? AND wait_type IN ({ph}) GROUP BY b, wait_type", (bs, since, until, *tops))
-    buckets = sorted({r["b"] for r in rows})
+    # anche gli istanti in cui la raccolta girava senza attese: valgono zero, non «nessun dato»
+    alive = db.query("SELECT DISTINCT CAST(ts/? AS INTEGER) AS b FROM metrics WHERE ts BETWEEN ? AND ?", (bs, since, until))
+    buckets = sorted({r["b"] for r in rows} | {r["b"] for r in alive})
     idx = {b: i for i, b in enumerate(buckets)}
     series = {t: [0.0] * len(buckets) for t in tops}
     for r in rows:
@@ -196,26 +198,50 @@ def jobs_timeline(db: Storage, minutes: float, t0=None, t1=None) -> list[dict]:
     return out
 
 
-def by_user(db: Storage, minutes: int, by: str = "user") -> list[dict]:
-    """CPU / reads consumed and time active per login (or per program/job), from consecutive request snapshots."""
+def _usage(db: Storage, since: float, by: str, recent_since: float) -> list[dict]:
+    """One pass over the request samples from `since`: totals per user / program / database, plus the CPU of the samples
+    from `recent_since` alone (as if the window started there). Only the columns used are read: `stmt` is huge."""
     key = {"user": "login_name", "program": "COALESCE(job_name, program_name)", "db": "db"}.get(by, "login_name")
-    since = time.time() - minutes * 60
-    poll = (db.query("SELECT (MAX(ts)-MIN(ts))/MAX(COUNT(*)-1,1) AS p FROM metrics WHERE ts >= ?", (since,)) or [{"p": 5}])[0]["p"] or 5
-    rows = db.query(f"""
-        SELECT {key} AS who, COUNT(DISTINCT session_id) AS sessions, COUNT(DISTINCT ts) AS ticks, COUNT(*) AS samples,
+    return db.query(f"""
+        SELECT who, COUNT(DISTINCT session_id) AS sessions, COUNT(DISTINCT ts) AS ticks, COUNT(*) AS samples,
                SUM(CASE WHEN cpu_time >= pcpu THEN cpu_time - pcpu ELSE cpu_time END) AS cpu_ms,
                SUM(CASE WHEN reads >= preads THEN reads - preads ELSE reads END) AS reads,
                SUM(CASE WHEN blocking_session_id > 0 THEN 1 ELSE 0 END) AS blocked_ticks,
-               MAX(elapsed_ms) AS longest_ms, MAX(host_name) AS host, MAX(program_name) AS program
-        FROM (SELECT *, logical_reads AS reads,
+               MAX(elapsed_ms) AS longest_ms, MAX(host_name) AS host, MAX(program_name) AS program,
+               SUM(ts >= ?) AS recent_samples,
+               SUM(CASE WHEN ts >= ? AND pts >= ? THEN CASE WHEN cpu_time >= pcpu THEN cpu_time - pcpu ELSE cpu_time END
+                        ELSE 0 END) AS recent_cpu_ms
+        FROM (SELECT ts, session_id, {key} AS who, cpu_time, blocking_session_id, elapsed_ms, host_name, program_name,
+                     logical_reads AS reads, LAG(ts) OVER w AS pts,
                      COALESCE(LAG(cpu_time) OVER w, cpu_time) AS pcpu, COALESCE(LAG(logical_reads) OVER w, logical_reads) AS preads
               FROM requests WHERE ts >= ? WINDOW w AS (PARTITION BY session_id ORDER BY ts))
-        GROUP BY who ORDER BY cpu_ms DESC LIMIT 25""", (since,))
+        GROUP BY who ORDER BY cpu_ms DESC""", (recent_since, recent_since, recent_since, since))
+
+
+def by_user(db: Storage, minutes: int, by: str = "user") -> list[dict]:
+    """CPU / reads consumed and time active per login (or per program/job), from consecutive request snapshots."""
+    since = time.time() - minutes * 60
+    poll = (db.query("SELECT (MAX(ts)-MIN(ts))/MAX(COUNT(*)-1,1) AS p FROM metrics WHERE ts >= ?", (since,)) or [{"p": 5}])[0]["p"] or 5
+    rows = _usage(db, since, by, since)[:25]
     for r in rows:
+        del r["recent_samples"], r["recent_cpu_ms"]
         r["active_s"] = r["ticks"] * poll
         r["blocked_pct"] = round(100 * r["blocked_ticks"] / r["samples"]) if r["samples"] else 0
         r["who"] = r["who"] or "(sconosciuto)"
     return rows
+
+
+def usage_with_recent(db: Storage, minutes: int, recent_minutes: int, by: str = "user") -> tuple[list[dict], dict]:
+    """Top 25 of the window and the CPU of the top 25 of its last `recent_minutes`: one scan instead of two."""
+    now = time.time()
+    rows = _usage(db, now - minutes * 60, by, now - recent_minutes * 60)
+    name = lambda r: r["who"] or "(sconosciuto)"  # noqa: E731
+    recent = sorted((r for r in rows if r["recent_samples"]), key=lambda r: -(r["recent_cpu_ms"] or 0))[:25]
+    recent_cpu = {name(r): r["recent_cpu_ms"] for r in recent}
+    top = rows[:25]
+    for r in top:
+        r["who"] = name(r)
+    return top, recent_cpu
 
 
 def requests_period(db: Storage, t0: float, t1: float) -> dict:

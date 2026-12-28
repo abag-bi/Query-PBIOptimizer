@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -74,7 +75,13 @@ CREATE TABLE IF NOT EXISTS action_requests(token TEXT PRIMARY KEY, kind TEXT, pa
 CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY COLLATE NOCASE, pw_hash TEXT, role TEXT, source TEXT, created REAL, last_login REAL, disabled INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS kill_requests(token TEXT PRIMARY KEY, session_id INTEGER, login_time TEXT,
   created REAL, expires REAL, used INTEGER DEFAULT 0, preview TEXT, reason TEXT);
+CREATE TABLE IF NOT EXISTS collector_events(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, kind TEXT, detail TEXT);
+CREATE INDEX IF NOT EXISTS ix_collector_events_ts ON collector_events(ts);
 """
+
+# v9.9: statements that may run on a read-only connection; anything else stays on the writer
+_READ = re.compile(r"\s*(SELECT|WITH)\b", re.I)
+MAX_IDLE_READERS = 4    # connections kept for reuse: extra ones (more readers at the same moment) are closed after use
 
 # columns added after the first release (applied with ALTER TABLE on existing databases)
 MIGRATIONS = {
@@ -93,6 +100,9 @@ class Storage:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self._lock = threading.Lock()
+        self._readers: list[sqlite3.Connection] = []      # idle read-only connections
+        self._readers_lock = threading.Lock()
+        self._closed = False
         self.conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
@@ -109,9 +119,51 @@ class Storage:
 
     # ---- generic helpers
     def query(self, sql: str, params: tuple = ()) -> list[dict]:
+        """SELECTs run on their own read-only connection, without the writer lock: with WAL a long dashboard read
+        never delays the collector. Everything committed before the call is visible."""
+        if self.path != ":memory:" and not self._closed and _READ.match(sql):
+            conn = self._borrow()
+            try:
+                rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+            except sqlite3.OperationalError as e:
+                conn.close()
+                if "readonly" not in str(e):      # WITH ... DELETE/UPDATE: goes to the writer below
+                    raise
+            except BaseException:
+                conn.close()
+                raise
+            else:
+                self._give_back(conn)
+                return rows
         with self._lock:
             cur = self.conn.execute(sql, params)
             return [dict(r) for r in cur.fetchall()]
+
+    def _borrow(self) -> sqlite3.Connection:
+        with self._readers_lock:
+            if self._readers:
+                return self._readers.pop()
+        conn = sqlite3.connect(self.path, check_same_thread=False, timeout=30, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+        return conn
+
+    def _give_back(self, conn: sqlite3.Connection) -> None:
+        with self._readers_lock:
+            if not self._closed and len(self._readers) < MAX_IDLE_READERS:
+                self._readers.append(conn)
+                return
+        conn.close()
+
+    def close(self) -> None:
+        """Close every connection (on Windows an open file cannot be deleted)."""
+        with self._readers_lock:
+            self._closed = True
+            idle, self._readers = self._readers, []
+        for c in idle:
+            c.close()
+        with self._lock:
+            self.conn.close()
 
     def execute(self, sql: str, params: tuple = ()) -> int:
         with self._lock:
@@ -187,6 +239,7 @@ class Storage:
             for t in ("metrics", "requests", "waits", "resources", "qstats"):
                 self.conn.execute(f"DELETE FROM {t} WHERE ts < ?", (cutoff,))
             self.conn.execute("DELETE FROM anomalies WHERE ts < ?", (cutoff,))
+            self.conn.execute("DELETE FROM collector_events WHERE ts < ?", (cutoff,))
             self.conn.execute("DELETE FROM action_requests WHERE created < ?", (time.time() - 7 * 86400,))
             self.conn.execute("DELETE FROM blocking_events WHERE COALESCE(resolved_at,last_seen) < ?", (cutoff,))
             self.conn.execute("DELETE FROM procstats WHERE ts < ?", (time.time() - max(45, retention_days) * 86400,))   # v9.5: serve il «prima» delle correzioni

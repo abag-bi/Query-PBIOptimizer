@@ -179,13 +179,11 @@ def changes(db: Storage, days: int) -> list[dict]:
 
 def costs(db: Storage, days: int, by: str) -> dict:
     mins = days * 1440
-    tot = analytics.by_user(db, mins, by)
-    half = {r["who"]: r for r in analytics.by_user(db, max(1, mins // 2), by)}
+    tot, half = analytics.usage_with_recent(db, mins, max(1, mins // 2), by)
     rows = []
     sum_cpu = sum((r.get("cpu_ms") or 0) for r in tot) or 1
-    for r in tot[:25]:
-        rec = half.get(r["who"])
-        c_all, c_rec = r.get("cpu_ms") or 0, (rec or {}).get("cpu_ms") or 0
+    for r in tot:
+        c_all, c_rec = r.get("cpu_ms") or 0, half.get(r["who"]) or 0
         prev = c_all - c_rec
         trend = (c_rec / prev - 1) if prev > 0 and c_rec else None
         rows.append({"who": r["who"], "program": r.get("program"), "cpu_h": round(c_all / 3.6e6, 2), "reads": r.get("reads"), "share": round(100 * c_all / sum_cpu, 1), "trend": round(trend, 2) if trend is not None else None})

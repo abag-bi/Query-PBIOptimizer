@@ -39,6 +39,11 @@ def _load() -> dict:
         return {}
 
 
+def cached_state() -> dict:
+    """What the last update check saved, without any network call."""
+    return _load()
+
+
 def _save(st: dict) -> None:
     with _lock:
         tmp = _state_file().with_suffix(".tmp")
@@ -153,6 +158,8 @@ def run_update(setup: str, expected: str, root: str, previous: str, wait_start: 
     upd = rootp / "data" / "updates"
     t0 = time.time()
     _ulog(rootp, f"aggiornamento {previous} -> {expected}: chiudo QOA")
+    from .selfcheck import write_stop_marker
+    write_stop_marker(rootp / "data", "aggiornamento")
     _stop_qoa(rootp)
     t1 = time.time()
     _ulog(rootp, f"QOA chiuso in {t1 - t0:.1f} s, avvio il Setup")

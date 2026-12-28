@@ -9,6 +9,9 @@ window.sevL = s => SEVL[s] || s || '';
 const ROLEC = {causa: 'bad', conseguenza: 'warn', correlato: ''};
 const hm = t => t ? new Date(t * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) : '–';
 const dm = s => s == null ? '–' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
+// quanto fidarsi della previsione, con le stesse parole del Tempo reale (rtpanes.js)
+const REL = {alta: ['Affidabilità alta', 'save'], media: ['Affidabilità media', ''], bassa: ['Affidabilità bassa', 'warn'], nessuna: ['Nessuna base per la stima', '']};
+const relTag = x => REL[x.reliability] ? `<span class="tag ${REL[x.reliability][1]}" title="${esc([x.method, ...(x.eta_notes || [])].filter(Boolean).join('. '))}">${REL[x.reliability][0]}</span>` : '';
 
 async function incLoad() {
   try {
@@ -17,7 +20,10 @@ async function incLoad() {
     $('incBase').innerHTML = bl.ready
       ? `<span class="tag save">baseline dinamica attiva</span><span class="tag">${bl.span_days.toFixed(1)} giorni di dati · ${bl.slots} fasce metriche · ${bl.job_slots} fasce job</span>`
       : `<span class="tag warn">baseline in costruzione</span> servono almeno 3 giorni di dati (ora ${(bl.span_days || 0).toFixed(1)}): finché non c'è, valgono le soglie classiche.`;
-    incRenderForecast(); incRenderList(); incRenderLog(log); incRenderPatterns(pat);
+    // una sezione che si rompe non deve svuotare le altre
+    [['incFc', () => incRenderForecast()], ['incList', () => incRenderList()], ['incLog', () => incRenderLog(log)], ['incPat', () => incRenderPatterns(pat)]].forEach(([box, render]) => {
+      try { render(); } catch (e) { console.warn(e); $(box).innerHTML = '<div class="empty">Impossibile caricare: ' + esc(e.message) + '</div>'; }
+    });
   } catch (e) { $('incList').innerHTML = '<div class="empty">Impossibile caricare: ' + esc(e.message) + '</div>'; }
 }
 

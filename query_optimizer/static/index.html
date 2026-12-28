@@ -209,6 +209,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
     <div class="card hm-state"><span id="hmLight" class="light"></span><div><div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em">Stato del server</div><div id="hmWord" class="w">…</div><div id="hmHead" class="mut"></div></div></div>
     <div id="hmKpis"></div>
   </section>
+  <div id="hmWhy" aria-live="polite"></div>
   <div id="hmToday"></div>
   <section class="grid2">
     <div class="card"><h2>Cosa richiede attenzione <span class="mut" style="text-transform:none">voci uguali raggruppate · <span id="hmUpd"></span></span></h2><div id="hmItems" class="scroll" style="max-height:420px"></div></div>
@@ -351,6 +352,7 @@ header .hbtn{display:inline-flex;align-items:center;gap:7px}header kbd{font-size
     <div id="setBar"><span id="setMsg" class="sm">Nessuna modifica</span><button id="setCancel" class="ghost" onclick="setCancel()" style="display:none">Annulla modifiche</button><button id="setSave" onclick="setSave()" disabled>Salva</button><button class="ghost" onclick="setClose()">Chiudi</button></div></div></div></dialog>
 <dialog id="dlg" class="dd" aria-labelledby="dlgTitle"><div class="dhead"><div class="dt"><b id="dlgTitle"></b><div class="ds" id="dlgSub"></div></div><div class="dc" id="dlgChips"></div><button class="x" onclick="dlg.close()" title="Chiudi (Esc)" aria-label="Chiudi"></button></div><div id="dlgBody" class="dpad" tabindex="-1"></div><div class="dfoot" id="dlgFoot" hidden></div></dialog>
 <script src="/static/chart.umd.js"></script>
+<script src="/static/gaps.js"></script>
 <script src="/static/ui.js"></script>
 <script>
 function toggleUm(e){e&&e.stopPropagation();const p=document.getElementById('umPop'),o=!p.classList.contains('open');p.classList.toggle('open',o);document.getElementById('umBtn').setAttribute('aria-expanded',o)}
@@ -449,6 +451,7 @@ function zoomUi(){
 // time-series line chart on a linear (epoch seconds) x axis; sets: {label,data|pts,...}; o: {y1:true, stacked:true, ymax}
 function line(id,ts,sets,o={}){
   const ds=sets.map(({data,pts,...r})=>({tension:.25,pointRadius:0,borderWidth:1.6,fill:false,parsing:false,...r,data:pts||ts.map((t,i)=>({x:t,y:data[i]}))}));
+  qoaGaps(ds,1);
   const xs={type:'linear',min:SR[0],max:SR[1],ticks:{maxTicksLimit:8,callback:tickT},grid:{color:TH[themeNow()].grid2}};
   const ys={beginAtZero:true,stacked:!!o.stacked,...(o.ymax?{max:o.ymax}:{})};
   const scales={x:xs,y:ys,...(o.y1?{y1:{position:'right',beginAtZero:true,grid:{drawOnChartArea:false}}}:{})};
@@ -470,9 +473,10 @@ async function refresh(){
     $('conn').title=st.last_error||''; $('upd').textContent='agg. '+new Date().toLocaleTimeString('it-IT');
     const age=st.last_ok?st.now-st.last_ok:null, stale=!st.demo&&(age==null||age>Math.max(30,st.poll_interval_sec*6));
     const sb=$('stale');sb.className='banner'+(stale?' crit':'');
+    sb.onclick=stale?()=>showTab('self'):null;sb.style.cursor=stale?'pointer':'';sb.title=stale?'Apri «Salute di QOA»':'';
     const booting=stale&&age==null&&!st.last_error&&st.started&&(st.now-st.started)<180;
     if(booting){sb.className='banner';sb.textContent='⏳ Prima lettura dal server in corso… (avviato '+fmtD((st.now-st.started)*1000)+' fa)';}
-    else if(stale)sb.textContent='⚠ Dati non aggiornati'+(age!=null?' da '+fmtD(age*1000):'')+' - il monitor non riesce a leggere dal server'+(st.last_error?': '+st.last_error.slice(0,200):'');
+    else if(stale)sb.textContent='⚠ Dati non aggiornati'+(age!=null?' da '+fmtD(age*1000):'')+' - il monitor non riesce a leggere dal server'+(st.last_error?': '+st.last_error.slice(0,200):'')+' · Clic per capire perché ›';
     const lm=(REPLAY&&RPDATA?RPDATA.metrics:live.metrics)||{};
     $('kpis').innerHTML=
       kpi('CPU SQL',fmtN(lm.cpu_sql)+'%',lm.cpu_sql>=90?'crit':lm.cpu_sql>=70?'warn':'')+
@@ -486,9 +490,9 @@ async function refresh(){
     const T=met.map(r=>r.ts), cmp=$('cmp').checked&&CMP;
     const CM=window.CMPMODE||'y';
     const extra=(key,lab)=>!cmp?[]:[
-      ...(CM==='y'&&CMP.yesterday.length?[{label:'ieri',pts:CMP.yesterday.map(r=>({x:r.ts,y:r[key]})),borderColor:'#9b7cf6',borderDash:[5,4],borderWidth:1.2}]:[]),
-      ...(CM==='w'&&(CMP.lastweek||[]).length?[{label:'settimana scorsa',pts:CMP.lastweek.map(r=>({x:r.ts,y:r[key]})),borderColor:'#3fb27f',borderDash:[8,3],borderWidth:1.2}]:[]),
-      ...(CM==='t'&&CMP.days_available>=2?[{label:'tipico ('+CMP.days_available+' gg)',pts:CMP.typical.map(r=>({x:r.ts,y:r[key]})),borderColor:'#e0a526',borderDash:[2,3],borderWidth:1.2}]:[])];
+      ...(CM==='y'&&CMP.yesterday.length?[{label:'ieri',pts:CMP.yesterday.map(r=>({x:r.ts,y:r[key]})),borderColor:'#9b7cf6',borderDash:[5,4],borderWidth:1.2,$ref:true}]:[]),
+      ...(CM==='w'&&(CMP.lastweek||[]).length?[{label:'settimana scorsa',pts:CMP.lastweek.map(r=>({x:r.ts,y:r[key]})),borderColor:'#3fb27f',borderDash:[8,3],borderWidth:1.2,$ref:true}]:[]),
+      ...(CM==='t'&&CMP.days_available>=2?[{label:'tipico ('+CMP.days_available+' gg)',pts:CMP.typical.map(r=>({x:r.ts,y:r[key]})),borderColor:'#e0a526',borderDash:[2,3],borderWidth:1.2,$ref:true}]:[])];
     const aggr=met.some(r=>r.cpu_max!=null);
     line('cCpu',T,[...bandSets('cpu_sql'),{label:aggr?'SQL (media)':'SQL',data:met.map(r=>r.cpu_sql),borderColor:'#4f9cf9',backgroundColor:'#4f9cf922',fill:true},
                    ...(aggr?[{label:'SQL (picco)',data:met.map(r=>r.cpu_max),borderColor:'#e5534b99',borderWidth:1}]:[]),
@@ -506,7 +510,7 @@ async function refresh(){
     renderChains(view.chains||[]); renderReqs(view.requests||[]);
     window.rtValues&&rtValues();
     Object.values(charts).forEach(c=>{if(c.$time)c.draw()});
-  }catch(e){$('conn').textContent='API non raggiungibile';$('conn').className='pill bad';const sb=$('stale');sb.className='banner crit';sb.textContent='⚠ La dashboard non raggiunge il programma di monitoraggio (è ancora in esecuzione?)'}
+  }catch(e){$('conn').textContent='API non raggiungibile';$('conn').className='pill bad';const sb=$('stale');sb.onclick=null;sb.style.cursor=sb.title='';sb.className='banner crit';sb.textContent='⚠ La dashboard non raggiunge il programma di monitoraggio (è ancora in esecuzione?)'}
 }
 // ---- additional time series (waits, disk, log, tempdb, open tx) + comparison with previous days
 async function loadNotes(){
@@ -710,7 +714,7 @@ function marksNear(t){
 function hoverBar(t){
   const el=$('hoverBar');if(t==null){el.style.display='none';return}
   const val=(id,i=0)=>{const ch=charts[id];if(!ch)return null;const ds=ch.data.datasets.filter(d=>!d.$band)[i];if(!ds)return null;
-    let best=null,bd=1e18;for(const p of ds.data){if(p.y==null)continue;const d=Math.abs(p.x-t);if(d<bd){bd=d;best=p.y}}return best};
+    let best=null,bd=1e18;for(const p of ds.data){if(p.y==null)continue;const d=Math.abs(p.x-t);if(d<bd){bd=d;best=p.y}}return bd>(ds.spanGaps||bd)?null:best};
   const f=(l,v,u)=>v==null?'':`${l} <b>${fmtN(v)}${u}</b>`;
   const parts=[f('CPU',val('cCpu'),'%'),f('batch',val('cBatch'),'/s'),f('bloccate',val('cBlk'),''),f('PLE',val('cPle'),' s'),f('mem',val('cMem'),' GB')].filter(Boolean);
   const mk=marksNear(t);
@@ -757,7 +761,9 @@ reloadAll();setInterval(refresh,4000);setInterval(loadAnom,15000);setInterval(()
 <script src="/static/settings.js"></script>
 <script src="/static/v7.js"></script>
 <script src="/static/v7views.js"></script>
+<script src="/static/selfcheck.js"></script>
 <script src="/static/v92.js"></script>
 <script src="/static/v95.js"></script>
+<script src="/static/whynow.js"></script>
 </body>
 </html>

@@ -26,6 +26,8 @@ VIEWER_POSTS = ("/api/whatif", "/api/me/password", "/api/push/subscribe", "/api/
 
 
 def required_role(method: str, path: str) -> str:
+    if path.startswith("/api/selfcheck/export"):      # v9.9: config e log del programma
+        return "admin"
     if path.startswith("/api/users") or (method in ("PUT", "POST", "DELETE") and path.startswith(ADMIN_PREFIXES)):
         return "admin"
     if method in ("GET", "HEAD", "OPTIONS"):

@@ -164,6 +164,42 @@ def _tray_log(msg: str) -> None:
         pass
 
 
+# ---------- avviso di aggiornamento dall'icona: scelte pure (senza pystray né Windows, per i test) ----------
+
+def update_menu_version(s: dict) -> str:
+    """Version offered by the «Installa QOA X…» menu entry; empty = entry hidden."""
+    return s.get("latest") or "" if s.get("available") and not s.get("skipped") else ""
+
+
+def update_should_notify(s: dict, asked: str | None) -> bool:
+    """Automatic notification: only when the dashboard popup would show too, once per version."""
+    return bool(s.get("show_popup")) and asked != s.get("latest")
+
+
+def update_action(s: dict, dashboard_alive: bool) -> str:
+    """What a click does when there is something new: "release" (download page), "dashboard" or "box" (Windows popup)."""
+    if not s.get("installable") and s.get("url"):
+        return "release"
+    return "dashboard" if dashboard_alive else "box"
+
+
+def update_nothing_new(s: dict) -> str:
+    """Sentence for «Cerca aggiornamenti» when there is nothing to install."""
+    if s.get("error"):
+        return f"Non riesco a controllare: {s['error']}"
+    if not s.get("enabled", True):
+        return "Il controllo degli aggiornamenti è spento (Impostazioni → Aggiornamenti)."
+    return f"Sei aggiornato: versione {s['current']}."
+
+
+def tray_notify(icon, text: str, fallback) -> None:
+    """Notification of the tray icon; where pystray cannot (NotImplementedError or other failure) run the fallback."""
+    try:
+        icon.notify(text, "QOA")
+    except Exception:  # noqa: BLE001
+        fallback()
+
+
 def cmd_tray(args: list[str]) -> int:
     demo = "--demo" in args
     no_browser = "--no-browser" in args
@@ -184,7 +220,7 @@ def cmd_tray(args: list[str]) -> int:
     _hide_console()
     log = app_dir() / "data"
     log.mkdir(exist_ok=True)
-    state = {"proc": None, "stop": False, "restarts": 0}
+    state = {"proc": None, "stop": False, "restarts": 0, "update": "", "icon": None}
     flags = 0x08000000 if os.name == "nt" else 0      # CREATE_NO_WINDOW
 
     def spawn():
@@ -219,6 +255,8 @@ def cmd_tray(args: list[str]) -> int:
         state["stop"] = True
         p = state["proc"]
         if p and p.poll() is None:
+            from query_optimizer.selfcheck import write_stop_marker      # v9.9: terminate() non dà tempo di annotarlo
+            write_stop_marker(app_dir() / "data", "Esci")
             p.terminate()
             try:
                 p.wait(8)
@@ -259,16 +297,39 @@ def cmd_tray(args: list[str]) -> int:
         elif r == 2:
             selfupdate.skip(s["latest"])
 
+    def message_box(text: str) -> None:
+        if os.name == "nt":
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, text, "QOA", 0x40 | 0x40000)
+
+    def set_update(s: dict) -> None:
+        v = update_menu_version(s)
+        if v != state["update"]:
+            state["update"] = v
+            if state["icon"]:
+                state["icon"].update_menu()
+
+    def open_update(s: dict) -> None:
+        action = update_action(s, _alive())
+        if action == "release":
+            webbrowser.open(s["url"])
+        elif action == "dashboard":
+            webbrowser.open(_url() + "/sql#aggiorna")      # updatepop.js apre la finestra, anche se era stata rimandata
+        else:
+            ask_update(s, manual=True)                     # la dashboard non risponde: resta il popup di Windows
+
     def update_loop():
         from query_optimizer import selfupdate
         time.sleep(30)
         while not state["stop"]:
             try:
                 s = selfupdate.status(_cfg())
-                if s["show_popup"] and state.get("asked") != s["latest"]:
+                set_update(s)
+                if update_should_notify(s, state.get("asked")):
                     state["asked"] = s["latest"]
-                    selfupdate.mark_prompted(s["latest"])
-                    ask_update(s)
+                    selfupdate.mark_prompted(s["latest"])          # per un'ora la dashboard non ripete l'avviso
+                    tray_notify(state["icon"], f"È disponibile QOA {s['latest']}. Per installarla scegli «Installa QOA {s['latest']}…» "
+                                               "dal menu di questa icona.", lambda: ask_update(s))       # noqa: B023
             except Exception:  # noqa: BLE001
                 pass
             for _ in range(60):          # ricontrolla ogni 10 minuti (GitHub solo ogni update_interval_hours)
@@ -279,12 +340,19 @@ def cmd_tray(args: list[str]) -> int:
     def check_now(icon, item):
         from query_optimizer import selfupdate
         s = selfupdate.status(_cfg(), force=True)
+        set_update(s)
         if s["available"]:
-            ask_update(s, manual=True)
-        elif os.name == "nt":
-            import ctypes
-            msg = f"Sei aggiornato: versione {s['current']}." if not s.get("error") else f"Non riesco a controllare: {s['error']}"
-            ctypes.windll.user32.MessageBoxW(0, msg, "QOA", 0x40 | 0x40000)
+            open_update(s)
+        else:
+            text = update_nothing_new(s)
+            tray_notify(icon, text, lambda: message_box(text))
+
+    def install_from_menu(icon, item):
+        from query_optimizer import selfupdate
+        s = selfupdate.status(_cfg())
+        set_update(s)
+        if s["available"]:
+            open_update(s)
 
     M, I = pystray.Menu, pystray.MenuItem
     menu = M(
@@ -292,6 +360,7 @@ def cmd_tray(args: list[str]) -> int:
         I("Installa sul telefono (QR)", lambda *_: webbrowser.open(_url() + "/m/setup")),
         I("Avvia con Windows", toggle_startup, checked=lambda _i: startup_on(), enabled=os.name == "nt"),
         M.SEPARATOR,
+        I(lambda _i: f"Installa QOA {state['update']}…", install_from_menu, visible=lambda _i: bool(state["update"])),
         I("Cerca aggiornamenti", check_now),
         I("Cartella dei dati e log", open_path(log)),
         I(f"QOA v{__version__}", None, enabled=False),
@@ -302,7 +371,8 @@ def cmd_tray(args: list[str]) -> int:
     watcher.start()
     threading.Thread(target=update_loop, daemon=True).start()
     try:
-        pystray.Icon("QOA", icon_image(), f"QOA v{__version__}", menu).run()
+        state["icon"] = pystray.Icon("QOA", icon_image(), f"QOA v{__version__}", menu)
+        state["icon"].run()
         why = "l'icona si è chiusa"
     except Exception:  # noqa: BLE001
         import traceback
