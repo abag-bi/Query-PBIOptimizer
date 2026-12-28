@@ -173,7 +173,7 @@
     homeChart = new Chart(cv, {
       type: 'line',
       data: {datasets: [{label: 'CPU SQL %', data: pts, borderColor: st.getPropertyValue('--acc').trim() || '#4f9cf9', borderWidth: 1.6, pointRadius: 0, tension: .2}]},
-      options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', ticks: {callback: v => new Date(v).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}
+      options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', min: Date.now() - 8 * 3600000, max: Date.now(), ticks: {callback: v => new Date(v).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}
     });
   }
 

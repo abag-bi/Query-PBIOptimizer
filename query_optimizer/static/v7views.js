@@ -182,7 +182,7 @@
         {label: 'atteso (alto)', data: b.map(p => ({x: p.ts * 1000, y: p.hi})), borderColor: 'transparent', backgroundColor: 'rgba(63,178,127,.18)', fill: '+1', pointRadius: 0},
         {label: 'atteso (basso)', data: b.map(p => ({x: p.ts * 1000, y: p.lo})), borderColor: 'transparent', pointRadius: 0},
         {label: 'CPU oggi', data: rows.filter((_, i) => i % Math.max(1, Math.floor(rows.length / 300)) === 0).map(r => ({x: r.ts * 1000, y: r.cpu_sql})), borderColor: C.acc, borderWidth: 1.6, pointRadius: 0}]},
-        options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', ticks: {callback: v => new Date(v).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}});
+        options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', min: t0 * 1000, max: t1 * 1000, ticks: {callback: v => new Date(v).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}});
     }
   });
 
@@ -358,9 +358,10 @@
           : '<div class="estate"><b>Nessuna modifica segnata</b><p>Hai creato un indice, corretto una procedura o spostato un job? Premi «Segna una modifica»: QOA confronta i tempi prima e dopo e ti dice se è migliorato.</p></div>'}</section>
         <section class="card"><h2>CPU degli ultimi 7 giorni <span class="mut" style="text-transform:none">le righe viola sono le modifiche</span></h2><div class="chart" style="height:200px"><canvas id="dpC"></canvas></div></section>`;
       if (CH.dp) CH.dp.destroy();
+      const t1 = Date.now(), t0 = t1 - 7 * 86400000;     // asse fisso: con pochi dati Chart.js inventava date lontane
       const sets = [{label: 'CPU', data: rows.filter((_, i) => i % Math.max(1, Math.floor(rows.length / 400)) === 0).map(r => ({x: r.ts * 1000, y: r.cpu_sql})), borderColor: C.acc, borderWidth: 1.4, pointRadius: 0}];
       const anns = {}; ch.forEach((c, i) => { anns['a' + i] = {type: 'line', xMin: c.ts * 1000, xMax: c.ts * 1000, borderColor: C.pur, borderWidth: 1.5}; });
-      CH.dp = new Chart($('dpC'), {type: 'line', data: {datasets: sets}, options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', ticks: {callback: v => dmy(v / 1000) + ' ' + hm(v / 1000), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}},
+      CH.dp = new Chart($('dpC'), {type: 'line', data: {datasets: sets}, options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', min: t0, max: t1, ticks: {callback: v => dmy(v / 1000) + ' ' + hm(v / 1000), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}},
         plugins: [{id: 'marks', afterDraw(c) { const x = c.scales.x; ch.forEach(a => { const px = x.getPixelForValue(a.ts * 1000); if (px >= x.left && px <= x.right) { c.ctx.save(); c.ctx.strokeStyle = C.pur; c.ctx.beginPath(); c.ctx.moveTo(px, c.chartArea.top); c.ctx.lineTo(px, c.chartArea.bottom); c.ctx.stroke(); c.ctx.restore(); } }); }}]});
       $('dpNew').onclick = () => fixDlg({}, () => DEFS.deploy.load(el));
     }
