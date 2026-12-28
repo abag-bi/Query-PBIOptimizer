@@ -173,7 +173,7 @@
     if (timer) return;                       // aggiornamento in corso in questa finestra
     try {
       if (admin === null) { const me = await j('/api/me'); admin = me.role === 'admin' || !me.auth; }
-      if (!admin) return;
+      if (!admin) { if (force === 'menu') info('bad', 'Serve un amministratore', 'Per installare l\'aggiornamento entra con un account amministratore.'); return; }
       const s = await j('/api/update/gh');
       const lr = s.last_result;
       if (lr) {
@@ -181,6 +181,10 @@
         let seen = null; try { seen = sessionStorage.getItem('qoaUpdSeen'); sessionStorage.removeItem('qoaUpdSeen'); } catch (e) { /* niente */ }
         if (lr.ok) { if (seen !== lr.version) info('ok', 'QOA è aggiornato alla ' + lr.version, 'Impostazioni e dati sono rimasti come prima.'); return; }
         info('bad', 'Aggiornamento alla ' + lr.version + ' non riuscito', '<span class="e">' + esc(lr.error || '') + '</span> ' + (lr.restored ? 'Ho rimesso la versione precedente, che è quella in uso.' : '') + ' Dettagli in data\\updates\\setup.log.');
+        return;
+      }
+      if (force === 'menu') {     // chiesta dall'icona vicino all'orologio: si apre anche se rimandata o saltata
+        if (s.available) show(s); else info('ok', 'QOA è aggiornato', 'Stai usando la ' + esc(s.current) + '.');
         return;
       }
       if (force === true && s.available && !s.skipped) { show(s); return; }
@@ -203,7 +207,9 @@
   };
   // v9.2: aperta dalla notifica push «nuova versione» (?aggiorna=1): mostra subito l'avviso anche se era già stato visto
   const fromPush = /[?&]aggiorna=1/.test(location.search);
-  if (fromPush) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { /* niente */ }
+  // v9.9: aperta dal menu dell'icona (/sql#aggiorna). Si legge subito, prima che la navigazione riscriva l'indirizzo.
+  const fromTray = location.hash === '#aggiorna';
+  if (fromPush || fromTray) try { history.replaceState(null, '', location.pathname + (fromTray ? '' : location.hash)); } catch (e) { /* niente */ }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'open-notification' && /aggiorna=1/.test(e.data.url || '')) tick(true); });
-  setTimeout(() => tick(fromPush), fromPush ? 800 : 4000); setInterval(tick, 5 * 60 * 1000);
+  setTimeout(() => tick(fromTray ? 'menu' : fromPush), fromPush || fromTray ? 800 : 4000); setInterval(tick, 5 * 60 * 1000);
 })();

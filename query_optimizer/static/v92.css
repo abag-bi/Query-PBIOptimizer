@@ -150,3 +150,9 @@ body.clp-open.v7{padding-right:0!important}
 #fxDlg{width:min(600px,94vw)}.fxf{display:flex;flex-direction:column;gap:12px}.fxf p{margin:0}.fxf label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mut)}
 .fxf input,.fxf select{padding:8px 10px;width:100%;box-sizing:border-box}.fx2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.fx2{grid-template-columns:1fr}.wk summary{flex-wrap:wrap}}
 .dptab td{vertical-align:top}
+
+/* v9.9: «Perché il server è lento adesso?» */
+.whyq{margin:0;color:var(--mut)}.whyq::before{content:"●";margin-right:7px;color:var(--ok)}.whyq.warn::before{color:var(--warn)}
+.whyc.warn{border-color:var(--warn)}.whyc.crit{border-color:var(--crit)}
+.whyc .whyh{margin:0 0 6px;font-size:16px;font-weight:600}.whyc ul{margin:0 0 10px;padding-left:18px}.whyc .whyn{margin:4px 0 0}
+.whyc .hitem .ht{overflow-wrap:anywhere}

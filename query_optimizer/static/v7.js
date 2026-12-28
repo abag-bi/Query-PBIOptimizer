@@ -112,6 +112,7 @@
         get('/api/eta').catch(() => null), get('/api/upcoming?hours=8').catch(() => [])
       ]);
       if (window.todayLoad) todayLoad();
+      if (window.whyLoad) whyLoad();
       renderHome(h, live, inc, met);
       renderNext(eta, up);
     } catch (e) { /* login redirect o server giù: riprova al prossimo giro */ }
@@ -172,8 +173,8 @@
     const st = getComputedStyle(document.documentElement);
     homeChart = new Chart(cv, {
       type: 'line',
-      data: {datasets: [{label: 'CPU SQL %', data: pts, borderColor: st.getPropertyValue('--acc').trim() || '#4f9cf9', borderWidth: 1.6, pointRadius: 0, tension: .2}]},
-      options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', ticks: {callback: v => new Date(v).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}
+      data: {datasets: qoaGaps([{label: 'CPU SQL %', data: pts, borderColor: st.getPropertyValue('--acc').trim() || '#4f9cf9', borderWidth: 1.6, pointRadius: 0, tension: .2}], 1000)},
+      options: {animation: false, maintainAspectRatio: false, parsing: false, scales: {x: {type: 'linear', min: Date.now() - 8 * 3600000, max: Date.now(), ticks: {callback: v => new Date(v).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}), maxTicksLimit: 8}}, y: {min: 0, max: 100}}, plugins: {legend: {display: false}}}
     });
   }
 
@@ -295,7 +296,9 @@
     claude(on) { panelOpen = on === undefined ? !panelOpen : on; document.body.classList.toggle('clp-open', panelOpen); panelUpdate(); },
     ask(q) { v7.claude(true); $('clpQ').value = q; $('clpQ').focus(); },
     palette() { const d = $('pal'); if (!d.open) { d.showModal(); $('palQ').value = ''; palSel = 0; palRender(); palLoadDyn(); $('palQ').focus(); } },
-    sala, home: homeLoad
+    sala, home: homeLoad,
+    // tutte le pagine del menu: le usa il controllo automatico (tests/pages/check_pages.py)
+    pages() { return [...new Set([...GROUPS.flatMap(([, items]) => items.map(([id]) => id)), ...Object.values(HUBS).flatMap(subs => subs.map(([id]) => id)), ...EXTRA.map(([id]) => id)])]; }
   };
 
   // ---------- avvio ----------

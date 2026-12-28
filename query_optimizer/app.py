@@ -1026,6 +1026,8 @@ def create_app(cfg: Config | None = None, start_collector: bool = True) -> FastA
     _v95.register(app, db, cfg, settings_apply)
     from . import v99api as _v99
     _v99.register(app, db, cfg, collector, push, analyzer)
+    from . import nowapi as _now
+    _now.register(app, db, cfg)
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
