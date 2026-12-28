@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import statistics
 import sys
 import threading
@@ -11,6 +12,7 @@ import time
 import traceback
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections import deque
 
 from . import analytics, job_history
 from .anomaly import AnomalyDetector, slot_of
@@ -21,6 +23,9 @@ from .sources import DemoSource, SqlServerSource
 from .storage import Storage
 
 log = logging.getLogger("qoa.collector")
+
+# error keys of fetch_slow that are sub-queries of a part
+PART_OF = {k: "resources" for k in ("version_store", "tempdb", "log_pct", "log_reuse", "open_tx", "mem_grants", "io", "io_files")}
 
 
 class Collector:
@@ -63,6 +68,11 @@ class Collector:
         self.slow_running_since: float | None = None
         self._gen = 0                               # v9.8.1: bumped when a stuck sampling thread is replaced
         self.tick_started: float | None = None
+        # v9.9: registro della raccolta e dati per la pagina «Salute di QOA»
+        self.fetch_times: deque[float] = deque(maxlen=200)      # seconds taken by the last reads from the server
+        self.slow_parts: dict[str, dict] = {}                   # part -> last attempt, last success, error
+        self.slow_next: dict[str, float] = {}                   # part -> seconds between two runs
+        self._run_logged = False
         self.notifier.slack.db = self.db
         from .archive import Archiver
         self.archiver = Archiver(cfg, self.db)
@@ -77,7 +87,20 @@ class Collector:
         self.db.execute("UPDATE blocking_events SET resolved_at=last_seen WHERE resolved_at IS NULL")
 
     # ---- lifecycle
+    def event(self, kind: str, detail: str = "", ts: float | None = None) -> None:
+        """A line in the collection log (collector_events). Best effort: it must never stop the collection."""
+        try:
+            self.db.execute("INSERT INTO collector_events(ts,kind,detail) VALUES(?,?,?)", (ts or time.time(), kind, str(detail)[:300]))
+        except Exception:  # noqa: BLE001
+            log.warning("cannot write the collection log (%s)", kind, exc_info=True)
+
     def start(self):
+        from . import selfcheck
+        stopped = selfcheck.take_stop_marker(self.db, time.time())     # closed from the tray icon or by an update
+        if stopped:
+            self.event("stop", stopped[1], stopped[0])
+        self.event("start", f"pid {os.getpid()}")
+        self._run_logged = True
         # the slow cycle (job history copy, maintenance, Query Store, SSIS...) can take minutes the first time: it must never
         # delay the 5-second sampling, so it gets its own thread AND its own SQL connection (pyodbc connections are not shared)
         self.async_slow = True
@@ -94,6 +117,9 @@ class Collector:
 
     def stop(self):
         self._stop.set()
+        if self._run_logged:
+            self._run_logged = False
+            self.event("stop", "chiusura")
 
     # ---- v9.8.1: the query timeout is enforced by the ODBC driver; this covers the case where even that does not return
     def _watchdog(self) -> None:
@@ -115,20 +141,43 @@ class Collector:
         if not started or now - started <= limit:
             return False
         log.error("sampling stuck for %.0f s: replacing the thread and the SQL connection%s", now - started, self._where(self._thread))
+        where = self._where_short(self._thread)
+        self._replace_sampler()
+        self.last_error = f"Lettura bloccata da {now - started:.0f} s: connessione riaperta"
+        self.event("stall", f"ferma da {now - started:.0f} s" + (f" in {where}" if where else ""), started)   # ora di inizio della lettura
+        return True
+
+    def _replace_sampler(self) -> None:
+        """A new sampling thread with a new SQL connection; the old one notices the new generation and gives up."""
         self._gen += 1
         self.tick_started = None
         fresh = getattr(self.source, "fresh", None)
         if callable(fresh):
             self.source = fresh()
-        self.last_error = f"Lettura bloccata da {now - started:.0f} s: connessione riaperta"
         self._start_loop()
-        return True
+
+    def reconnect(self) -> str:
+        """«Riapri la connessione» asked by the user: same mechanism as the watchdog, without waiting."""
+        self._replace_sampler()
+        self.event("reconnect", "richiesto dall'utente")
+        return "Connessione riaperta: la prossima lettura parte subito."
 
     @staticmethod
     def _where(thread: threading.Thread | None) -> str:
         """Stack of a stuck thread, so the log says which call never returned."""
         frame = sys._current_frames().get(thread.ident) if thread is not None else None
         return "\n" + "".join(traceback.format_stack(frame)) if frame is not None else ""
+
+    @staticmethod
+    def _where_short(thread: threading.Thread | None) -> str:
+        """The innermost QOA function of a stuck thread, e.g. «fetch (sources.py)»."""
+        frame = sys._current_frames().get(thread.ident) if thread is not None else None
+        here = os.path.dirname(os.path.abspath(__file__))
+        inner = frame
+        while frame is not None and not os.path.abspath(frame.f_code.co_filename).startswith(here):
+            frame = frame.f_back
+        frame = frame or inner
+        return f"{frame.f_code.co_name} ({os.path.basename(frame.f_code.co_filename)})" if frame is not None else ""
 
     def _loop(self):
         fails, gen = 0, self._gen
@@ -141,6 +190,8 @@ class Collector:
                     return
                 self.tick_started = None
                 self.last_error, self.last_ok = None, t0
+                if fails:
+                    self.event("recovered", f"dopo {fails} tentativi falliti", t0)
                 if fails >= 6:
                     self._raise({"kind": "collector_down", "severity": "info", "key": "collector_up",
                                  "message": f"Raccolta dati ripresa dopo {fails} tentativi falliti", "details": {}})
@@ -152,6 +203,7 @@ class Collector:
                 fails += 1
                 self.last_error = f"{type(e).__name__}: {e}"
                 if fails == 1:
+                    self.event("error", self.last_error, t0)
                     log.exception("collector tick failed")
                 else:  # no traceback spam while the server is unreachable
                     log.warning("collector still failing (%d): %s", fails, str(e)[:200])
@@ -167,9 +219,11 @@ class Collector:
     def tick(self, now: float | None = None) -> dict:
         now = now or time.time()
         gen = self._gen
+        began = time.monotonic()
         raw = self.source.fetch()
         if gen != self._gen:      # this cycle was abandoned by the watchdog: its data is old
             return {}
+        self.fetch_times.append(time.monotonic() - began)
         requests, counters = raw["requests"], raw["counters"]
 
         batch = counters.get("Batch Requests/sec")
@@ -434,6 +488,7 @@ class Collector:
         if cfg.maintenance_refresh_sec:
             cadence["maintenance"] = cfg.maintenance_refresh_sec
             self._slow_due.setdefault("maintenance", self._started + 120)  # not at boot: let the main collectors settle first
+        self.slow_next = cadence
         parts = {p for p, every in cadence.items() if now >= self._slow_due.get(p, 0)}
         resync = self.db.get_kv("jobhist_resync")     # requested from the dashboard: re-read the whole window from the server
         if resync:
@@ -454,8 +509,10 @@ class Collector:
             try:
                 self._job_history_check(src, now, resync)
                 parts.add("jobhist")
+                self._part_done("jobcheck", now)
             except Exception as e:  # noqa: BLE001
                 log.warning("job history check failed: %s", e)
+                self._part_done("jobcheck", now, f"{type(e).__name__}: {e}")
                 if hasattr(src, "reset"):
                     src.reset()
         parts.discard("jobcheck")
@@ -468,8 +525,10 @@ class Collector:
                 bl.build_metric_baselines(self.db, now)
                 bl.build_job_dynamic(self.db, now)
                 self._load_baselines()
-            except Exception:  # noqa: BLE001
+                self._part_done("baselines", now)
+            except Exception as e:  # noqa: BLE001
                 log.exception("baseline refresh failed")
+                self._part_done("baselines", now, f"{type(e).__name__}: {e}")
         try:
             raw = src.fetch_slow(parts)
         except Exception as e:  # noqa: BLE001  (never let the slow cycle break the fast one)
@@ -477,8 +536,15 @@ class Collector:
                 src.reset()
             self.slow_errors = {"fetch_slow": f"{type(e).__name__}: {e}"}
             log.exception("slow cycle failed")
+            for p in parts - {"baselines"}:
+                self._part_done(p, now, self.slow_errors["fetch_slow"])
             return
         self.slow_errors = raw.get("errors", {})
+        errors: dict[str, str] = {}
+        for k, msg in self.slow_errors.items():     # sub-queries are reported under the part they belong to
+            errors.setdefault(PART_OF.get(k, k), msg)
+        for p in (parts - {"baselines"}) | set(errors):
+            self._part_done(p, now, errors.get(p))
         if "offline_qs" in parts:
             off["queries"], off["qs_done"] = raw.get("offline_qs"), True
         if raw.get("procstats"):
@@ -535,6 +601,15 @@ class Collector:
                     self._raise(a)
         for a in self.detector.evaluate_slow(now, res, io_rates, failures, deadlocks, io_wait_ms=self._recent_io_wait_ms(now)):
             self._raise(a)
+
+    def _part_done(self, part: str, now: float, error: str | None = None) -> None:
+        """Keeps the outcome of each slow part; the log gets a line only when the error of that part changes."""
+        st = self.slow_parts.setdefault(part, {"ts": None, "ok_ts": None, "error": None})
+        if error and error != st["error"]:
+            self.event("slow_error", f"{part}: {error}", now)
+        st["ts"], st["error"] = now, error
+        if not error:
+            st["ok_ts"] = now
 
     def _process_jobhist(self, now: float, raw: dict) -> None:
         cfg = self.cfg

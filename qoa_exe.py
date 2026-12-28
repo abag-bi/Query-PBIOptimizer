@@ -219,6 +219,8 @@ def cmd_tray(args: list[str]) -> int:
         state["stop"] = True
         p = state["proc"]
         if p and p.poll() is None:
+            from query_optimizer.selfcheck import write_stop_marker      # v9.9: terminate() non dà tempo di annotarlo
+            write_stop_marker(app_dir() / "data", "Esci")
             p.terminate()
             try:
                 p.wait(8)

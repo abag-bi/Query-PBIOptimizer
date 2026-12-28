@@ -16,7 +16,7 @@ try:  # mcp >= 2
 except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server
 
-from . import analytics, job_analysis
+from . import analytics, job_analysis, selfcheck
 from .actions import KillGuard
 from .blocking import flatten
 from .collector import Collector
@@ -68,6 +68,13 @@ def _loads(rows: list[dict], *fields: str) -> list[dict]:
 
 
 # ------------------------------------------------------------------ monitor data
+@mcp.tool()
+def get_monitor_health() -> dict:
+    """Is the monitor itself collecting? Verdict, coverage of the last 24 hours and 7 days, gaps with their reason, space used.
+    Use it when data looks old or missing. From the local database only: live details are in the dashboard."""
+    return selfcheck.report(db, cfg, collector=None)
+
+
 @mcp.tool()
 def get_live_snapshot(max_statement_chars: int = 400) -> dict:
     """Latest collected snapshot: KPIs, active requests, running jobs, blocking chains, top waits.

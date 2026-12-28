@@ -16,12 +16,12 @@
     chg: [['diff', 'Cosa è cambiato'], ['deploy', 'Registro modifiche']],
     bl: [['bl', 'Catene e grafo'], ['play', 'Playbook']],
     inc: [['inc', 'Elenco'], ['triage', 'Bacheca']],
-    srvh: [['srv', 'Server'], ['backup', 'Backup e manutenzione']]
+    srvh: [['srv', 'Server'], ['backup', 'Backup e manutenzione'], ['self', 'Salute di QOA']]
   };
   // pagine raggiungibili dalla ricerca anche se non sono nel menu
   const EXTRA = [['views', 'Viste salvate'], ['audit', 'Audit di Claude'], ['brief', 'Riepilogo mattutino'], ['slo', 'Obiettivi (SLO)'], ['report', 'Report e presentazione'],
     ['cal', 'Calendario job'], ['heat', 'Heatmap e baseline'], ['cap', 'Capacità e what-if'], ['cost', 'Costi per app'], ['diff', 'Cosa è cambiato'], ['deploy', 'Deploy e modifiche'],
-    ['play', 'Playbook'], ['triage', 'Triage casi'], ['srv', 'Server'], ['backup', 'Backup e manutenzione']];
+    ['play', 'Playbook'], ['triage', 'Triage casi'], ['srv', 'Server'], ['backup', 'Backup e manutenzione'], ['self', 'Salute di QOA']];
   const HUB_OF = {}; Object.entries(HUBS).forEach(([h, subs]) => subs.forEach(([id]) => { HUB_OF[id] = h; }));
   const HUB_LAST = {};
   const ICO = {

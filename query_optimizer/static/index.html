@@ -470,9 +470,10 @@ async function refresh(){
     $('conn').title=st.last_error||''; $('upd').textContent='agg. '+new Date().toLocaleTimeString('it-IT');
     const age=st.last_ok?st.now-st.last_ok:null, stale=!st.demo&&(age==null||age>Math.max(30,st.poll_interval_sec*6));
     const sb=$('stale');sb.className='banner'+(stale?' crit':'');
+    sb.onclick=stale?()=>showTab('self'):null;sb.style.cursor=stale?'pointer':'';sb.title=stale?'Apri «Salute di QOA»':'';
     const booting=stale&&age==null&&!st.last_error&&st.started&&(st.now-st.started)<180;
     if(booting){sb.className='banner';sb.textContent='⏳ Prima lettura dal server in corso… (avviato '+fmtD((st.now-st.started)*1000)+' fa)';}
-    else if(stale)sb.textContent='⚠ Dati non aggiornati'+(age!=null?' da '+fmtD(age*1000):'')+' - il monitor non riesce a leggere dal server'+(st.last_error?': '+st.last_error.slice(0,200):'');
+    else if(stale)sb.textContent='⚠ Dati non aggiornati'+(age!=null?' da '+fmtD(age*1000):'')+' - il monitor non riesce a leggere dal server'+(st.last_error?': '+st.last_error.slice(0,200):'')+' · Clic per capire perché ›';
     const lm=(REPLAY&&RPDATA?RPDATA.metrics:live.metrics)||{};
     $('kpis').innerHTML=
       kpi('CPU SQL',fmtN(lm.cpu_sql)+'%',lm.cpu_sql>=90?'crit':lm.cpu_sql>=70?'warn':'')+
@@ -506,7 +507,7 @@ async function refresh(){
     renderChains(view.chains||[]); renderReqs(view.requests||[]);
     window.rtValues&&rtValues();
     Object.values(charts).forEach(c=>{if(c.$time)c.draw()});
-  }catch(e){$('conn').textContent='API non raggiungibile';$('conn').className='pill bad';const sb=$('stale');sb.className='banner crit';sb.textContent='⚠ La dashboard non raggiunge il programma di monitoraggio (è ancora in esecuzione?)'}
+  }catch(e){$('conn').textContent='API non raggiungibile';$('conn').className='pill bad';const sb=$('stale');sb.onclick=null;sb.style.cursor=sb.title='';sb.className='banner crit';sb.textContent='⚠ La dashboard non raggiunge il programma di monitoraggio (è ancora in esecuzione?)'}
 }
 // ---- additional time series (waits, disk, log, tempdb, open tx) + comparison with previous days
 async function loadNotes(){
@@ -757,6 +758,7 @@ reloadAll();setInterval(refresh,4000);setInterval(loadAnom,15000);setInterval(()
 <script src="/static/settings.js"></script>
 <script src="/static/v7.js"></script>
 <script src="/static/v7views.js"></script>
+<script src="/static/selfcheck.js"></script>
 <script src="/static/v92.js"></script>
 <script src="/static/v95.js"></script>
 </body>
