@@ -86,6 +86,14 @@ def get_live_snapshot(max_statement_chars: int = 400) -> dict:
 
 
 @mcp.tool()
+def explain_load_now() -> dict:
+    """Why is the server slow right now? Rules over already collected data: state (calmo, carico, bloccato, dati_vecchi),
+    one-line headline, up to 4 facts, up to 3 culprits (CPU share is among the sessions seen in the samples) and what to do next."""
+    from . import whynow
+    return whynow.explain(db, cfg, time.time())
+
+
+@mcp.tool()
 def list_blocking_events(minutes: int = 1440, open_only: bool = False) -> list[dict]:
     """Blocking episodes recorded by the collector (head blocker, duration, number of blocked sessions)."""
     since = time.time() - minutes * 60

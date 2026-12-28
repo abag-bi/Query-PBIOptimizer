@@ -124,6 +124,7 @@ a{color:var(--acc)}
   <section id="tab-ora" class="on">
     <div id="today"></div>
     <div class="grid" id="tiles"></div>
+    <div id="why"></div>
     <div id="week"></div>
     <div class="card" id="c-blocks"><h2>⛓ Blocchi in corso <span class="r" id="blk-n"></span></h2><div id="blocks"></div></div>
     <div class="card"><h2>⏱ Job in esecuzione <span class="r" id="job-n"></span></h2><div id="jobs"></div></div>
@@ -269,7 +270,7 @@ async function loadSummary() {
     S.sum = s; S.kinds = s.kinds || {}; S.role = s.role; S.online = true; S.lastOk = Date.now();
     DB.kv('summary', {...s, _saved: Date.now()});
     document.body.classList.remove('stale');
-    renderSummary(); maybeSync();
+    renderSummary(); maybeSync(); loadWhy();
   } catch (e) {
     if (e.message === 'login') return;
     S.online = false;
@@ -277,6 +278,17 @@ async function loadSummary() {
     document.body.classList.add('stale');
     renderBanners();
   }
+}
+// v9.9: «perché il server è lento adesso?», la stessa risposta della dashboard in breve
+async function loadWhy() {
+  try {
+    const d = await api('/api/now');
+    $('#why').innerHTML = d.state === 'calmo' || d.state === 'dati_vecchi' ? `<p class="small mut" style="margin:0 0 12px">${esc(d.headline)}</p>`
+      : `<div class="card"><h2>Perché il server è lento adesso?</h2><p><b>${esc(d.headline)}</b></p>${d.facts.map(f => `<p class="small">${esc(f.text)}</p>`).join('')}`
+        + d.top.map(c => `<div class="row"><div class="main"><div class="t">${esc(c.label)}</div><div class="s">${c.kind === 'job' ? 'Job' : 'sessione ' + esc(c.session_id)}${c.login ? ' · ' + esc(c.login) : ''}${c.longer ? ' · più lungo del solito' : ''}</div></div>
+          <div class="n">${c.running ? dur(c.elapsed_s) : 'finita'}${c.cpu_share != null ? `<div class="s">CPU ${c.cpu_share}%</div>` : ''}</div></div>`).join('')
+        + (d.next ? `<p class="small" style="margin-bottom:0"><b>Cosa fare.</b> ${esc(d.next)}</p>` : '') + '</div>';
+  } catch (e) { if (e.message !== 'login') $('#why').innerHTML = ''; }
 }
 function tile(l, v, cls = '', sub = '') { return `<div class="tile ${cls}"><div class="l">${l}</div><div class="v">${v}${sub ? ` <small>${sub}</small>` : ''}</div></div>`; }
 function renderSummary() {

@@ -112,6 +112,7 @@
         get('/api/eta').catch(() => null), get('/api/upcoming?hours=8').catch(() => [])
       ]);
       if (window.todayLoad) todayLoad();
+      if (window.whyLoad) whyLoad();
       renderHome(h, live, inc, met);
       renderNext(eta, up);
     } catch (e) { /* login redirect o server giù: riprova al prossimo giro */ }
